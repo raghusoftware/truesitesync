@@ -26,6 +26,9 @@
       "showSpinner": false,
       "launchAutoHide": true
     },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
     "GoogleAuth": {
       "scopes": ["profile", "email"],
       "serverClientId": "375415649762-caqtte50a2q4thonttf0jns8fmh58k20.apps.googleusercontent.com",

@@ -7,7 +7,11 @@
  * (org-synced via module_data) so the send-push edge function can read them.
  *
  * Web push works in browsers (desktop + Android Chrome). The packaged Android
- * (Capacitor) app needs FCM instead — registration is skipped there.
+ * (Capacitor) app uses FCM (@capacitor/push-notifications): the device token is
+ * stored in the same list ({ kind:'fcm', token }) and send-push delivers it to
+ * the phone's notification bar — also when the app is closed (the system tray
+ * shows FCM "notification" messages itself). Tapping one opens the screen named
+ * in data.view. Clearing in the app clears the tray too.
  * ═══════════════════════════════════════════════════════════
  */
 
@@ -30,8 +34,53 @@ function _urlB64ToUint8(base64) {
   return out;
 }
 
+// ── Native (Android app): FCM ────────────────────────────────────────────────
+const _PN = () => window.Capacitor?.isNativePlatform?.() ? window.Capacitor?.Plugins?.PushNotifications : null;
+const CHANNEL = 'tss_alerts';
+
+function _storeFcmToken(token) {
+  if (!token) return;
+  const u = _me();
+  if (!Array.isArray(state.pushSubscriptions)) state.pushSubscriptions = [];
+  const existing = state.pushSubscriptions.find(s => s.kind === 'fcm' && s.token === token);
+  const rec = { id: existing?.id || ('fcm_' + Date.now()), kind: 'fcm', token, platform: 'android',
+    userId: u.id || null, supaId: u.supabaseId || null, email: u.email || null, createdAt: existing?.createdAt || Date.now(), seenAt: Date.now() };
+  if (existing) Object.assign(existing, rec); else state.pushSubscriptions.push(rec);
+  if (state.pushSubscriptions.length > 300) state.pushSubscriptions = state.pushSubscriptions.slice(-300);
+  saveAllData();
+}
+
+let _nativeWired = false;
+async function _initNative(ask) {
+  const PN = _PN(); if (!PN) return false;
+  if (!_nativeWired) {
+    _nativeWired = true;
+    PN.addListener('registration', t => _storeFcmToken(t?.value));
+    PN.addListener('registrationError', e => console.warn('[push] FCM registration failed', e?.error || e));
+    // App open: FCM does not show a banner — show it in the app.
+    PN.addListener('pushNotificationReceived', n => {
+      try { window.showToast?.(`🔔 ${n.title || 'Notification'}${n.body ? ' — ' + n.body : ''}`, 'info'); window.renderNotifications?.(); } catch {}
+    });
+    // Tap on a notification in the tray: open what it is about.
+    PN.addListener('pushNotificationActionPerformed', a => {
+      const d = a?.notification?.data || {};
+      try { if (d.view) window.switchView?.(d.view); if (d.pcOpen) window._pcOpen?.(d.pcOpen); } catch {}
+    });
+    try { await PN.createChannel({ id: CHANNEL, name: 'Site alerts', description: 'Approvals, payments, safety and site updates', importance: 4, visibility: 1, vibration: true }); } catch {}
+  }
+  let perm = await PN.checkPermissions().catch(() => ({ receive: 'denied' }));
+  if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') { if (ask) perm = await PN.requestPermissions().catch(() => perm); }
+  if (perm.receive !== 'granted') return false;
+  await PN.register();
+  return true;
+}
+/** Clear the phone's notification bar (after "Clear all" in the app). */
+export async function clearDelivered() { try { await _PN()?.removeAllDeliveredNotifications(); } catch {} }
+window.clearDeliveredPush = clearDelivered;
+
 let _reg = null;
 export async function initPush() {
+  if (_PN()) { try { await _initNative(true); } catch (e) { console.warn('[push] native init', e?.message || e); } _refreshToggle(); return; }
   if (!_supported()) return;
   try {
     _reg = await navigator.serviceWorker.register('/sw.js');
@@ -73,6 +122,11 @@ function _storeSubscription(sub) {
 
 /** Called from a UI toggle — asks permission then subscribes. */
 window.enablePush = async function () {
+  if (_PN()) {
+    const ok = await _initNative(true).catch(() => false);
+    window.showToast?.(ok ? 'Notifications on — they arrive in your phone\'s notification bar' : 'Notifications are off — allow them in Android Settings → Apps → True Site Sync', ok ? 'success' : 'warning');
+    _refreshToggle(); return;
+  }
   if (!_supported()) { window.showToast && window.showToast('Push is not supported in this app — use email/in-app instead', 'warning'); return; }
   try {
     const perm = await Notification.requestPermission();
@@ -102,6 +156,10 @@ window.disablePush = async function () {
 function _refreshToggle() {
   const btn = document.getElementById('pushToggleBtn');
   if (!btn) return;
+  if (_PN()) {
+    _PN().checkPermissions().then(p => { const on = p.receive === 'granted'; btn.textContent = on ? '🔔 Push on' : '🔕 Enable push'; btn.onclick = on ? null : window.enablePush; }).catch(() => {});
+    return;
+  }
   if (!_supported()) { btn.style.display = 'none'; return; }
   const on = Notification.permission === 'granted';
   btn.textContent = on ? '🔔 Push on' : '🔕 Enable push';

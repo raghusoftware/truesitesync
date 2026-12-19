@@ -53,7 +53,7 @@ jobs:
           cp -r assets www/
 
       - name: Install Capacitor
-        run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor-community/file-opener@6 @capacitor/app@6 @capacitor/geolocation@6 @codetrix-studio/capacitor-google-auth@3.4.0-rc.4 capacitor-voice-recorder@5 --legacy-peer-deps
+        run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor-community/file-opener@6 @capacitor/app@6 @capacitor/geolocation@6 @capacitor/push-notifications@6 @codetrix-studio/capacitor-google-auth@3.4.0-rc.4 capacitor-voice-recorder@5 --legacy-peer-deps
 
       - name: Confirm Google Sign-In client ID
         run: grep -A3 '"GoogleAuth"' capacitor.config.json
@@ -123,7 +123,7 @@ jobs:
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"${VN}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
 
-      - name: Add Firebase Analytics (only when google-services.json is provided)
+      - name: Add Firebase Analytics + Messaging (push) (only when google-services.json is provided)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -143,6 +143,7 @@ jobs:
           dependencies {
               implementation platform('com.google.firebase:firebase-bom:33.7.0')
               implementation 'com.google.firebase:firebase-analytics'
+              implementation 'com.google.firebase:firebase-messaging'
           }
           GRADLE
           echo "----- Firebase added -----"; tail -5 android/app/build.gradle
