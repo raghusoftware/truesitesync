@@ -18,7 +18,7 @@ export const ACCESS_MODULES = [
   { id: 'scheduleBuilderView', label: 'Scheduling', group: 'Project' },
   { id: 'issuesView', label: 'Issues', group: 'Project' },
   { id: 'chatView', label: 'Chat', group: 'Project' },
-  { id: 'pettyCashView', label: 'Petty Cash', group: 'Project' },
+  { id: 'pettyCashView', label: 'Petty Cash', group: 'Finance' },
   { id: 'labourView', label: 'Labour', group: 'Project' },
   { id: 'equipmentView', label: 'Equipment', group: 'Project' },
   { id: 'inventoryView', label: 'Inventory', group: 'Project' },
@@ -1477,6 +1477,13 @@ export function openUserForm(userId) {
               </select>
             </div>
             <div class="ef-field ef-field-full">
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;cursor:pointer;">
+                <input type="checkbox" id="rbacUserPettyAll" ${existing && existing.can_view_others_petty_cash ? 'checked' : ''} style="accent-color:#2563eb;width:16px;height:16px;margin-top:2px;">
+                <span><b style="font-size:13px;color:#0f172a;">Can view others' petty cash</b>
+                  <span style="display:block;font-size:11.5px;color:#64748b;">Otherwise this user sees only their own petty-cash wallet. Owners and admins always see every wallet.</span></span>
+              </label>
+            </div>
+            <div class="ef-field ef-field-full">
               <label class="ef-label">Projects this user can access</label>
               <p style="font-size:11px;color:#94a3b8;margin:-2px 0 6px;">Non-admin users see only the projects checked here. Admins always see every project.</p>
               <div id="rbacUserProjects" style="max-height:160px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
@@ -1509,6 +1516,7 @@ export function saveUser(userId) {
   let username = document.getElementById('rbacUserUsername')?.value?.trim() || '';
   const role = document.getElementById('rbacUserRole')?.value;
   const active = document.getElementById('rbacUserActive')?.value === '1';
+  const pettyAll = !!document.getElementById('rbacUserPettyAll')?.checked;   // "Can view others' petty cash"
 
   if (!name || !username) { showToast('Name and email/username are required', 'error'); return; }
 
@@ -1539,13 +1547,14 @@ export function saveUser(userId) {
       state.rbacUsers[idx].email = username;
       state.rbacUsers[idx].role = role;
       state.rbacUsers[idx].active = active;
+      state.rbacUsers[idx].can_view_others_petty_cash = pettyAll;
     }
   } else {
     isNew = true;
     savedId = 'usr_' + Date.now();
     state.rbacUsers.push({
       id: savedId,
-      name, username, email: username, role, active,
+      name, username, email: username, role, active, can_view_others_petty_cash: pettyAll,
       createdAt: new Date().toISOString(),
     });
   }

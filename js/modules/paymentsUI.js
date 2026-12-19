@@ -19,6 +19,7 @@ import {
 import { settledAmount, deductionTotal, deductionTypes, deductionBalances, markDeposited } from './deductions.js';
 import { exportCAPack, fyRange } from './caExport.js';
 import { inProject } from './analyticsCalc.js';
+import { visibleWallets } from './pettyAccess.js?v=1.0.0';
 import { deductionsBlockHTML, initDeductions, readDeductions, refreshBills, clientBills, vendorBills } from './deductionsUI.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -39,7 +40,10 @@ function heads() {
 
 /* ── list helpers ── */
 const accounts = () => (state.accounts || []);
-const custodians = () => (state.pettyCashCustodians || []).filter(c => !_pid() || !c.projectId || c.projectId === _pid());
+// Petty-cash wallets are business-wide (one per person) and private: holders see their own,
+// owners / admins and users with "Can view others' petty cash" see all (pettyAccess.js).
+const _pettyMe = () => { const u = window.getCurrentUser?.(), r = window.getMyRbacUser?.(); return r ? { ...(u || {}), ...r } : (u || null); };
+const custodians = () => visibleWallets(state.pettyCashCustodians || [], _pettyMe(), (() => { try { return !!window.isCurrentUserAdmin?.(); } catch { return false; } })());
 const vendors = () => (state.vendors || []);
 const labour = () => { const p = _pid(); const all = state.labourMaster || []; return p ? all.filter(l => l.projectId === p) : all; };
 const contractors = () => (state.labourContractors || []);

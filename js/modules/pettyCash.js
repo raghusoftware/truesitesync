@@ -5,14 +5,21 @@
  * Main Head pushes funds directly to a custodian (Site Engineer /
  * Plant Manager). Each custodian holds a live balance and logs
  * field expenses (with a compressed photo receipt) that deduct
- * from it instantly. Project-scoped, offline-first.
+ * from it instantly. Offline-first.
+ *
+ * Business level: one wallet per person across all projects (older
+ * per-project wallets of the same person are merged — pettyAccess.js).
+ * Each expense is still tagged to a project, so project costs stay right.
+ * Privacy: a wallet is seen by its holder, owners / admins, and users given
+ * "Can view others' petty cash" in Users & Roles.
  * ═══════════════════════════════════════════════════════════
  */
 
 import { state, saveAllData } from './state.js';
 import { keepOnly } from './state.js';
 import { showToast, getCurrencySymbol } from './utils.js';
-import { getCurrentUser } from './rbac.js';
+import { getCurrentUser, getMyRbacUser, isCurrentUserAdmin } from './rbac.js';
+import { canViewAllPetty, canFundPetty, isOwnWallet, mergeWallets } from './pettyAccess.js?v=1.0.0';
 import { uploadExecMedia, signedExecUrl, removeExecMedia } from './execMedia.js';
 import { isAccepted, walletStats, ownerSummary, runningBalances, afterSpend } from './pettyCashCalc.js';
 
@@ -26,25 +33,44 @@ function _fmt0(n) { return (n < 0 ? '−' : '') + getCurrencySymbol() + Math.rou
 function _esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 // ── role / wallet visibility ───────────────────────────────
-function _me() { return getCurrentUser(); }
-/** Admin (or no logged-in RBAC user) → sees & funds every wallet. */
-function _isPettyAdmin() { const u = _me(); return !u || u.role === 'Admin'; }
+/** The signed-in person: auth user + their Users & Roles entry (role, petty-cash flag). */
+function _me() { const u = getCurrentUser(), r = (() => { try { return getMyRbacUser(); } catch { return null; } })(); return r ? { ...(u || {}), ...r } : u; }
+const _isFull = () => { try { return !!isCurrentUserAdmin(); } catch { return false; } };
+/** Owners / admins (or no logged-in RBAC user) add supervisors and send funds. */
+function _isPettyAdmin() { return canFundPetty(_me(), _isFull()); }
+/** Sees every wallet: full-access roles and users with "Can view others' petty cash". */
+function _seesAll() { return canViewAllPetty(_me(), _isFull()); }
 /** True if the current user is allowed to see this custodian's wallet. */
-function _canSeeCustodian(c) {
-  if (_isPettyAdmin()) return true;
-  const u = _me();
-  if (!u) return false;
-  return c.userId === u.id || (c.email && u.email && c.email.toLowerCase() === u.email.toLowerCase());
+function _canSeeCustodian(c) { return _seesAll() || isOwnWallet(c, _me()); }
+
+/** One wallet per person, business-wide: fold older per-project wallets together (same result on every device). */
+let _mergedSig = '';
+function _mergeOnce() {
+  const cs = state.pettyCashCustodians || [];
+  const sig = cs.map(c => c.id + (c.projectId || '')).join('|');
+  if (sig === _mergedSig) return;
+  const m = mergeWallets(cs, state.pettyCashTxns || []);
+  if (m.changed) {
+    (state.pettyCashTxns || []).forEach(t => { if (m.remap[t.custodianId]) t.custodianId = m.remap[t.custodianId]; });
+    const keepIds = new Set(m.custodians.map(c => c.id));
+    keepOnly('pettyCashCustodians', c => keepIds.has(c.id));
+    (state.pettyCashCustodians || []).forEach(c => { if (c.projectId) c.projectId = null; });
+    saveAllData();
+    if (m.merged && _isPettyAdmin()) showToast(`Petty cash is now business-wide — ${m.merged} duplicate wallet${m.merged === 1 ? '' : 's'} merged`, 'info');
+  }
+  _mergedSig = (state.pettyCashCustodians || []).map(c => c.id + (c.projectId || '')).join('|');
 }
 
 function _custodians() {
-  const pid = _pid();
-  return (state.pettyCashCustodians || []).filter(c => (c.projectId || null) === pid && _canSeeCustodian(c));
+  _mergeOnce();
+  return (state.pettyCashCustodians || []).filter(_canSeeCustodian);
 }
+/** Txns of the wallets this user can see (all projects; each txn keeps its project tag). */
 function _txns() {
-  const pid = _pid();
-  return (state.pettyCashTxns || []).filter(t => (t.projectId || null) === pid);
+  const ids = new Set(_custodians().map(c => c.id));
+  return (state.pettyCashTxns || []).filter(t => ids.has(t.custodianId));
 }
+const _projName = id => (state.projects || []).find(p => p.id === id)?.name || '';
 function _accountBalanceFor(accId) {
   if (typeof window._getAccountBalancePublic === 'function') return window._getAccountBalancePublic(accId);
   return null;
@@ -104,13 +130,6 @@ let _pcLedgerFilter = '';     // custodian id filter
 export function renderPettyCash() {
   const root = document.getElementById('pettyCashRoot');
   if (!root) return;
-  if (!_pid() && !_bizLevel()) {
-    root.innerHTML = `<div style="text-align:center;padding:60px 20px;color:#94a3b8;">
-      <div style="font-size:42px;margin-bottom:10px;">💰</div>
-      <p style="font-weight:700;color:#475569;">Open a project first</p>
-      <p style="font-size:13px;">Petty cash wallets are managed per project.</p></div>`;
-    return;
-  }
   if (_pcSection === 'wallets') return _renderWallets(root);
   if (_pcSection === 'expense') return _renderExpenseForm(root);
   if (_pcSection === 'ledger') return _renderLedger(root);
@@ -349,7 +368,7 @@ function _renderRecon(root) {
     </div>`;
 }
 
-const _CAT_ICON = { 'Daily Wages': '👷', 'Labour Payment': '👷', Contractor: '👷', 'Site Materials': '🧱', 'Material / Vendor': '🧱',
+const _CAT_ICON = { Fuel: '⛽', 'Daily Wages': '👷', 'Labour Payment': '👷', Contractor: '👷', 'Site Materials': '🧱', 'Material / Vendor': '🧱',
   'Travel / Transport': '🚚', 'Food / Refreshments': '🍱', 'Tools / Hardware': '🔧', Miscellaneous: '📌' };
 /** One ledger card: incoming green, expenses dark with a red edge, returns blue, unconfirmed amber. */
 function _txnRow(t, showName, run) {
@@ -379,7 +398,8 @@ function _txnRow(t, showName, run) {
     } else if (t.acceptedBy) subLine = 'Confirmed by ' + _esc(t.acceptedBy);
   }
   const what = !isIn && !isReturn && t.payeeName ? _esc(t.category || '') : (isIn ? _esc(t.fromAccountName ? 'From ' + t.fromAccountName : '') : '');
-  const meta = [showName ? _esc(_custName(t.custodianId)) : '', what, _esc(t.description || t.note || ''), _esc(t.date || '')].filter(Boolean).join(' · ');
+  const fuel = t.category === 'Fuel' && (t.vehicle || t.litres) ? [_esc(t.vehicle || ''), t.litres ? `${+t.litres} L${t.amount ? ' @ ' + _fmt(t.amount / t.litres) + '/L' : ''}` : ''].filter(Boolean).join(' · ') : '';
+  const meta = [showName ? _esc(_custName(t.custodianId)) : '', what, fuel, _esc(t.description || t.note || ''), !isIn && t.projectId ? '🏗 ' + _esc(_projName(t.projectId)) : '', _esc(t.date || '')].filter(Boolean).join(' · ');
   const bal = run && run[t.id] != null && kind !== 'pend' && kind !== 'disp' ? `<small>Bal ${_fmt(run[t.id])}</small>` : (kind === 'pend' ? '<small>Not counted yet</small>' : '');
   return `<article class="pcw-tx ${kind}" id="pctx_${t.id}">
     <div class="pcw-tx-row">
@@ -463,7 +483,7 @@ window._pcSaveCustodian = function (editId) {
     const c = state.pettyCashCustodians.find(x => x.id === editId);
     if (c) { c.name = name; c.role = role; c.phone = phone; c.userId = userId || null; c.email = email || null; }
   } else {
-    state.pettyCashCustodians.push(window.stampCreate({ id: 'pcc_' + Date.now(), name, role, phone, userId: userId || null, email: email || null, projectId: _pid() }));
+    state.pettyCashCustodians.push(window.stampCreate({ id: 'pcc_' + Date.now(), name, role, phone, userId: userId || null, email: email || null, projectId: null }));
   }
   saveAllData();
   _pcCloseModal();
@@ -637,6 +657,7 @@ const PC_CHIPS = [
   { k: 'labour', label: 'Labour Payment', icon: '👷', cat: 'Daily Wages' },
   { k: 'materials', label: 'Materials', icon: '🧱', cat: 'Site Materials' },
   { k: 'transport', label: 'Transport', icon: '🚚', cat: 'Travel / Transport' },
+  { k: 'fuel', label: 'Fuel', icon: '⛽', cat: 'Fuel' },
   { k: 'food', label: 'Food / Tea', icon: '🍱', cat: 'Food / Refreshments' },
   { k: 'tools', label: 'Tools', icon: '🔧', cat: 'Tools / Hardware' },
   { k: 'misc', label: 'Other', icon: '📌', cat: 'Miscellaneous' },
@@ -660,7 +681,10 @@ window._pcExpenseModal = function (custId) {
       <div id="pcxPayeeWrap"></div>
       <div class="pcx-l">Amount</div>
       <div class="pcx-amt"><span>${_esc(getCurrencySymbol())}</span><input id="pcExAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="_pcxPreview()" autocomplete="off"></div>
+      <div id="pcxFuelRate" class="pcx-fuel-rate"></div>
       <input id="pcExDesc" class="pcx-in" placeholder="Quick note (e.g. 4 helpers, slab day)" autocomplete="off">
+      <div class="pcx-l">Project <i>the cost goes to</i></div>
+      <select id="pcExProject" class="pcx-in"><option value="">General / office (no project)</option>${(state.projects || []).filter(p => !p.archived).map(p => `<option value="${_esc(p.id)}" ${p.id === _pid() ? 'selected' : ''}>${_esc(p.name || p.code || 'Project')}</option>`).join('')}</select>
       <div class="pcx-row">
         <label class="pcx-photo"><span data-keep-emoji>📷</span> Receipt photo<input id="pcExPhoto" type="file" accept="image/*" capture="environment" onchange="_pcCapturePhoto(this)" hidden></label>
         <input id="pcExDate" class="pcx-in" type="date" value="${new Date().toISOString().split('T')[0]}">
@@ -687,7 +711,18 @@ window._pcxPick = function (k) {
     const v = _pcPartyList('vendor');
     wrap.innerHTML = v.length ? `<div class="pcx-l">Supplier <i>optional</i></div><select id="pcExPayee" class="pcx-in">
       <option value="">Local purchase (no supplier ledger)</option>${v.map(x => opt('vendor', x)).join('')}</select>` : '';
+  } else if (k === 'fuel') {
+    // Fuel: which vehicle / machine and how many litres — the voucher shows ₹ per litre.
+    const pid = _pid();
+    const eq = (state.equipmentList || []).filter(e => !pid || !e.projectId || e.projectId === pid);
+    wrap.innerHTML = `<div class="pcx-fuel">
+      <div class="pcx-l">Vehicle / machine</div>
+      <input id="pcExVehicle" class="pcx-in" list="pcxVehList" placeholder="e.g. JCB 3DX · GJ05 AB 1234" autocomplete="off">
+      <datalist id="pcxVehList">${eq.map(e => `<option value="${_esc([e.name || e.code, e.regNo].filter(Boolean).join(' · '))}">`).join('')}</datalist>
+      <div class="pcx-l">Litres</div>
+      <input id="pcExLitres" class="pcx-in" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="_pcxPreview()"></div>`;
   } else wrap.innerHTML = '';
+  _pcxPreview();
 };
 /** Live deduction preview: wallet → balance after this expense (red when it overdraws). */
 window._pcxPreview = function () {
@@ -696,6 +731,8 @@ window._pcxPreview = function () {
   const b = document.getElementById('pcxAfter'), box = document.getElementById('pcxAfterBox');
   if (b) b.textContent = _fmt(p.after);
   if (box) box.classList.toggle('neg', p.after < 0);
+  const fr = document.getElementById('pcxFuelRate'), lit = parseFloat(document.getElementById('pcExLitres')?.value), amt = parseFloat(document.getElementById('pcExAmount')?.value);
+  if (fr) fr.textContent = _pcxChip === 'fuel' && lit > 0 && amt > 0 ? `≈ ${_fmt(amt / lit)} per litre` : '';
 };
 window._pcCapturePhoto = async function (input) {
   const file = input.files && input.files[0];
@@ -742,6 +779,10 @@ window._pcDoExpense = function (custId) {
   const chip = PC_CHIPS.find(x => x.k === _pcxChip) || PC_CHIPS[PC_CHIPS.length - 1];
   const paymentId = 'pmt_' + Date.now();
   const catFor = { labour: 'Daily Wages', vendor: 'Material / Vendor', contractor: 'Contractor' };
+  const fuel = chip.k === 'fuel' ? { vehicle: (document.getElementById('pcExVehicle')?.value || '').trim(), litres: parseFloat(document.getElementById('pcExLitres')?.value) || 0 } : null;
+  if (fuel && !fuel.vehicle) return showToast('Which vehicle or machine was the fuel for?', 'error');
+  if (fuel && !(fuel.litres > 0)) return showToast('Enter the litres filled', 'error');
+  const projectId = document.getElementById('pcExProject')?.value || null;
   const before = _balance(custId);
   if (amount > before && !confirm(`Wallet holds only ${_fmt(before)}. Log ${_fmt(amount)} anyway (wallet goes negative)?`)) return;
 
@@ -758,13 +799,14 @@ window._pcDoExpense = function (custId) {
     date,
     photoPath: _pcPendingPhotoPath || null,   // Storage ref (bytes not in synced JSON)
     photo: null,
-    projectId: _pid()
+    ...(fuel ? { vehicle: fuel.vehicle, litres: fuel.litres } : {}),
+    projectId                                  // the project this cost belongs to (wallet itself is business-wide)
   }));
 
   // Ledger leg for a party payment: hits that party's ledger with NO accountId,
   // so the main account is never debited (the money left main at top-up time).
   if (payee) {
-    const leg = { date, amount, source: 'petty', custodianId: custId, ref: `Petty cash · ${_custName(custId)}`, paymentId, projectId: _pid() };
+    const leg = { date, amount, source: 'petty', custodianId: custId, ref: `Petty cash · ${_custName(custId)}`, paymentId, projectId };
     if (payeeType === 'labour') { if (!state.labourPayments) state.labourPayments = []; state.labourPayments.push(window.stampCreate({ id: 'lpay_' + Date.now(), labourId: payeeId, ...leg })); }
     else if (payeeType === 'vendor') { if (!state.vendorPayments) state.vendorPayments = []; state.vendorPayments.push(window.stampCreate({ id: 'vp_' + Date.now(), vendorId: payeeId, ...leg })); }
     else if (payeeType === 'contractor') { if (!state.expenses) state.expenses = []; state.expenses.push(window.stampCreate({ id: 'exp_' + Date.now(), category: 'Piece-Rate Gang Payout', gangId: payeeId, ...leg })); }
