@@ -37,3 +37,18 @@ test('per-project wallets of one person merge into the oldest one', () => {
   assert.equal(walletKey({ email: 'A@b.com' }), walletKey({ email: 'a@B.com ' }));
   assert.equal(mergeWallets(m.custodians, []).changed, false);
 });
+
+test('supervisor sees wallets of people on the same site; others only their own', async () => {
+  const { canSeeWallet, scopePetty } = await import('../js/modules/pettyAccess.js');
+  const projects = [{ id: 'p1', teamMembers: ['sup', 'u1'] }, { id: 'p2', teamMembers: ['u7'] }];
+  const ws = [{ id: 'w1', userId: 'u1' }, { id: 'w7', userId: 'u7' }, { id: 'ws', userId: 'sup' }, { id: 'wc', name: 'Site cash', createdById: 'eng' }];
+  const sup = { id: 'sup', role: 'Site Supervisor' };
+  assert.deepEqual(ws.filter(c => canSeeWallet(c, sup, { isFull, projects })).map(c => c.id), ['w1', 'ws']);
+  const eng = { id: 'eng', role: 'Engineer' };
+  assert.deepEqual(ws.filter(c => canSeeWallet(c, eng, { isFull, projects })).map(c => c.id), ['wc']);
+  const txns = [{ id: 't1', custodianId: 'w1' }, { id: 't7', custodianId: 'w7' }, { id: 'tx', custodianId: 'w7', createdById: 'sup' }];
+  const s = scopePetty(ws, txns, sup, { isFull, projects });
+  assert.deepEqual(s.txns.map(t => t.id), ['t1', 'tx']);
+  assert.equal(scopePetty(ws, txns, { id: 'a', role: 'Admin' }, { isFull, projects }), null);
+  assert.equal(scopePetty(ws, txns, { id: 'x', role: 'Engineer', can_view_others_petty_cash: true }, { isFull, projects }), null);
+});

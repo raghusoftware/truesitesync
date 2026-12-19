@@ -1,3 +1,4 @@
+import * as syncMod from '../database/sync.js';
 import { syncPush, syncReplace, syncRecordDeletions, syncPullAll, syncPushAll, registerStorageKeys, getLocalKeyTs, setLocalKeyTs, markSyncReady, seedSyncBaseline, hasPendingPush } from '../database/sync.js';
 import { idbSet, idbGet, idbClear, idbKeys } from '../database/idbCache.js';
 
@@ -498,6 +499,47 @@ export async function recordPermanentDeletions(entries) {
   try { return await syncRecordDeletions(entries); } catch { return false; }
 }
 
+// ── Record scope: data this device may hold ───────────────────────────────────
+// Petty cash is private per person (pettyAccess.js). A restricted user's device keeps only the
+// petty cash they may see — in memory, localStorage and IndexedDB — so no screen, total, report,
+// export or cache can show anyone else's. Pushes stay safe: the server MERGES a push into the
+// org copy (union + tombstones), so a device holding a subset never drops the hidden records.
+export const SCOPED_KEYS = ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin'];
+let _scopeFn = null;
+const _partial = new Set();          // keys held under a restriction (may lack rows) → never hard-replace
+/** fn(key, rows, rawCustodians?) → the rows this device may hold, or null for all of them. */
+export function setRecordScope(fn) { _scopeFn = typeof fn === 'function' ? fn : null; }
+export const isKeyPartial = key => _partial.has(key);
+function _scoped(key, data, rawCustodians) {
+  if (!_scopeFn || !SCOPED_KEYS.includes(key) || !Array.isArray(data)) return data;
+  let out = null;
+  try { out = _scopeFn(key, data, rawCustodians); } catch (e) { console.warn('[scope]', key, e); }
+  if (!Array.isArray(out)) { _partial.delete(key); syncMod.setMergeOnly?.(key, false); return data; }
+  _partial.add(key);   // restricted: this device may lack other people's rows at any moment
+  syncMod.setMergeOnly?.(key, _partial.has(key));
+  return out;
+}
+const _cloudOrder = obj => [...Object.entries(obj)].sort(([a], [b]) => SCOPED_KEYS.indexOf(a) - SCOPED_KEYS.indexOf(b));
+function _persistLocal(key) {
+  const json = JSON.stringify(state[key]);
+  try { localStorage.setItem(STORAGE_KEYS[key], json); } catch { try { localStorage.removeItem(STORAGE_KEYS[key]); } catch {} idbSet(STORAGE_KEYS[key], json); }
+}
+/**
+ * Re-apply the scope to what this device already holds (after login / a role or site change).
+ * widen=true: the user may now see more — forget local timestamps so the next pull adopts the
+ * cloud copy, then pull.
+ */
+export function rescopeLocal(widen = false) {
+  SCOPED_KEYS.forEach(key => {
+    if (!Array.isArray(state[key])) return;
+    const before = state[key].length;
+    state[key] = _scoped(key, state[key]);
+    if (state[key].length !== before) { _persistLocal(key); seedSyncBaseline(key, state[key]); }
+    if (widen) setLocalKeyTs(key, 0);
+  });
+  if (widen) { try { pullRemoteUpdates(); } catch {} }
+}
+
 /** Persist ONE key locally + HARD-overwrite the cloud (bypasses the union merge).
  *  Use when SHRINKING a synced array — emptying the recycle bin, permanent delete,
  *  restore — which a normal merge push can never do (it only re-adds removed rows). */
@@ -507,6 +549,8 @@ export function saveKeyReplace(key) {
   const json = JSON.stringify(state[key]);
   try { localStorage.setItem(STORAGE_KEYS[key], json); } catch { try { localStorage.removeItem(STORAGE_KEYS[key]); } catch {} idbSet(STORAGE_KEYS[key], json); }
   setLocalKeyTs(key, Date.now());
+  // A device holding only part of a key must never overwrite the org copy with it.
+  if (_partial.has(key)) { syncPush(key, state[key]); return; }
   syncReplace(key, state[key]);
 }
 
@@ -599,9 +643,11 @@ export async function loadFromCloud() {
     if (!cloudData || !Object.keys(cloudData).length) { markSyncReady(); return false; }
 
     let merged = 0, kept = 0;
-    for (const [key, storageKey] of Object.entries(STORAGE_KEYS)) {
-      const c = cloudData[key];
-      if (!c || c.data === undefined || c.data === null) continue;
+    const rawCust = cloudData.pettyCashCustodians?.data;
+    for (const [key, storageKey] of _cloudOrder(STORAGE_KEYS)) {
+      const c0 = cloudData[key];
+      if (!c0 || c0.data === undefined || c0.data === null) continue;
+      const c = { ...c0, data: _scoped(key, c0.data, rawCust) };
       const cloudTs = Date.parse(c.updatedAt) || 0;
       const localTs = getLocalKeyTs(key);
       let newJson; try { newJson = JSON.stringify(c.data); } catch { newJson = null; }
@@ -735,6 +781,12 @@ let _rtChangedKeys = new Set();
 export function applyRemoteChange(key, data, opts = {}) {
   const storageKey = STORAGE_KEYS[key];
   if (!storageKey) { console.warn('[rt] unknown module key:', key); return; }
+  data = _scoped(key, data);
+  if (_partial.has(key)) {
+    seedSyncBaseline(key, data);   // our subset is the baseline — don't re-push it on every save
+    let a, b; try { a = JSON.stringify(data); b = JSON.stringify(state[key]); } catch {}
+    if (a !== undefined && a === b) return;
+  }
   // An emptied recycle bin is legitimate — adopt it (keeping only newer offline deletes).
   if (_adoptEmptyBin(key, data, Date.now() - 5000)) { _rtChangedKeys.add(key); return; }
   // ANTI-CLOBBER: ignore a realtime event that would replace our populated local
@@ -840,9 +892,11 @@ export async function pullRemoteUpdates() {
     const cloud = await syncPullAll();
     if (!cloud) return 0;
     let applied = 0;
-    for (const [key, storageKey] of Object.entries(STORAGE_KEYS)) {
-      const c = cloud[key];
-      if (!c || c.data === undefined || c.data === null) continue;
+    const rawCust = cloud.pettyCashCustodians?.data;
+    for (const [key, storageKey] of _cloudOrder(STORAGE_KEYS)) {
+      const c0 = cloud[key];
+      if (!c0 || c0.data === undefined || c0.data === null) continue;
+      const c = { ...c0, data: _scoped(key, c0.data, rawCust) };
       let newJson; try { newJson = JSON.stringify(c.data); } catch { continue; }
       let curJson; try { curJson = JSON.stringify(state[key]); } catch { curJson = null; }
       const cloudTs = Date.parse(c.updatedAt) || 0;

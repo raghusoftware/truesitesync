@@ -19,7 +19,8 @@ import { state, saveAllData } from './state.js';
 import { keepOnly } from './state.js';
 import { showToast, getCurrencySymbol } from './utils.js';
 import { getCurrentUser, getMyRbacUser, isCurrentUserAdmin } from './rbac.js';
-import { canViewAllPetty, canFundPetty, isOwnWallet, mergeWallets } from './pettyAccess.js?v=1.0.0';
+import { canViewAllPetty, canFundPetty, isOwnWallet, mergeWallets, canSeeWallet, isSupervisorRole, siteMateIds } from './pettyAccess.js?v=1.1.0';
+import * as stateMod from './state.js';   // namespace: safe if an older cached state.js lacks the scope hooks
 import { uploadExecMedia, signedExecUrl, removeExecMedia } from './execMedia.js';
 import { isAccepted, walletStats, ownerSummary, runningBalances, afterSpend } from './pettyCashCalc.js';
 
@@ -40,8 +41,40 @@ const _isFull = () => { try { return !!isCurrentUserAdmin(); } catch { return fa
 function _isPettyAdmin() { return canFundPetty(_me(), _isFull()); }
 /** Sees every wallet: full-access roles and users with "Can view others' petty cash". */
 function _seesAll() { return canViewAllPetty(_me(), _isFull()); }
-/** True if the current user is allowed to see this custodian's wallet. */
-function _canSeeCustodian(c) { return _seesAll() || isOwnWallet(c, _me()); }
+const _ctx = () => ({ isFull: _isFull(), projects: state.projects || [] });
+/** True if the current user is allowed to see this custodian's wallet (own / created / supervisor's site / admin / flag). */
+function _canSeeCustodian(c) { return canSeeWallet(c, _me(), _ctx()); }
+
+// ── Data-layer scope: a restricted device never holds other people's petty cash ──
+const PETTY_KEYS = new Set(['pettyCashCustodians', 'pettyCashTxns']);
+stateMod.setRecordScope?.((key, rows, rawCust) => {
+  const me = _me(), ctx = _ctx();
+  if (canViewAllPetty(me, ctx.isFull)) return null;
+  const custs = key === 'pettyCashCustodians' ? rows : (rawCust || state.pettyCashCustodians || []);
+  const ids = new Set(custs.filter(c => canSeeWallet(c, me, ctx)).map(c => c.id));
+  const okTxn = t => !!t && (ids.has(t.custodianId) || (!!me?.id && t.createdById === me.id));
+  if (key === 'pettyCashCustodians') return rows.filter(c => ids.has(c.id));
+  if (key === 'pettyCashTxns') return rows.filter(okTxn);
+  // Recycle bin: binned petty records carry their full data — same rule.
+  return rows.filter(e => !e || !PETTY_KEYS.has(e.key) || (e.key === 'pettyCashTxns' ? okTxn(e.item) : !!e.item && canSeeWallet(e.item, me, ctx)));
+});
+const SIG_KEY = 'mes_petty_scope_sig';
+/** Re-scope when who I am, my role, the flag or my sites change. Wider scope → re-pull from the cloud. */
+function _scopeCheck() {
+  const me = _me(), ctx = _ctx();
+  const sig = canViewAllPetty(me, ctx.isFull) ? 'all'
+    : JSON.stringify([me?.id || '', me?.email || '', me?.role || '', isSupervisorRole(me?.role) ? [...siteMateIds(me?.id, ctx.projects)].sort() : 0]);
+  let prev = null; try { prev = localStorage.getItem(SIG_KEY); } catch {}
+  if (sig === prev && _scopeCheck.done) return;
+  _scopeCheck.done = true;
+  try { localStorage.setItem(SIG_KEY, sig); } catch {}
+  stateMod.rescopeLocal?.(prev !== null && prev !== sig);
+}
+if (typeof window !== 'undefined') {
+  try { _scopeCheck(); } catch (e) { console.warn('[petty scope]', e); }
+  window.addEventListener('tss:data-saved', () => { try { _scopeCheck(); } catch {} });
+  window._pettyScopeCheck = _scopeCheck;
+}
 
 /** One wallet per person, business-wide: fold older per-project wallets together (same result on every device). */
 let _mergedSig = '';

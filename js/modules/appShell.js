@@ -356,7 +356,7 @@ const PROJECT_TILES = [
   { icon: '📝', label: 'Daily Progress', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('progress'); } },
   { icon: '👷', label: 'Attendance', view: 'labourView' },
   // Piece-rate labour groups / petty contractors: work orders on BOQ items, labour bills, BOQ labour cost (pieceRate.js).
-  { icon: '📏', label: 'Sub Contractor', view: 'labourView', run: () => { go('labourView'); window._openLabourSection?.('piecerate'); } },
+  { icon: '📏', label: 'Sub Contractor', view: 'labourView', run: () => { go('labourView'); _direct.labourView = 'piecerate'; window._openLabourSection?.('piecerate'); } },
   // Concrete pour cards and QC / safety — their own screens of the End-of-Day hub (endOfDay.js).
   { icon: '🧱', label: 'Concrete', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('pour'); } },
   { icon: '🦺', label: 'Quality & Safety', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('qs'); } },
@@ -581,6 +581,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && _pe && !e.
 /* ── View hook (called by switchView) ─────────────────────────────────────── */
 
 export function onView(viewId) {
+  if (!window.__navBack) delete _direct[viewId];
   document.body.classList.toggle('ts-root', SC.ROOT_VIEWS.includes(viewId));
   const more = document.getElementById('tsbMore');
   if (more) more.style.display = viewId === 'projectDashboard' && state.currentProjectId ? '' : 'none';
@@ -609,12 +610,16 @@ const SECTIONS = {
   equipmentView: { grid: 'eqTiles', fn: '_openEquipSection', titles: { fleet: 'Equipment List', log: 'Usage Entry', activity: 'Usage History', fuel: 'Fuel' } },
 };
 const _openSec = {};
+// A section opened straight from another menu (e.g. Sub Contractor from the project home):
+// Back leaves the module for that menu instead of stopping at the module's own tile grid.
+const _direct = {};
 function wrapSections() {
   Object.entries(SECTIONS).forEach(([view, d]) => {
     const orig = window[d.fn];
     if (typeof orig !== 'function' || orig.__shell) return;
     const w = function (sec, ...rest) {
       _openSec[view] = sec || null;
+      if (_direct[view] && sec !== _direct[view]) delete _direct[view];
       const r = orig.call(this, sec, ...rest);
       if (window.__currentViewId === view) { renderAppBar(view); syncFab(view); }
       return r;
@@ -637,7 +642,12 @@ export function closeSection() {
   if (document.getElementById('tsSheet')) { closeSheet(); return true; }
   const v = window.__currentViewId;
   const d = SECTIONS[v];
-  if (d && openSection(v)) { window[d.fn]?.(null); return true; }
+  if (d && openSection(v)) {
+    const direct = _direct[v] && _openSec[v] === _direct[v];
+    window[d.fn]?.(null);          // reset the module so it opens on its grid next time
+    if (direct) return false;      // let Back walk up to the menu it was opened from
+    return true;
+  }
   // Execution: DPR / Pour Card / Quality / Safety / Staff → back to the Execution menu
   if (v === 'executionView' && window._exSection?.() !== 'home') { window._exOpen?.('home'); return true; }
   if (v === 'pettyCashView' && window._pcIsOpen?.()) { window._pcOpen?.(null); renderAppBar(v); syncFab(v); return true; }

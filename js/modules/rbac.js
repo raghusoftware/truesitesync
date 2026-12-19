@@ -1560,8 +1560,8 @@ export function openUserForm(userId) {
             <div class="ef-field ef-field-full">
               <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;cursor:pointer;">
                 <input type="checkbox" id="rbacUserPettyAll" ${existing && existing.can_view_others_petty_cash ? 'checked' : ''} style="accent-color:#2563eb;width:16px;height:16px;margin-top:2px;">
-                <span><b style="font-size:13px;color:#0f172a;">Can view others' petty cash</b>
-                  <span style="display:block;font-size:11.5px;color:#64748b;">Otherwise this user sees only their own petty-cash wallet. Owners and admins always see every wallet.</span></span>
+                <span><b style="font-size:13px;color:#0f172a;">View Others' Petty Cash</b>
+                  <span style="display:block;font-size:11.5px;color:#64748b;">Off: this user sees only their own petty cash (entries, balances, totals, reports and exports). Owners and admins always see every wallet; supervisors see the people on their sites.</span></span>
               </label>
             </div>
             <div class="ef-field ef-field-full">
