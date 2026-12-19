@@ -8,7 +8,9 @@
  *                 supplier, ticket no, cubes, pre-pour checks, photo (same records + PDF as before).
  *   Quality & Safety  quick digital QC checklists (Pass / Fail / N.A.) and incident reports with
  *                 severity and up to 4 photos.
- *   Workforce     who was on site — from labour attendance and staff punches (read-only).
+ *
+ * Each part opens from its own Project Dashboard tile (Daily Progress · Concrete · Quality & Safety);
+ * the labour count comes from Attendance, which has its own tile.
  *
  * It writes the same records the registers use (dailyProgress, concretePours, qualityChecks,
  * incidents), so every list, PDF and report keeps working. Day maths: endOfDayCalc.js.
@@ -31,8 +33,7 @@ const arr = k => (state[k] || (state[k] = []));
 const gangs = () => (state.labourContractors || []).filter(c => !c.projectId || c.projectId === pid());
 const boqItems = () => (typeof window.mpBoqItems === 'function' ? window.mpBoqItems() : []);
 const SEV_C = { Low: '#0f766e', Medium: '#b45309', High: '#c2410c', Critical: '#b91c1c' };
-const TABS = [['progress', 'Daily Report', '📋'], ['pour', 'Concrete', '🧱'], ['qs', 'Quality & Safety', '🦺'], ['crew', 'Workforce', '👷']];
-const DONE_KEY = { progress: 'progress', pour: 'pour', qs: 'quality', crew: 'workforce' };
+const MODES = { progress: 'Daily Progress', pour: 'Concrete', qs: 'Quality & Safety' };
 
 let _date = null, _tab = 'progress';
 let _photos = [];            // [{ path?, b64?, url }] for the open sheet
@@ -41,9 +42,15 @@ let _photos = [];            // [{ path?, b64?, url }] for the open sheet
 export function renderEndOfDay(root) {
   if (!_date) _date = today();
   const s = daySummary(state, pid(), _date);
-  const doneN = Object.values(s.done).filter(Boolean).length;
-  const ring = (() => { const r = 17, c = 2 * Math.PI * r, f = doneN / 4; return `<svg viewBox="0 0 44 44" class="eod-ring" aria-label="${doneN} of 4 sections recorded"><circle cx="22" cy="22" r="${r}" fill="none" stroke="#e8ecf1" stroke-width="5"/><circle cx="22" cy="22" r="${r}" fill="none" stroke="${doneN === 4 ? '#059669' : '#ea580c'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${doneN}/4</text></svg>`; })();
-  const body = _tab === 'pour' ? _pourTab(s) : _tab === 'qs' ? _qsTab(s) : _tab === 'crew' ? _crewTab(s) : _progressTab(s);
+  if (!MODES[_tab]) _tab = 'progress';
+  const steps = _tab === 'progress'
+    ? [s.workforce.headcount > 0, s.report.groups.length > 0, s.report.nonBoq.length > 0, s.report.equipment.length > 0, !!(s.dpr?.weather || s.dpr?.workDone || s.dpr?.hindrance)]
+    : [_tab === 'pour' ? s.done.pour : s.done.quality];
+  const doneN = steps.filter(Boolean).length, total = steps.length;
+  const ring = total < 2
+    ? (doneN ? '<span class="eod-ring-ok" aria-label="Recorded for this day">✓</span>' : '')
+    : (() => { const r = 17, c = 2 * Math.PI * r, f = doneN / total; return `<svg viewBox="0 0 44 44" class="eod-ring" aria-label="${doneN} of ${total} steps recorded"><circle cx="22" cy="22" r="${r}" fill="none" stroke="#e8ecf1" stroke-width="5"/><circle cx="22" cy="22" r="${r}" fill="none" stroke="${doneN === total ? '#059669' : '#ea580c'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${doneN}/${total}</text></svg>`; })();
+  const body = _tab === 'pour' ? _pourTab(s) : _tab === 'qs' ? _qsTab(s) : _progressTab(s);
   root.innerHTML = `<div class="eod">
     <header class="eod-top">
       <button type="button" class="eod-nav" aria-label="Previous day" onclick="window._eodDay(-1)">‹</button>
@@ -51,8 +58,7 @@ export function renderEndOfDay(root) {
       <button type="button" class="eod-nav" aria-label="Next day" onclick="window._eodDay(1)" ${_date >= today() ? 'disabled' : ''}>›</button>
       ${ring}
     </header>
-    <nav class="eod-tabs" role="tablist">${TABS.map(([k, l, i]) => `<button type="button" role="tab" aria-selected="${_tab === k}" class="${_tab === k ? 'on' : ''}" onclick="window._eodTab('${k}')"><span aria-hidden="true">${i}</span>${l}${s.done[DONE_KEY[k]] ? '<i class="eod-ok" aria-label="recorded">✓</i>' : ''}</button>`).join('')}</nav>
-    <main class="eod-body">${body}</main>
+    <div class="eod-body">${body}</div>
     <footer class="eod-foot">
       <button type="button" class="eod-btn ghost" onclick="window._eodPdf()">📄 Day report PDF</button>
       <button type="button" class="eod-btn ghost" onclick="window._exOpen('registers')">🗂 All registers</button>
@@ -62,7 +68,11 @@ export function renderEndOfDay(root) {
 const _re = () => window.renderExecution?.();
 window._eodDay = n => { const d = shift(_date || today(), n); if (d > today()) return; _date = d; _re(); };
 window._eodSetDate = v => { if (v && v <= today()) { _date = v; _re(); } };
-window._eodTab = t => { _tab = t; _re(); };
+window._eodTab = t => { _tab = MODES[t] ? t : 'progress'; _re(); };
+/** Open the hub in one mode — called by the Project Dashboard tiles. */
+window._eodMode = m => { _tab = MODES[m] ? m : 'progress'; window._exOpen?.('home'); };
+window._eodTitle = () => MODES[_tab] || null;
+window._eodReset = () => { _tab = 'progress'; };
 window._eodPdf = () => { const s = daySummary(state, pid(), _date); if (s.dpr) window._exDprPdf?.(s.dpr.id); else showToast('Log some work for this day first — the report is built from it', 'info'); };
 
 // ── Daily Report feed — one vertical checklist that pulls the day's data in ───────
@@ -87,10 +97,10 @@ function _progressTab(s) {
 
   // 1 · Labour — read-only from attendance; never re-typed here.
   const labour = w.headcount
-    ? `<button type="button" class="eod-crew" onclick="window._eodTab('crew')" aria-label="Workforce details">
+    ? `<button type="button" class="eod-crew" onclick="window.switchView('labourView');window._openLabourSection?.('markAtt')" aria-label="Open attendance">
         <span class="eod-crew-ic" aria-hidden="true">👷</span>
         <span class="eod-crew-n"><b>${w.headcount}</b><span>on site today</span></span>
-        <span class="eod-crew-s">${w.present} present${w.half ? ` · ${w.half} half day` : ''}${w.staff ? ` · ${w.staff} staff` : ''}${w.ot ? ` · ${w.ot}h OT` : ''}<em>From attendance · tap for details ›</em></span>
+        <span class="eod-crew-s">${w.present} present${w.half ? ` · ${w.half} half day` : ''}${w.staff ? ` · ${w.staff} staff` : ''}${w.ot ? ` · ${w.ot}h OT` : ''}<em>From Attendance · tap to open ›</em></span>
       </button>`
     : `<div class="eod-nudge"><span aria-hidden="true">🕘</span><div><b>No attendance logged for ${esc(nice(_date).toLowerCase() === 'today' ? 'today' : nice(_date))}</b><small>The labour count fills itself from attendance — nothing to type here.</small></div>
         <button type="button" class="eod-btn" onclick="window.switchView('labourView');window._openLabourSection?.('markAtt')">Tap to log attendance</button></div>`;
@@ -449,26 +459,6 @@ window._eodIncidentSave = function () {
   if (severity === 'High' || severity === 'Critical') { try { window.notifyOwners?.({ type: 'safety', title: `${severity} safety incident`, body: `${description.slice(0, 80)} · ${proj().name || ''}`, data: { view: 'executionView' } }); } catch {} }
   showToast(`${severity} incident reported`, severity === 'Low' ? 'success' : 'warning'); _re();
 };
-
-// ── Workforce ────────────────────────────────────────────────────────────────
-function _crewTab(s) {
-  const w = s.workforce;
-  const bars = (obj) => { const e = Object.entries(obj).sort((a, b) => b[1] - a[1]); const max = Math.max(1, ...e.map(x => x[1])); return e.map(([k, v]) => `<li><span>${esc(k)}</span><i style="--w:${(v / max * 100).toFixed(0)}%"></i><b>${v}</b></li>`).join(''); };
-  return `<section class="eod-head">
-      <div><b>${w.headcount}</b><span>people on site</span></div>
-      <ul><li><b>${w.present}</b>present</li><li><b>${w.half}</b>half day</li><li><b>${w.absent}</b>absent</li><li><b>${w.staff}</b>staff</li>${w.ot ? `<li><b>${w.ot}h</b>OT</li>` : ''}</ul>
-    </section>
-    ${w.headcount ? `<div class="eod-grid2">
-      <section class="eod-card"><header><b>By sub contractor</b><small>man-days</small></header><ul class="eod-bars">${bars(w.byGroup) || '<li class="none">No labour marked</li>'}</ul></section>
-      <section class="eod-card"><header><b>By trade</b><small>man-days</small></header><ul class="eod-bars">${bars(w.byTrade) || '<li class="none">No labour marked</li>'}</ul></section>
-    </div>
-    ${w.staffList.length ? `<section class="eod-card"><header><b>Staff</b><small>punched in</small></header><ul class="eod-list">${w.staffList.map(a => { const st = (state.staffMaster || []).find(x => x.id === a.staffId) || {}; const t = x => (x ? new Date(x).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '…'); return `<li><div class="eod-li-main"><b>${esc(st.name || 'Staff')}</b><small>${esc(st.designation || '')}${a.manual ? ' · ✎ manual' : ''}</small></div><span class="eod-pill ok">${t(a.inAt)}–${t(a.outAt)}</span></li>`; }).join('')}</ul></section>` : ''}`
-    : '<div class="eod-empty"><b>No attendance for this day</b><span>Mark labour attendance and staff punches — the headcount builds itself.</span></div>'}
-    <div class="eod-row2">
-      <button type="button" class="eod-btn ghost" onclick="window.switchView('labourView');window._openLabourSection?.('markAtt')">👷 Mark labour attendance</button>
-      <button type="button" class="eod-btn ghost" onclick="window._exOpen('staff')">📍 Staff punch in / out</button>
-    </div>`;
-}
 
 // ── Bottom sheet + photos ────────────────────────────────────────────────────
 function _sheet(title, body, saveLabel, onSave, danger) {

@@ -100,6 +100,7 @@ export function renderAppBar(viewId) {
   if (sec) title = sec;
   if (viewId === 'paymentsHubView' && window._pmtIsForm?.()) title = window._pmtFormTitle?.() || title;
   if (viewId === 'calcView' && window._calcTitle?.()) title = window._calcTitle();
+  if (viewId === 'executionView' && window._exSection?.() === 'home' && window._eodTitle?.()) title = window._eodTitle();
   if (viewId === 'partiesLedgerView' && !state.currentSelectedParty && window._partyDrillTitle?.()) title = window._partyDrillTitle();
   if (viewId === 'projectDashboard' && proj) { title = proj.name || 'Project'; sub = ['Project Home', proj.location].filter(Boolean).join(' · '); }
   else if (proj && tabOf(viewId) === 'projects') sub = proj.name || sub;
@@ -192,7 +193,7 @@ function quickActions() {
   const acts = [
     { icon: '🏗️', title: 'Add New Project', desc: 'Create a project for this organization', run: newProject, view: 'projectsHome' },
     { icon: '🤝', title: 'Add New Client', desc: 'Add a client to put projects under', run: () => window.openClientModal?.(), view: 'projectsHome' },
-    { icon: '📝', title: 'Daily Progress', desc: "Record today's site work", run: () => withProject(() => go('executionView')), view: 'executionView' },
+    { icon: '📝', title: 'Daily Progress', desc: "Record today's site work", run: () => withProject(() => { go('executionView'); window._eodMode?.('progress'); }), view: 'executionView' },
     { icon: '🚚', title: 'Material Received', desc: 'Log a delivery (GRN) against a project', run: () => withProject(() => { go('inventoryView'); window._openInvSection?.('grn'); }), view: 'inventoryView' },
     { icon: '👷', title: 'Labour Attendance', desc: 'Mark present / absent / half day / OT', run: () => withProject(() => { go('labourView'); window._openLabourSection?.('markAtt'); }), view: 'labourView' },
     { icon: '👛', title: 'Petty Cash', desc: 'Add a site cash entry', run: () => go('pettyCashView'), view: 'pettyCashView' },
@@ -351,10 +352,13 @@ export function renderMaster() {
 /* ── Project home ─────────────────────────────────────────────────────────── */
 
 const PROJECT_TILES = [
-  { icon: '📝', label: 'Daily Progress', view: 'executionView' },
+  { icon: '📝', label: 'Daily Progress', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('progress'); } },
   { icon: '👷', label: 'Attendance', view: 'labourView' },
   // Piece-rate labour groups / petty contractors: work orders on BOQ items, labour bills, BOQ labour cost (pieceRate.js).
   { icon: '📏', label: 'Sub Contractor', view: 'labourView', run: () => { go('labourView'); window._openLabourSection?.('piecerate'); } },
+  // Concrete pour cards and QC / safety — their own screens of the End-of-Day hub (endOfDay.js).
+  { icon: '🧱', label: 'Concrete', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('pour'); } },
+  { icon: '🦺', label: 'Quality & Safety', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('qs'); } },
   // Inside a project the project's own store is used — no store picker (see ui.js _invLockedStore).
   { icon: '📦', label: 'Manage Materials', view: 'inventoryView', run: () => { window._invOpenFrom?.('project'); go('inventoryView'); } },
   { icon: '🚜', label: 'Equipment Usage', view: 'equipmentView' },

@@ -10,7 +10,7 @@
 import { state, saveAllData } from './state.js';
 import { showToast, getCurrencySymbol, getCompanyHeaderForPDF, getPdfCurrency, mobileSavePDF } from './utils.js';
 import { _openFullScreenForm, _populateVendorSelect, closeFullScreenForm } from './formHelpers.js';
-import { txCard, txMount } from './txList.js?v=1.0.0';
+import { txCard, txMount } from './txList.js?v=1.1.0';
 
 export function openPurchaseOrderForm(editId) {
   _populateVendorSelect('poOrdFormVendor');

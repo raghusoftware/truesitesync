@@ -2026,6 +2026,11 @@ button.eod-nav:disabled { opacity: .35; cursor: default; }
 .eod-date b { display: block; font-size: 17px; font-weight: 800; color: var(--ink); } .eod-date small { display: block; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eod-date input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .eod-ring { flex: 0 0 46px; width: 46px; height: 46px; } .eod-ring text { font-size: 11px; font-weight: 800; fill: var(--ink); }
+/* Each screen is a plain block inside the page's own scroller — a nested <main> or overflow here would
+   trap touch scrolling over the cards (the "scroll hijack" on the Daily Report). */
+.eod, .eod-body, .eod-card, .eod-step { overflow-y: visible; overscroll-behavior: auto; }
+.eod-top { margin-bottom: 12px; }
+.eod-ring-ok { flex: 0 0 40px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #dcfce7; color: #059669; font-size: 18px; font-weight: 900; }
 .eod-tabs { position: sticky; top: 72px; z-index: 4; display: flex; gap: 4px; margin: 10px 0 14px; padding: 4px; background: #eef1f5; border-radius: 14px; overflow-x: auto; scrollbar-width: none; }
 .eod-tabs button { flex: 1 0 auto; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 0 !important; padding: 0 12px !important; border: none; border-radius: 11px !important; background: transparent; color: var(--ink2); font-size: 13px !important; font-weight: 700 !important; white-space: nowrap; cursor: pointer; }
 .eod-tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
@@ -2491,3 +2496,15 @@ button.bk-switch.on { background: #059669; } button.bk-switch.on i { transform: 
 }
 @media (max-width: 400px) { .bk-total { font-size: 30px; } .bk-split-l b { font-size: 16px; } .bk-acts button span { font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { .bk-sheet, .bk-hero, button.bk-tx { transition: none; animation: none; } }
+
+/* ── Swipe rows (swipeRow.js) — Sale Invoices, Purchase Bills ─────────────── */
+.sw { position: relative; overflow: hidden; }
+.txl-sw { border-bottom: 1px solid #eef1f5; animation: tsPfIn .2s ease both; } .txl-sw:last-child { border-bottom: none; } .txl-sw > .txl { border-bottom: none; }
+/* The row's entrance animation would pin transform:none and stop the slide — it runs on the wrapper instead. */
+.sw > .sw-row { position: relative; z-index: 1; background: #fff; transition: transform .22s cubic-bezier(.2, .8, .2, 1); will-change: transform; touch-action: pan-y; animation: none; }
+.sw-tray { position: absolute; top: 0; bottom: 0; display: flex; width: 168px; visibility: hidden; }
+.sw-tray.left { left: 0; } .sw-tray.right { right: 0; }
+.sw.show-left .sw-tray.left, .sw.open-right .sw-tray.left, .sw.show-right .sw-tray.right, .sw.open-left .sw-tray.right { visibility: visible; }
+.sw-tray button { flex: 1; min-height: 0 !important; border: none; border-radius: 0 !important; color: #fff; font-size: 12.5px !important; font-weight: 800 !important; padding: 0 6px !important; cursor: pointer; }
+.sw-tray .share { background: #0f766e; } .sw-tray .xls { background: #15803d; }
+.sw-tray .dup { background: #475569; } .sw-tray .del { background: #dc2626; }

@@ -19,7 +19,8 @@ import { groupByMonth } from './pendingGroups.js?v=1.0.0';
 import { pendingMonthsHTML, mountTaxScope, autoTaxScope, syncTaxScopeFromLines } from './billPickers.js?v=1.0.1';
 import { rulesFor, applyDeductions } from './billingRules.js?v=1.0.0';
 import { openAmounts } from './cashForecast.js?v=2.0.2';
-import { txCard, txMount } from './txList.js?v=1.0.0';
+import { txCard, txMount } from './txList.js?v=1.1.0';
+import './docExcel.js?v=1.0.0';
 
 let _siItemDebounce = null;  // (was undeclared in ui.js — fixed here)
 
@@ -1141,6 +1142,9 @@ export function renderSaleInvoices() {
       cancelled: d.cancelled,
       tap: d.src === 'sale' ? `window._siMenu('${d.id}')` : `window._raInvMenu('${d.id}')`,
       menu: d.src === 'sale' ? `window._siMenu('${d.id}')` : `window._raInvMenu('${d.id}')`,
+      // Swipe right → Share PDF · Excel; swipe left → Duplicate · Delete (sale invoices only).
+      left: d.src === 'sale' ? [{ label: 'Share PDF', cls: 'share', onclick: `window.exportSaleInvoicePDF('${d.id}')` }, { label: 'Excel', cls: 'xls', onclick: `window.exportSaleInvoiceExcel('${d.id}')` }] : null,
+      right: d.src === 'sale' ? [{ label: 'Duplicate', cls: 'dup', onclick: `window._siDuplicate('${d.id}')` }, ...(d.cancelled ? [] : [{ label: 'Delete', cls: 'del', onclick: `window.deleteSaleInvoice('${d.id}')` }])] : null,
     });
   }).join('');
   const tbody = document.getElementById('slTableBody');
@@ -1167,12 +1171,30 @@ window._siMenu = function (id) {
   window.shellSheet?.(`${inv.invoiceNo || 'Invoice'}${cx ? ' · Cancelled' : ''}`, [
     { icon: '👁', title: 'View details', desc: cx ? `Cancelled ${inv.cancelledAt ? inv.cancelledAt.slice(0, 10) : ''}${inv.cancelledBy ? ' by ' + inv.cancelledBy : ''}` : 'Items, links and payments', run: () => viewSaleInvoiceInfo(id) },
     { icon: '📄', title: 'PDF', desc: cx ? 'Marked CANCELLED' : 'Share or print', run: () => window.exportSaleInvoicePDF?.(id) },
+    { icon: '📊', title: 'Excel', run: () => window.exportSaleInvoiceExcel?.(id) },
+    { icon: '⧉', title: 'Duplicate', desc: 'A new invoice with the same lines, dated today', run: () => window._siDuplicate(id) },
     ...(cx ? [] : [
       { icon: '✏️', title: 'Edit', run: () => openSaleInvoiceForm(id) },
       { icon: '⛔', title: 'Cancel invoice', desc: 'Void it — kept on record, removed from totals and cash flow', danger: true, run: () => window._siCancel(id) },
       { icon: '🗑', title: 'Delete', desc: 'Only for mistakes never sent — prefer Cancel', danger: true, run: () => deleteSaleInvoice(id) },
     ]),
   ]);
+};
+/** Duplicate: open the form pre-filled from an invoice, as a NEW invoice (next number, today's date). */
+window._siDuplicate = function (id) {
+  const src = (state.saleInvoices || []).find(i => i.id === id); if (!src) return;
+  const wasCx = src.status === 'Cancelled';
+  if (wasCx) src.status = 'Active';                 // let the form read a cancelled invoice's lines
+  try { openSaleInvoiceForm(id); } finally { if (wasCx) src.status = 'Cancelled'; }
+  const panel = document.getElementById('saleInvoiceFormPanel'); if (panel) panel.dataset.editId = '';
+  const set = (k, v) => { const el = document.getElementById(k); if (el) el.value = v; };
+  set('siFormNo', nextInvoiceNumber());
+  set('siFormDate', new Date().toISOString().split('T')[0]);
+  const due = document.getElementById('siFormDueDate'); if (due) { delete due.dataset.manual; due.value = ''; }
+  try { _siAutoDue(); } catch {}
+  // A copy is not linked to the source's RA abstracts — those stay billed once.
+  document.querySelectorAll('#siFormTableBody tr').forEach(r => delete r.dataset.abstractId);
+  showToast(`Copy of ${src.invoiceNo || 'invoice'} — check and save`, 'info');
 };
 window._raInvMenu = function (id) {
   const inv = (state.invoices || []).find(i => i.id === id); if (!inv) return;

@@ -1474,7 +1474,7 @@ export function switchView(viewId) {
   if (viewId === 'pettyCashView') { if (typeof window.renderPettyCash === 'function') window.renderPettyCash(); }
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
-  if (viewId === 'executionView') { if (typeof window.renderExecution === 'function') window.renderExecution(); }
+  if (viewId === 'executionView') { if (!window.__navBack) window._eodReset?.(); if (typeof window.renderExecution === 'function') window.renderExecution(); }
   if (viewId === 'wpsView') { if (typeof window.renderWPS === 'function') window.renderWPS(); }
   if (viewId === 'guaranteesView') { if (typeof window.renderGuarantees === 'function') window.renderGuarantees(); }
   if (viewId === 'subcontractorsView') { if (typeof window.renderSubcontractors === 'function') window.renderSubcontractors(); }

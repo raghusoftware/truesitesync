@@ -14,7 +14,7 @@ import { settledAmount, deductionTotal } from './deductions.js';
 import { showToast, getCurrencySymbol } from './utils.js';
 import { _openFullScreenForm, _populateClientSelect, _populateAccountSelect, _addGenericFormRow, _calcGenericFormTotal, closeFullScreenForm, openFormModal, closeFormModal } from './formHelpers.js';
 import { renderStyledInvoice, resolveInvoiceDesign } from './invoiceTemplates.js?v=2.0.3';
-import { txCard, txMount } from './txList.js?v=1.0.0';
+import { txCard, txMount } from './txList.js?v=1.1.0';
 import { donutSVG, legendHTML, areaSVG, lastMonths, shortMoney, SERIES, NEUTRAL } from './financeViz.js?v=1.0.1';
 
 /** New pro forma, or edit an existing one (editId): the same form, filled in. */

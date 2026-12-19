@@ -14,6 +14,7 @@ import { estimateTotals } from './estimateCalc.js';
 import { setupEstimateEditor, readEstimateDocFields } from './estimateDocUI.js?v=1.0.1';
 import { nextDocNo } from './docNumbering.js?v=1.0.0';
 import { estimateStatus, duplicateEstimate, STATUSES } from './estimateDoc.js?v=1.1.0';
+import { attachSwipe, swipeHandled, closeSwipe } from './swipeRow.js?v=1.0.0';
 
 // Estimate numbers follow Settings → Auto-Numbering (prefix + padded counter), never reusing one.
 function _estSeqCfg() { const c = (state.autoNumbering || {}).estimate || {}; return { prefix: c.prefix ?? 'EST-', nextNum: c.nextNum ?? 1, digits: c.digits ?? 4 }; }
@@ -197,48 +198,12 @@ export function renderEstimatesList() {
   _estAttachSwipe(container);
 }
 
-/* swipe: horizontal drag on touch / pen reveals a tray; one row open at a time */
-const TRAY = 168;
-let _estOpen = null;      // { el, dir }
-function _estClose() { if (_estOpen) { _estOpen.el.querySelector('.esl-row').style.transform = ''; _estOpen.el.classList.remove('open-left', 'open-right'); _estOpen = null; } }
-function _estAttachSwipe(root) {
-  root.querySelectorAll('.esl').forEach(el => {
-    const row = el.querySelector('.esl-row');
-    let x0 = 0, y0 = 0, dx = 0, drag = false, axis = '';
-    row.addEventListener('pointerdown', ev => {
-      if (ev.pointerType === 'mouse' || ev.target.closest('.esl-more')) return;
-      x0 = ev.clientX; y0 = ev.clientY; dx = 0; drag = true; axis = '';
-    });
-    row.addEventListener('pointermove', ev => {
-      if (!drag) return;
-      const mx = ev.clientX - x0, my = ev.clientY - y0;
-      if (!axis) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; if (axis === 'x') { try { row.setPointerCapture(ev.pointerId); } catch {} } }
-      if (axis !== 'x') return;
-      ev.preventDefault();
-      if (_estOpen && _estOpen.el !== el) _estClose();
-      const base = el.classList.contains('open-left') ? -TRAY : el.classList.contains('open-right') ? TRAY : 0;
-      dx = Math.max(-TRAY - 24, Math.min(TRAY + 24, base + mx));
-      row.style.transition = 'none'; row.style.transform = `translateX(${dx}px)`;
-      el.classList.toggle('show-left', dx > 0); el.classList.toggle('show-right', dx < 0);
-    }, { passive: false });
-    const end = () => {
-      if (!drag) return; drag = false; row.style.transition = '';
-      if (axis !== 'x') return;
-      row.dataset.swiped = '1'; setTimeout(() => delete row.dataset.swiped, 80);   // the click after a drag is not a tap
-      el.classList.remove('open-left', 'open-right');
-      if (dx < -TRAY / 2) { el.classList.add('open-left'); row.style.transform = `translateX(${-TRAY}px)`; _estOpen = { el }; }
-      else if (dx > TRAY / 2) { el.classList.add('open-right'); row.style.transform = `translateX(${TRAY}px)`; _estOpen = { el }; }
-      else { row.style.transform = ''; if (_estOpen?.el === el) _estOpen = null; }
-      try { navigator.vibrate?.(8); } catch {}
-    };
-    row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
-  });
-}
+/* swipe: the shared swipe row (swipeRow.js) — one row open at a time */
+const _estAttachSwipe = root => attachSwipe(root, { item: '.esl', row: '.esl-row', tray: 168, skip: '.esl-more' });
 
 window._estRowTap = function (id) {
   const el = document.querySelector(`.esl[data-id="${id}"]`);
-  if (el?.querySelector('.esl-row')?.dataset.swiped) return;
-  if (_estOpen) { _estClose(); return; }                        // a tap on an open row just closes it
+  if (swipeHandled(el?.querySelector('.esl-row'))) return;      // just swiped, or a tap that closes an open row
   window._estPreviewById?.(id);
 };
 window._estMenu = function (id) {
@@ -267,11 +232,11 @@ window._estDuplicate = function (id) {
   const e = (state.estimates || []).find(x => x.id === id); if (!e) return;
   const copy = duplicateEstimate(e, { id: 'est_' + Date.now(), estNum: _estTakeNo(), date: new Date().toISOString().split('T')[0] });
   state.estimates.push(window.stampCreate ? window.stampCreate(copy) : copy);
-  saveAllData(); _estOpen = null; renderEstimatesList(); showToast(`Duplicated as ${copy.estNum}`, 'success');
+  saveAllData(); closeSwipe(); renderEstimatesList(); showToast(`Duplicated as ${copy.estNum}`, 'success');
 };
 window._estDelete = function (id) {
   const e = (state.estimates || []).find(x => x.id === id); if (!e) return;
   if (!confirm(`Delete estimate ${e.estNum || ''}?`)) return;
   window.recycleDelete && window.recycleDelete('estimates', id, 'Estimate', String(e.estNum || '').replace(/'/g, ''));
-  _estOpen = null; renderEstimatesList();
+  closeSwipe(); renderEstimatesList();
 };

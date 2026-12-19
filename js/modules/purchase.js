@@ -15,7 +15,8 @@ import { computePurchaseTotal } from './purchaseCalc.js';
 import { materialUnitOptions, toBaseQty } from './units.js';
 import { groupByMonth } from './pendingGroups.js?v=1.0.0';
 import { pendingMonthsHTML, mountTaxScope, autoTaxScope, syncTaxScopeFromLines } from './billPickers.js?v=1.0.1';
-import { txCard, txMount } from './txList.js?v=1.0.0';
+import { txCard, txMount } from './txList.js?v=1.1.0';
+import './docExcel.js?v=1.0.0';
 
 /** Display a stored ISO date (yyyy-mm-dd) as dd/mm/yyyy. */
 function _purFmtDate(iso) {
@@ -91,6 +92,9 @@ export function renderPurchaseLedger() {
       amount: sym + nf(b.totalAmount), badge: isOverdue ? 'Overdue' : b.status,
       amountSub: b.outstanding > 0 && b.status !== 'Unpaid' ? `${sym}${nf(b.outstanding)} due` : '',
       tap: `window._pbMenu('${b.id}')`, menu: `window._pbMenu('${b.id}')`,
+      // Swipe right → Share PDF · Excel; swipe left → Duplicate · Delete.
+      left: [{ label: 'Share PDF', cls: 'share', onclick: `window.savePurchaseBillPDF('${b.id}')` }, { label: 'Excel', cls: 'xls', onclick: `window.exportPurchaseBillExcel('${b.id}')` }],
+      right: [{ label: 'Duplicate', cls: 'dup', onclick: `window._pbDuplicate('${b.id}')` }, { label: 'Delete', cls: 'del', onclick: `window.deletePurchaseBill('${b.id}')` }],
     });
   }).join('');
   txMount(tbody, cards, { empty: bills.length ? 'No purchases match your filters' : 'No purchase bills yet',
@@ -111,8 +115,24 @@ window._pbMenu = function (id) {
   window.shellSheet?.(b.billNo || 'Purchase bill', [
     { icon: '👁', title: 'View', run: () => window.viewPurchaseBill?.(id) },
     { icon: '✏️', title: 'Edit', run: () => window.openPurchaseFormPanel?.(id) },
+    { icon: '📄', title: 'Share PDF', run: () => window.savePurchaseBillPDF?.(id) },
+    { icon: '📊', title: 'Excel', run: () => window.exportPurchaseBillExcel?.(id) },
+    { icon: '⧉', title: 'Duplicate', desc: 'A new bill with the same lines, dated today', run: () => window._pbDuplicate(id) },
     { icon: '🗑', title: 'Delete', danger: true, run: () => window.deletePurchaseBill?.(id) },
   ]);
+};
+
+/** Duplicate: the form pre-filled from a bill, saved as a NEW bill. The supplier's bill no. is left
+ *  blank (it is theirs to give) and GRN links are dropped, so no stock or GRN is claimed twice. */
+window._pbDuplicate = function (id) {
+  const b = (state.vendorMaterials || []).find(x => x.id === id); if (!b) return;
+  openPurchaseFormPanel(id);
+  const panel = document.getElementById('purchaseFormPanel'); if (panel) panel.dataset.editId = '';
+  const no = document.getElementById('plFormBillNo'); if (no) no.value = '';
+  const dt = document.getElementById('plFormDate'); if (dt) dt.value = new Date().toISOString().split('T')[0];
+  document.querySelectorAll('#plFormTableBody tr').forEach(tr => { delete tr.dataset.grnId; const r = tr.querySelector('.pur-ref'); if (r) r.value = ''; });
+  showToast(`Copy of ${b.billNo || 'bill'} — enter the new bill no. and save`, 'info');
+  setTimeout(() => no?.focus(), 200);
 };
 
 export function clearPurchaseLedgerFilters() {
