@@ -9,7 +9,7 @@
 
 import { state, saveAllData, loadFromCloud, pushAllToCloud, clearLocalAppData, claimLocalData } from './state.js';
 import { showToast } from './utils.js';
-import { getSupabase } from '../database/supabase.js';
+import { getSupabase, isKeepSignedIn, setKeepSignedIn } from '../database/supabase.js';
 
 // ── Module definitions for access control ──
 export const ACCESS_MODULES = [
@@ -853,13 +853,14 @@ function _upgradeLoginForm() {
           <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Password</label>
           <div style="position:relative;">
             <input type="password" id="loginPassword" name="password" autocomplete="current-password" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Min. 6 characters" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-            <button type="button" id="loginPwToggle" onclick="window._rbacTogglePw(this)" aria-label="Show password" aria-pressed="false" title="Show password" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:8px;color:#64748b;cursor:pointer;padding:0;" onmouseover="this.style.color='#3b82f6'" onmouseout="this.style.color='#64748b'" onfocus="this.style.outline='2px solid #3b82f6';this.style.outlineOffset='1px'" onblur="this.style.outline='none'">
-              <span data-pw-eye aria-hidden="true" style="display:flex;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
-              <span data-pw-eyeoff aria-hidden="true" style="display:none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg></span>
-            </button>
+            ${_pwEyeBtn('loginPwToggle')}
           </div>
         </div>
-        <div id="forgotPwRow" style="text-align:right;margin-top:-12px;margin-bottom:16px;">
+        <div id="forgotPwRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:-12px;margin-bottom:16px;">
+          <label style="display:inline-flex;align-items:center;gap:7px;font-size:11px;color:#475569;font-weight:600;cursor:pointer;user-select:none;">
+            <input type="checkbox" id="keepSignedIn" ${isKeepSignedIn() ? 'checked' : ''} onchange="window._rbacSetKeepSignedIn(this.checked)" style="width:15px;height:15px;accent-color:#DD3B1B;cursor:pointer;">
+            Keep me signed in
+          </label>
           <a href="#" onclick="window._rbacForgotPassword();return false;" style="font-size:11px;color:#3b82f6;font-weight:600;text-decoration:none;">Forgot password?</a>
         </div>
         <button id="loginBtn" type="submit" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(59,130,246,.35);transition:opacity .15s;" onmouseover="this.style.opacity='0.92'" onmouseout="this.style.opacity='1'">Sign In</button>
@@ -898,12 +899,29 @@ function _rbacSubmitLogin(e) {
 }
 window._rbacSubmitLogin = _rbacSubmitLogin;
 
-/** Show/Hide password eye toggle for the main login/signup password field.
+/** Reusable Show/Hide eye toggle button markup. Placed as the last child of a
+ *  position:relative wrapper whose first <input> is the password field. Used by
+ *  the login form and the reset-password forms so behaviour is identical. */
+function _pwEyeBtn(id) {
+  const idAttr = id ? ` id="${id}"` : '';
+  return `<button type="button"${idAttr} onclick="window._rbacTogglePw(this)" aria-label="Show password" aria-pressed="false" title="Show password" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:8px;color:#64748b;cursor:pointer;padding:0;" onmouseover="this.style.color='#3b82f6'" onmouseout="this.style.color='#64748b'" onfocus="this.style.outline='2px solid #3b82f6';this.style.outlineOffset='1px'" onblur="this.style.outline='none'"><span data-pw-eye aria-hidden="true" style="display:flex;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span><span data-pw-eyeoff aria-hidden="true" style="display:none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg></span></button>`;
+}
+window._pwEyeBtn = _pwEyeBtn;
+
+/** Persist the "Keep me signed in" preference (non-sensitive boolean). Chosen
+ *  before sign-in, it routes the Supabase token to localStorage (keep) vs
+ *  sessionStorage (clear on browser close) — see database/supabase.js. */
+function _rbacSetKeepSignedIn(checked) { setKeepSignedIn(!!checked); }
+window._rbacSetKeepSignedIn = _rbacSetKeepSignedIn;
+
+/** Show/Hide password eye toggle. Reusable across the login, signup and reset
+ *  password fields: finds the <input> inside the button's relative wrapper.
  *  Flips type between password/text, swaps Eye↔Eye-Off, updates ARIA, keeps the
  *  caret & focus. type="button" means it never submits the form. */
 function _rbacTogglePw(btn) {
-  const inp = document.getElementById('loginPassword');
-  if (!inp || !btn) return;
+  if (!btn) return;
+  const inp = btn.parentElement && btn.parentElement.querySelector('input');
+  if (!inp) return;
   const reveal = inp.type === 'password';
   inp.type = reveal ? 'text' : 'password';
   btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
@@ -1109,8 +1127,8 @@ export function showPasswordResetCodeScreen(prefillEmail) {
       <button id="prSendBtn" onclick="window._rbacSendResetCode()" style="width:100%;padding:13px;background:linear-gradient(135deg,#d6402c,#ef8420);color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:18px;">Send Reset Code</button>
       <div style="border-top:1px solid #f1f5f9;padding-top:16px;">
         <input id="prCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code from email" style="${inp}text-align:center;letter-spacing:4px;font-size:18px;font-weight:700;">
-        <input id="prPass" type="password" placeholder="New password (min 6)" style="${inp}">
-        <input id="prPass2" type="password" placeholder="Confirm new password" style="${inp}margin-bottom:18px;" onkeydown="if(event.key==='Enter')window._rbacResetWithCode()">
+        <div style="position:relative;"><input id="prPass" type="password" autocomplete="new-password" placeholder="New password (min 6)" style="${inp}padding-right:46px;">${_pwEyeBtn()}</div>
+        <div style="position:relative;"><input id="prPass2" type="password" autocomplete="new-password" placeholder="Confirm new password" style="${inp}margin-bottom:18px;padding-right:46px;" onkeydown="if(event.key==='Enter')window._rbacResetWithCode()">${_pwEyeBtn()}</div>
         <button id="prBtn" onclick="window._rbacResetWithCode()" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;">Update Password</button>
       </div>
       <p style="text-align:center;margin:16px 0 0;"><a href="#" onclick="window._rbacShowLogin&&window._rbacShowLogin();return false;" style="font-size:12px;color:#64748b;font-weight:600;text-decoration:none;">Back to sign in</a></p>
@@ -1190,8 +1208,8 @@ export function showPasswordResetScreen() {
       <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 6px;text-align:center;">Set a New Password</h2>
       <p style="font-size:13px;color:#64748b;margin:0 0 22px;text-align:center;">Enter a new password for your account.</p>
       <div id="prError" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
-      <input id="prPass" type="password" placeholder="New password (min 6)" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:12px;">
-      <input id="prPass2" type="password" placeholder="Confirm new password" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:18px;" onkeydown="if(event.key==='Enter')window._rbacSubmitNewPassword()">
+      <div style="position:relative;"><input id="prPass" type="password" autocomplete="new-password" placeholder="New password (min 6)" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:12px;">${_pwEyeBtn()}</div>
+      <div style="position:relative;"><input id="prPass2" type="password" autocomplete="new-password" placeholder="Confirm new password" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:18px;" onkeydown="if(event.key==='Enter')window._rbacSubmitNewPassword()">${_pwEyeBtn()}</div>
       <button id="prBtn" onclick="window._rbacSubmitNewPassword()" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;">Update Password</button>
     </div>`;
 }
