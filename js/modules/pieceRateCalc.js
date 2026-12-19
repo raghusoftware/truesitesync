@@ -18,6 +18,15 @@
  *   draftBillLines(logs, rates)           logs → one line per work-order line (qty × rate)
  *   billSettlement(bills, S)              approved bills with paid / open / status, gang payments oldest-first
  *   boqLabourReport(o)                    per BOQ item: scope & budget, done, gangs, cost, paid, variance
+ *
+ * Field → billing (non-BOQ work and site measurements):
+ *   nbCode(desc) / isNonBoq(code)         a non-BOQ work-order line is keyed 'NB:<description>' — the same
+ *                                         code the DPR writes for non-BOQ work, so the two meet
+ *   itemKey(code)                         matching key (non-BOQ: case and spacing don't matter)
+ *   lineQty({nos,l,b,h})                  Nos × L × B × H of whatever is filled
+ *   measureQty(log)                       the log's quantity, else its dimensions
+ *   fieldLedger(logs, rates, gangId?)     work logged on site (DPR) not yet billed — per sub contractor,
+ *                                         per work-order line, with amount and the lines still unpriced
  */
 
 import { settledAmount } from './deductions.js';
@@ -26,9 +35,21 @@ const N = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; }
 const r2 = (v) => Math.round(N(v) * 100) / 100;
 export const GANG_PAYOUT = 'Piece-Rate Gang Payout';
 
+export const isNonBoq = code => String(code || '').indexOf('NB:') === 0;
+export const nbCode = desc => 'NB:' + String(desc || '').trim().replace(/\s+/g, ' ');
+export const itemKey = code => (isNonBoq(code) ? nbCode(String(code).slice(3)).toLowerCase() : String(code || ''));
+
+/** Nos × L × B × H of whatever is filled (> 0); 0 when nothing is. */
+export function lineQty(d) {
+  const v = [d?.nos, d?.l, d?.b, d?.h].map(N).filter(x => x > 0);
+  return v.length ? Math.round(v.reduce((a, b) => a * b, 1) * 1000) / 1000 : 0;
+}
+export const measureQty = m => N(m?.quantity) || lineQty(m);
+
 /** The work-order line that prices `boqCode` for `gangId`: the gang's own active line, else a generic one. */
 export function rateFor(rates, gangId, boqCode) {
-  const live = (rates || []).filter(r => r.status !== 'closed' && (r.boqCode || r.itemCode) === boqCode);
+  const k = itemKey(boqCode);
+  const live = (rates || []).filter(r => r.status !== 'closed' && itemKey(r.boqCode || r.itemCode) === k);
   return live.find(r => r.gangId === gangId) || live.find(r => !r.gangId) || null;
 }
 
@@ -38,9 +59,32 @@ export function priceLogs(logs, rates) {
   return (logs || []).map(m => (m.rateId && ids.has(m.rateId) ? m : { ...m, rateId: rateFor(rates, m.gangId, m.boqCode)?.id || '' }));
 }
 
+/**
+ * Unbilled work from the field: DPR-sourced logs not yet on a bill, grouped per sub contractor and
+ * work-order line. Lines with no rate are kept (unpriced) so the engineer sees what still needs a rate.
+ * @returns {Array<{ gangId, amount, qty, unpriced, lines:Array<{ key, code, description, uom, rate, qty, amount, priced, logIds, days }> }>}
+ */
+export function fieldLedger(logs, rates, gangId) {
+  const byId = {}; (rates || []).forEach(r => { byId[r.id] = r; });
+  const gangs = {};
+  (logs || []).filter(m => m.src === 'dpr' && m.gangId && !m.billId && !m.paid && measureQty(m) > 0 && (!gangId || m.gangId === gangId)).forEach(m => {
+    const g = gangs[m.gangId] || (gangs[m.gangId] = { gangId: m.gangId, lines: {} });
+    const r = byId[m.rateId] || rateFor(rates, m.gangId, m.boqCode);
+    const key = r ? r.id : 'x:' + itemKey(m.boqCode);
+    const l = g.lines[key] || (g.lines[key] = { key, code: r?.boqCode || m.boqCode || '', description: r?.workCategory || m.description || (isNonBoq(m.boqCode) ? String(m.boqCode).slice(3) : m.boqCode) || 'Work',
+      uom: r?.uom || m.uom || '', rate: N(r?.rate), qty: 0, priced: !!r, logIds: [], days: new Set() });
+    l.qty += measureQty(m); l.logIds.push(m.id); if (m.date) l.days.add(m.date);
+  });
+  return Object.values(gangs).map(g => {
+    const lines = Object.values(g.lines).map(l => ({ ...l, qty: r2(l.qty), amount: r2(l.qty * l.rate), days: [...l.days].sort() }))
+      .sort((a, b) => Number(b.priced) - Number(a.priced) || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+    return { gangId: g.gangId, lines, amount: r2(lines.reduce((s, l) => s + l.amount, 0)), unpriced: lines.filter(l => !l.priced).length };
+  }).sort((a, b) => b.amount - a.amount);
+}
+
 /** Logs a gang can still be billed for in a period. */
 export function unbilledLogs(logs, gangId, from, to) {
-  return (logs || []).filter(m => m.gangId === gangId && !m.billId && !m.paid && N(m.quantity) > 0
+  return (logs || []).filter(m => m.gangId === gangId && !m.billId && !m.paid && measureQty(m) > 0
     && (!from || m.date >= from) && (!to || m.date <= to));
 }
 
@@ -52,7 +96,7 @@ export function draftBillLines(logs, rates) {
     if (!r) return;
     const k = r.id;
     if (!by[k]) by[k] = { rateId: r.id, boqCode: r.boqCode || r.itemCode || '', description: r.workCategory || r.boqCode || 'Work', uom: r.uom || '', rate: N(r.rate), qty: 0, logIds: [] };
-    by[k].qty += N(m.quantity); by[k].logIds.push(m.id);
+    by[k].qty += measureQty(m); by[k].logIds.push(m.id);
   });
   return Object.values(by).map(l => ({ ...l, qty: r2(l.qty), amount: r2(l.qty * l.rate) }));
 }

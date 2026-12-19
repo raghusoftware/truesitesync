@@ -2508,3 +2508,11 @@ button.bk-switch.on { background: #059669; } button.bk-switch.on i { transform: 
 .sw-tray button { flex: 1; min-height: 0 !important; border: none; border-radius: 0 !important; color: #fff; font-size: 12.5px !important; font-weight: 800 !important; padding: 0 6px !important; cursor: pointer; }
 .sw-tray .share { background: #0f766e; } .sw-tray .xls { background: #15803d; }
 .sw-tray .dup { background: #475569; } .sw-tray .del { background: #dc2626; }
+
+/* ── Sub Contractor: Unbilled Work (From Field) ────────────────────────────── */
+.prw-field { border-color: #fed7aa; background: linear-gradient(180deg, #fff7ed, #fff 60px); }
+.prw-field-g { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #f1d5b8; }
+.prw-field-h { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.prw-field-h b { flex: 1; font-size: 14px; color: #0f172a; } .prw-field-h span { font-size: 12.5px; color: #475569; font-weight: 700; }
+.prw-field .prw-row.warn { background: #fffbeb; border-radius: 10px; }
+.prw-line.nb { border-left: 3px solid #f59e0b; padding-left: 8px; }

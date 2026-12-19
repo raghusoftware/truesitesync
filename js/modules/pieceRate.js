@@ -2,7 +2,10 @@
  * pieceRate.js — Piece-Rate Labour Billing (Labour → Piece-Rate Work).
  *
  *   Work Orders  a labour group + BOQ items at agreed rates (₹20 / sqft plaster), with an
- *                optional labour budget per unit for the cost report
+ *                optional labour budget per unit for the cost report; non-BOQ work (debris removal,
+ *                shuttering cleaning…) can be a work-order line too — keyed 'NB:<description>'
+ *   From Field   work tagged to a sub contractor in the Daily Report (BOQ or non-BOQ, measured
+ *                Nos × L × B × H) arrives as "Unbilled Work (From Field)" on Labour Bills
  *   Daily Logs   who did what, captured in the DPR ("Done by" on each measurement row) or
  *                entered here; one log per row, linked to the BOQ item and the work-order line
  *   Labour Bills the period's unbilled logs for a group → one line per item (qty × rate);
@@ -16,7 +19,7 @@
 import { state, saveAllData, keepOnly } from './state.js';
 import { showToast, getCurrencySymbol, getPdfCurrency, getCompanyHeaderForPDF, mobileSavePDF } from './utils.js';
 import { openFormModal, closeFormModal, FS_INPUT, FS_LABEL } from './formHelpers.js';
-import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals } from './pieceRateCalc.js?v=1.0.0';
+import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals, nbCode, isNonBoq, lineQty, measureQty, fieldLedger } from './pieceRateCalc.js?v=1.1.0';
 import { nextPayDay, addDays } from './cashForecast.js?v=2.0.2';
 
 const N = v => parseFloat(v) || 0;
@@ -63,7 +66,7 @@ const rerender = () => { if (document.getElementById('labourSecPiecerate')?.offs
 // ── Work Orders ──────────────────────────────────────────────────────────────
 function _ordersView() {
   const rs = rates(), lg = logs(), bud = budgets();
-  const doneBy = {}; lg.forEach(m => { doneBy[m.rateId] = (doneBy[m.rateId] || 0) + N(m.quantity); });
+  const doneBy = {}; lg.forEach(m => { doneBy[m.rateId] = (doneBy[m.rateId] || 0) + measureQty(m); });
   const groups = {};
   rs.forEach(r => { (groups[r.gangId || ''] = groups[r.gangId || ''] || []).push(r); });
   const card = (gid, list) => `<section class="prw-card">
@@ -72,28 +75,29 @@ function _ordersView() {
     <div class="prw-rows">${list.map(r => {
       const code = r.boqCode || r.itemCode || '', done = doneBy[r.id] || 0;
       return `<div class="prw-row${r.status === 'closed' ? ' off' : ''}">
-        <div class="prw-main"><b>${esc(code)}</b> ${esc(r.workCategory || '')}<small>${money(r.rate)} / ${esc(r.uom)}${bud[code] ? ` · budget ${money(bud[code])} / ${esc(r.uom)}` : ''}${N(r.scopeQty) ? ` · scope ${qtyF(r.scopeQty)}` : ''}${r.status === 'closed' ? ' · closed' : ''}</small></div>
+        <div class="prw-main">${isNonBoq(code) ? '<span class="prw-chip">Non-BOQ</span>' : `<b>${esc(code)}</b>`} ${esc(r.workCategory || '')}<small>${money(r.rate)} / ${esc(r.uom)}${bud[code] ? ` · budget ${money(bud[code])} / ${esc(r.uom)}` : ''}${N(r.scopeQty) ? ` · scope ${qtyF(r.scopeQty)}` : ''}${r.status === 'closed' ? ' · closed' : ''}</small></div>
         <div class="prw-num"><b>${qtyF(done)} ${esc(r.uom)}</b><small>${money(done * N(r.rate))}</small></div>
         <button type="button" class="prw-icon" aria-label="More" onclick="window._prWoMenu('${r.id}')">⋯</button>
       </div>`;
     }).join('')}</div></section>`;
   const order = Object.keys(groups).sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || gangName(a).localeCompare(gangName(b)));
-  return `<div class="prw-bar"><p>Give a sub contractor BOQ items at an agreed rate. Work they do is then tagged in the Daily Progress Report.</p>
+  return `<div class="prw-bar"><p>Give a sub contractor BOQ or non-BOQ items at an agreed rate. Work they do is then tagged in the Daily Progress Report.</p>
       <button type="button" class="prw-btn" onclick="window._prWoForm()">+ New work order</button></div>
     ${order.map(g => card(g, groups[g])).join('') || `<div class="prw-empty"><b>No work orders yet</b><span>Create one: pick a sub contractor, pull items from the BOQ, set the rate per unit.</span></div>`}`;
 }
 
 window._prWoForm = function (gangId) {
   const boq = boqItems();
-  if (!boq.length) { showToast('This project has no BOQ items yet — add the BOQ first', 'error'); return; }
   const gs = gangs();
   const gangSel = `<select id="prwGang" style="${FS_INPUT}"><option value="">— Select sub contractor —</option>${gs.map(g => `<option value="${g.id}" ${g.id === gangId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
   openFormModal('Labour work order', `
     <div><label style="${FS_LABEL}">Sub contractor <span style="color:#dc2626">*</span></label>
       <div style="display:flex;gap:8px;">${gangSel}<button type="button" class="prw-btn ghost" onclick="window._prQuickGang()">+ New</button></div></div>
     <div><label style="${FS_LABEL}">BOQ items and agreed labour rates</label>
-      <div id="prwLines">${_woLine(boq)}</div>
-      <button type="button" class="prw-btn ghost" style="margin-top:8px" onclick="document.getElementById('prwLines').insertAdjacentHTML('beforeend', window._prWoLine())">+ Add BOQ item</button>
+      <div id="prwLines">${boq.length ? _woLine(boq) : _woNbLine()}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="prw-btn ghost" onclick="document.getElementById('prwLines').insertAdjacentHTML('beforeend', window._prWoLine())">+ Add BOQ item</button>
+        <button type="button" class="prw-btn ghost" onclick="document.getElementById('prwLines').insertAdjacentHTML('beforeend', window._prWoNbLine())">+ Add non-BOQ item</button></div>
       <p class="prw-hint">Labour budget / unit is your estimate's labour allowance for the item. It drives the profit / loss column of the BOQ cost report.</p></div>`,
     { grid: 1, width: 640, onSave: 'window._prWoSave()', saveLabel: 'Save work order' });
 };
@@ -110,6 +114,20 @@ function _woLine(boq) {
     </div></div>`;
 }
 window._prWoLine = () => _woLine();
+const NB_UOMS = ['Nos', 'Sqm', 'Sqft', 'Cum', 'Rmt', 'Kg', 'MT', 'Trip', 'Hours', 'Day', 'LS'];
+/** A non-BOQ work-order line: free description + unit. Same code the DPR writes for non-BOQ work. */
+function _woNbLine() {
+  return `<div class="prw-line nb">
+    <div style="display:flex;gap:8px"><input class="wl-nbdesc" placeholder="Non-BOQ work, e.g. Debris removal" style="${FS_INPUT};flex:1">
+      <select class="wl-nbuom" style="${FS_INPUT};flex:0 0 96px">${NB_UOMS.map(u => `<option>${u}</option>`).join('')}</select></div>
+    <div class="prw-line-nums">
+      <label>Rate / unit<input class="wl-rate" type="number" inputmode="decimal" min="0" step="any" style="${FS_INPUT}"></label>
+      <label>Scope qty<input class="wl-scope" type="number" inputmode="decimal" min="0" step="any" placeholder="optional" style="${FS_INPUT}"></label>
+      <span class="prw-chip">Non-BOQ</span>
+      <button type="button" class="prw-icon" aria-label="Remove item" onclick="this.closest('.prw-line').remove()">✕</button>
+    </div></div>`;
+}
+window._prWoNbLine = () => _woNbLine();
 window._prWoPick = function (sel) {
   const o = sel.selectedOptions[0], line = sel.closest('.prw-line');
   line.querySelector('.wl-uom').textContent = o?.dataset.uom || 'unit';
@@ -127,18 +145,22 @@ window._prWoSave = function () {
   const gangId = document.getElementById('prwGang')?.value;
   if (!gangId) { showToast('Pick the sub contractor', 'error'); return; }
   const lines = [...document.querySelectorAll('#prwLines .prw-line')].map(l => {
+    if (l.classList.contains('nb')) {
+      const desc = (l.querySelector('.wl-nbdesc').value || '').trim();
+      return { code: desc ? nbCode(desc) : '', desc, uom: l.querySelector('.wl-nbuom').value, rate: N(l.querySelector('.wl-rate').value), scope: N(l.querySelector('.wl-scope').value), budget: '', nb: true };
+    }
     const sel = l.querySelector('.wl-boq'), o = sel.selectedOptions[0];
     return { code: sel.value, desc: (o?.textContent || '').split(' — ').slice(1).join(' — ').replace(/ \([^)]*\)$/, ''), uom: o?.dataset.uom || '', rate: N(l.querySelector('.wl-rate').value), scope: N(l.querySelector('.wl-scope').value), budget: l.querySelector('.wl-budget').value };
   }).filter(x => x.code);
-  if (!lines.length) { showToast('Add at least one BOQ item', 'error'); return; }
+  if (!lines.length) { showToast('Add at least one BOQ or non-BOQ item', 'error'); return; }
   if (lines.some(x => !(x.rate > 0))) { showToast('Enter the agreed rate for every item', 'error'); return; }
   const woNo = nextNo(rates(), 'woNo', 'LWO-');
   const p = proj(); if (!p.labourBudget) p.labourBudget = {};
   lines.forEach(x => {
     // One active line per group + item: a new rate closes the old one (logs keep their own rate).
-    rates().filter(r => r.gangId === gangId && (r.boqCode || r.itemCode) === x.code && r.status !== 'closed').forEach(r => { r.status = 'closed'; r.closedAt = today(); });
-    arr('workItemRates').push(window.stampCreate({ id: 'rate_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), woNo, gangId, boqCode: x.code, itemCode: x.code, workCategory: x.desc, uom: x.uom, rate: x.rate, scopeQty: x.scope || null, status: 'active', date: today(), projectId: pid() }));
-    if (x.budget !== '') p.labourBudget[x.code] = N(x.budget);
+    rates().filter(r => r.gangId === gangId && rateFor([r], gangId, x.code) && r.status !== 'closed').forEach(r => { r.status = 'closed'; r.closedAt = today(); });
+    arr('workItemRates').push(window.stampCreate({ id: 'rate_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), woNo, gangId, boqCode: x.code, itemCode: x.code, workCategory: x.desc, uom: x.uom, rate: x.rate, scopeQty: x.scope || null, ...(x.nb ? { isNonBoq: true } : {}), status: 'active', date: today(), projectId: pid() }));
+    if (!x.nb && x.budget !== '') p.labourBudget[x.code] = N(x.budget);
   });
   saveAllData(); closeFormModal(); showToast(`${woNo} saved — ${lines.length} item${lines.length === 1 ? '' : 's'} for ${gangName(gangId)}`, 'success'); rerender();
 };
@@ -159,6 +181,8 @@ window._prWoAct = function (id, what) {
 };
 
 // ── Daily Logs ───────────────────────────────────────────────────────────────
+/** " · 2 × 3 × 0.15" when a log was measured. */
+const _dims = m => { const d = [m.nos, m.l, m.b, m.h].filter(x => N(x) > 0).map(qtyF); return d.length > 1 ? ' · ' + d.join(' × ') : ''; };
 function _logsView() {
   const lg = logs().slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const rById = {}; rates().forEach(r => { rById[r.id] = r; });
@@ -168,9 +192,9 @@ function _logsView() {
   const rows = Object.entries(byDate).slice(0, 60).map(([d, list]) => `<div class="prw-day"><div class="prw-day-h">${esc(d)}</div>${list.map(m => {
     const r = rById[m.rateId];
     return `<div class="prw-row">
-      <div class="prw-main"><b>${esc(gangName(m.gangId))}</b> · ${esc(m.boqCode || r?.boqCode || '')} ${esc(r?.workCategory || '')}
-        <small>${m.src === 'dpr' ? `From ${esc(dprNo(m.dprId))}` : 'Entered here'}${m.location ? ' · ' + esc(m.location) : ''}${r ? '' : ' · <em class="warn">no rate for this sub contractor — add a work order</em>'}</small></div>
-      <div class="prw-num"><b>${qtyF(m.quantity)} ${esc(r?.uom || '')}</b><small>${r ? money(N(m.quantity) * N(r.rate)) : '—'}</small></div>
+      <div class="prw-main"><b>${esc(gangName(m.gangId))}</b> · ${isNonBoq(m.boqCode) ? 'Non-BOQ' : esc(m.boqCode || r?.boqCode || '')} ${esc(r?.workCategory || m.description || (isNonBoq(m.boqCode) ? m.boqCode.slice(3) : ''))}
+        <small>${m.src === 'dpr' ? `From ${esc(dprNo(m.dprId))}` : 'Entered here'}${m.location ? ' · ' + esc(m.location) : ''}${_dims(m)}${r ? '' : ' · <em class="warn">no rate for this sub contractor — add a work order</em>'}</small></div>
+      <div class="prw-num"><b>${qtyF(measureQty(m))} ${esc(r?.uom || m.uom || '')}</b><small>${r ? money(measureQty(m) * N(r.rate)) : '—'}</small></div>
       <span class="prw-chip ${m.billId ? 'ok' : m.paid ? 'ok' : ''}">${m.billId ? esc(billNo(m.billId)) : m.paid ? 'Paid' : 'Unbilled'}</span>
       ${!m.billId && !m.paid && m.src !== 'dpr' ? `<button type="button" class="prw-icon" aria-label="Delete" onclick="window._prDelLog('${m.id}')">✕</button>` : ''}
     </div>`;
@@ -182,22 +206,33 @@ function _logsView() {
 window._prLogForm = function () {
   const gs = gangs(); if (!gs.length) { showToast('Add a sub contractor first (Work Orders → New work order)', 'error'); return; }
   const boq = boqItems();
+  const nb = [...new Map(rates().filter(r => r.status !== 'closed' && isNonBoq(r.boqCode)).map(r => [r.boqCode.toLowerCase(), r])).values()];
   openFormModal('Log piece-rate work', `
     <div><label style="${FS_LABEL}">Date</label><input id="prlDate" type="date" value="${today()}" style="${FS_INPUT}"></div>
     <div><label style="${FS_LABEL}">Done by <span style="color:#dc2626">*</span></label><select id="prlGang" style="${FS_INPUT}"><option value="">— Sub contractor —</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></div>
-    <div style="grid-column:1/-1"><label style="${FS_LABEL}">BOQ item <span style="color:#dc2626">*</span></label><select id="prlBoq" style="${FS_INPUT}"><option value="">— BOQ item —</option>${boq.map(b => `<option value="${esc(b.code)}">${esc(b.code)} — ${esc(b.description)} (${esc(b.uom)})</option>`).join('')}</select></div>
-    <div><label style="${FS_LABEL}">Quantity <span style="color:#dc2626">*</span></label><input id="prlQty" type="number" inputmode="decimal" min="0" step="any" style="${FS_INPUT}"></div>
+    <div style="grid-column:1/-1"><label style="${FS_LABEL}">Item <span style="color:#dc2626">*</span></label><select id="prlBoq" style="${FS_INPUT}"><option value="">— BOQ or non-BOQ item —</option>
+      ${boq.length ? `<optgroup label="BOQ">${boq.map(b => `<option value="${esc(b.code)}">${esc(b.code)} — ${esc(b.description)} (${esc(b.uom)})</option>`).join('')}</optgroup>` : ''}
+      ${nb.length ? `<optgroup label="Non-BOQ (work orders)">${nb.map(r => `<option value="${esc(r.boqCode)}">${esc(r.workCategory || r.boqCode.slice(3))} (${esc(r.uom)})</option>`).join('')}</optgroup>` : ''}</select></div>
+    <div style="grid-column:1/-1"><label style="${FS_LABEL}">Measure (optional — fills the quantity)</label>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${['nos', 'l', 'b', 'h'].map(k => `<input id="prlD${k}" type="number" inputmode="decimal" min="0" step="any" placeholder="${k === 'nos' ? 'Nos' : k.toUpperCase()}" style="${FS_INPUT}" oninput="window._prLogDims()">`).join('')}</div></div>
+    <div><label style="${FS_LABEL}">Quantity <span style="color:#dc2626">*</span></label><input id="prlQty" type="number" inputmode="decimal" min="0" step="any" style="${FS_INPUT}" oninput="this.dataset.typed=1"></div>
     <div><label style="${FS_LABEL}">Location</label><input id="prlLoc" placeholder="e.g. 2nd floor, Flat 203" style="${FS_INPUT}"></div>`,
     { grid: 2, width: 560, onSave: 'window._prLogSave()', saveLabel: 'Save' });
+};
+window._prLogDims = function () {
+  const q = document.getElementById('prlQty'); if (!q || q.dataset.typed) return;
+  const d = {}; ['nos', 'l', 'b', 'h'].forEach(k => { d[k] = document.getElementById('prlD' + k)?.value; });
+  const v = lineQty(d); q.value = v ? String(v) : '';
 };
 window._prLogSave = function () {
   const v = id => (document.getElementById(id)?.value || '').trim();
   const gangId = v('prlGang'), boqCode = v('prlBoq'), quantity = N(v('prlQty'));
-  if (!gangId || !boqCode || !(quantity > 0)) { showToast('Pick the sub contractor, the BOQ item and a quantity', 'error'); return; }
+  if (!gangId || !boqCode || !(quantity > 0)) { showToast('Pick the sub contractor, the item and a quantity', 'error'); return; }
   const r = rateFor(rates(), gangId, boqCode);
-  arr('workMeasurements').push(window.stampCreate({ id: 'meas_' + Date.now(), date: v('prlDate') || today(), gangId, boqCode, rateId: r?.id || '', quantity, location: v('prlLoc'), src: 'manual', approved: false, projectId: pid() }));
+  const dims = {}; ['nos', 'l', 'b', 'h'].forEach(k => { if (N(v('prlD' + k)) > 0) dims[k] = N(v('prlD' + k)); });
+  arr('workMeasurements').push(window.stampCreate({ id: 'meas_' + Date.now(), date: v('prlDate') || today(), gangId, boqCode, rateId: r?.id || '', quantity, ...dims, location: v('prlLoc'), src: 'manual', approved: false, projectId: pid() }));
   saveAllData(); closeFormModal();
-  showToast(r ? `Logged ${qtyF(quantity)} ${r.uom} = ${money(quantity * N(r.rate))}` : `Logged — ${gangName(gangId)} has no rate for ${boqCode} yet; add it to a work order`, r ? 'success' : 'warning');
+  showToast(r ? `Logged ${qtyF(quantity)} ${r.uom} = ${money(quantity * N(r.rate))}` : `Logged — ${gangName(gangId)} has no rate for this item yet; add it to a work order`, r ? 'success' : 'warning');
   rerender();
 };
 window._prDelLog = function (id) { if (!confirm('Delete this work log?')) return; keepOnly('workMeasurements', m => m.id !== id); saveAllData(); rerender(); };
@@ -211,17 +246,18 @@ window._prDelLog = function (id) { if (!confirm('Delete this work log?')) return
 window.prSyncDprLogs = function (dprId, date, rows) {
   const list = arr('workMeasurements');
   const keep = new Set(); let unpriced = 0, locked = 0;
-  rows.filter(r => r.gangId && r.code && !String(r.code).startsWith('NB:') && N(r.qty) > 0).forEach(r => {
+  rows.filter(r => r.gangId && r.code && N(r.qty) > 0).forEach(r => {
     const rate = rateFor(rates(), r.gangId, r.code);
     if (!rate) unpriced++;
     let m = r.labourLogId && list.find(x => x.id === r.labourLogId);
     if (m && m.billId) { keep.add(m.id); if (N(m.quantity) !== N(r.qty) || m.gangId !== r.gangId) locked++; return; }
     if (!m) { m = window.stampCreate({ id: 'meas_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), src: 'dpr', dprId, approved: false, projectId: pid() }); list.push(m); }
-    Object.assign(m, { date, gangId: r.gangId, boqCode: r.code, rateId: rate?.id || '', quantity: N(r.qty), location: r.location || '' });
+    Object.assign(m, { date, gangId: r.gangId, boqCode: r.code, rateId: rate?.id || '', quantity: N(r.qty), location: r.location || '',
+      description: r.description || '', uom: r.uom || '', nos: N(r.nos) || null, l: N(r.l) || null, b: N(r.b) || null, h: N(r.h) || null });
     r.labourLogId = m.id; keep.add(m.id);
   });
   keepOnly('workMeasurements', x => !(x.dprId === dprId && x.src === 'dpr' && !x.billId && !keep.has(x.id)));
-  if (unpriced) showToast(`${unpriced} row${unpriced === 1 ? '' : 's'} tagged to a sub contractor with no rate for that item — add it to a work order to bill`, 'warning');
+  if (unpriced) showToast(`${unpriced} row${unpriced === 1 ? '' : 's'} tagged to a sub contractor with no rate for that item — it waits in Sub Contractor → Labour Bills → Unbilled Work (From Field)`, 'warning');
   if (locked) showToast(`${locked} row${locked === 1 ? ' is' : 's are'} already on a labour bill — the bill keeps the original quantity`, 'warning');
 };
 /** Options for the DPR "Done by" picker. */
@@ -232,7 +268,7 @@ function _billsView() {
   const bills = mine('labourBills').slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.billNo).localeCompare(String(a.billNo)));
   const settled = {}; billSettlement(bills, state).forEach(b => { settled[b.id] = b; });
   const unbilled = {};
-  logs().forEach(m => { if (!m.billId && !m.paid && m.rateId) { const r = rates().find(x => x.id === m.rateId); unbilled[m.gangId] = (unbilled[m.gangId] || 0) + N(m.quantity) * N(r?.rate); } });
+  logs().forEach(m => { if (!m.billId && !m.paid && m.rateId) { const r = rates().find(x => x.id === m.rateId); unbilled[m.gangId] = (unbilled[m.gangId] || 0) + measureQty(m) * N(r?.rate); } });
   const ready = Object.entries(unbilled).filter(([, v]) => v > 0);
   const chip = b => {
     if (b.status === 'draft') return '<span class="prw-chip">Draft</span>';
@@ -242,6 +278,7 @@ function _billsView() {
   };
   return `<div class="prw-bar"><p>Turn a sub contractor's logged work into a bill. Approved bills show in Cash Forecast; paying from Payments or Petty Cash settles them.</p>
       <button type="button" class="prw-btn" onclick="window._prBillForm()">+ Generate bill</button></div>
+    ${_fieldPanel()}
     ${ready.length ? `<div class="prw-ready">${ready.map(([g, v]) => `<button type="button" onclick="window._prBillForm('${g}')"><b>${esc(gangName(g))}</b><span>${money(v)} unbilled work</span></button>`).join('')}</div>` : ''}
     ${bills.map(b => `<section class="prw-card bill">
       <header><div><b>${esc(b.billNo)} · ${esc(gangName(b.gangId))}</b><small>${esc(b.from)} → ${esc(b.to)} · ${(b.lines || []).length} item${(b.lines || []).length === 1 ? '' : 's'}</small></div><div class="prw-amt">${money(b.gross)}</div></header>
@@ -252,10 +289,35 @@ function _billsView() {
         ${b.status !== 'cancelled' && !(settled[b.id]?.paid > 0) ? `<button type="button" class="prw-btn sm ghost" onclick="window._prBillCancel('${b.id}')">Cancel</button>` : ''}
       </span></div></section>`).join('') || `<div class="prw-empty"><b>No labour bills yet</b><span>Generate one from a sub contractor's logged work.</span></div>`}`;
 }
-window._prBillForm = function (gangId) {
+/** "Unbilled Work (From Field)" — what site engineers tagged in the Daily Report, waiting to be billed. */
+function _fieldPanel() {
+  const led = fieldLedger(logs(), rates());
+  if (!led.length) return '';
+  const total = led.reduce((t, g) => t + g.amount, 0);
+  return `<section class="prw-card prw-field">
+    <header><div><b>Unbilled Work (From Field)</b><small>Logged in the Daily Report · ${led.length} sub contractor${led.length === 1 ? '' : 's'}</small></div><div class="prw-amt">${money(total)}</div></header>
+    ${led.map(g => `<div class="prw-field-g">
+      <div class="prw-field-h"><b>${esc(gangName(g.gangId))}</b><span>${money(g.amount)}${g.unpriced ? ` · <em class="warn">${g.unpriced} need${g.unpriced === 1 ? 's' : ''} a rate</em>` : ''}</span>
+        <button type="button" class="prw-btn sm" onclick="window._prBillForm('${g.gangId}', '${g.lines.flatMap(l => l.days)[0] || ''}')"${g.amount > 0 ? '' : ' disabled'}>Bill now</button></div>
+      ${g.lines.map(l => `<div class="prw-row${l.priced ? '' : ' warn'}">
+        <div class="prw-main">${isNonBoq(l.code) ? '<span class="prw-chip">Non-BOQ</span>' : `<b>${esc(l.code)}</b>`} ${esc(l.description)}<small>${l.days.length} day${l.days.length === 1 ? '' : 's'} · ${esc(l.days[0] || '')}${l.days.length > 1 ? ' → ' + esc(l.days[l.days.length - 1]) : ''}</small></div>
+        <div class="prw-num"><b>${qtyF(l.qty)} ${esc(l.uom)}</b><small>${l.priced ? `${money(l.rate)} → ${money(l.amount)}` : 'no rate yet'}</small></div>
+        ${l.priced ? '' : `<button type="button" class="prw-btn sm ghost" onclick="window._prFieldRate('${g.gangId}', '${encodeURIComponent(l.code)}', '${encodeURIComponent(l.description)}', '${encodeURIComponent(l.uom)}')">Set rate</button>`}
+      </div>`).join('')}</div>`).join('')}</section>`;
+}
+/** Price unrated field work in one step: adds a work-order line for that sub contractor and item. */
+window._prFieldRate = function (gangId, code, desc, uom) {
+  [code, desc, uom] = [code, desc, uom].map(decodeURIComponent);
+  const v = prompt(`Agreed rate for "${desc}" per ${uom || 'unit'} (${gangName(gangId)}):`); if (v == null) return;
+  const rate = N(v); if (!(rate > 0)) { showToast('Enter a rate above zero', 'error'); return; }
+  const woNo = rates().find(r => r.gangId === gangId && r.woNo)?.woNo || nextNo(rates(), 'woNo', 'LWO-');
+  arr('workItemRates').push(window.stampCreate({ id: 'rate_' + Date.now(), woNo, gangId, boqCode: code, itemCode: code, workCategory: desc, uom, rate, status: 'active', date: today(), projectId: pid(), ...(isNonBoq(code) ? { isNonBoq: true } : {}) }));
+  saveAllData(); showToast(`${desc} added to ${woNo} at ${money(rate)} / ${uom || 'unit'}`, 'success'); rerender();
+};
+window._prBillForm = function (gangId, fromDate) {
   const gs = gangs(); if (!gs.length) { showToast('No sub contractors yet', 'error'); return; }
   const last = gid => mine('labourBills').filter(b => b.gangId === gid && b.status !== 'cancelled').map(b => b.to).sort().pop();
-  const from = gangId && last(gangId) ? addDays(last(gangId), 1) : addDays(today(), -6);
+  const from = fromDate || (gangId && last(gangId) ? addDays(last(gangId), 1) : addDays(today(), -6));
   openFormModal('Generate labour bill', `
     <div style="grid-column:1/-1"><label style="${FS_LABEL}">Sub contractor</label><select id="prbGang" style="${FS_INPUT}" onchange="window._prBillPreview()">${gs.map(g => `<option value="${g.id}" ${g.id === gangId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
     <div><label style="${FS_LABEL}">From</label><input id="prbFrom" type="date" value="${from}" style="${FS_INPUT}" onchange="window._prBillPreview()"></div>
@@ -274,7 +336,7 @@ window._prBillPreview = function () {
   const d = _billDraft(), box = document.getElementById('prbPreview'); if (!box) return;
   const gross = d.lines.reduce((s, l) => s + l.amount, 0);
   box.innerHTML = d.lines.length ? `<table class="prw-table"><thead><tr><th>BOQ item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
-      ${d.lines.map(l => `<tr><td><b>${esc(l.boqCode)}</b> ${esc(l.description)}<small>${l.logIds.length} log${l.logIds.length === 1 ? '' : 's'}</small></td><td>${qtyF(l.qty)} ${esc(l.uom)}</td><td>${money(l.rate)}</td><td><b>${money(l.amount)}</b></td></tr>`).join('')}
+      ${d.lines.map(l => `<tr><td><b>${isNonBoq(l.boqCode) ? 'Non-BOQ' : esc(l.boqCode)}</b> ${esc(l.description)}<small>${l.logIds.length} log${l.logIds.length === 1 ? '' : 's'}</small></td><td>${qtyF(l.qty)} ${esc(l.uom)}</td><td>${money(l.rate)}</td><td><b>${money(l.amount)}</b></td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="3">Bill total</td><td><b>${money(gross)}</b></td></tr></tfoot></table>
       ${d.unpriced.length ? `<p class="prw-hint warn">${d.unpriced.length} log${d.unpriced.length === 1 ? ' has' : 's have'} no rate for this sub contractor and ${d.unpriced.length === 1 ? 'is' : 'are'} left out — add the item to a work order.</p>` : ''}
       <p class="prw-hint">Approving makes it payable on ${esc(nextPayDay(today(), payDay()))} (your labour pay day) and locks these logs. <button type="button" class="prw-link" onclick="window._prBillSave(true)">Save as draft instead</button></p>`
@@ -406,7 +468,7 @@ window._prBillPdf = function (id) {
     doc.autoTable({
       startY: y + 2, theme: 'grid', margin: { left: ml, right: ml },
       head: [['BOQ item', 'Work', 'Qty', 'Unit', 'Rate', 'Amount']],
-      body: (b.lines || []).map(l => [l.boqCode, l.description, qtyF(l.qty), l.uom, m(l.rate), m(l.amount)]),
+      body: (b.lines || []).map(l => [isNonBoq(l.boqCode) ? 'Non-BOQ' : l.boqCode, l.description, qtyF(l.qty), l.uom, m(l.rate), m(l.amount)]),
       foot: [['', 'Total', '', '', '', m(b.gross)], ...(s && s.paid ? [['', 'Paid', '', '', '', m(s.paid)], ['', 'Balance due', '', '', '', m(s.open)]] : [])],
       styles: { fontSize: 9, cellPadding: 2, lineColor: [203, 213, 225], lineWidth: 0.1 },
       headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }, footStyles: { fillColor: [255, 243, 234], textColor: [15, 23, 42] },

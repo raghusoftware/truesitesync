@@ -119,7 +119,7 @@ function _progressTab(s) {
 
   // 3 · Non-BOQ work — vertical cards, photo optional.
   const nb = r.nonBoq.map(n => `<li class="eod-nb">${n.photoPath || n.photo ? `<span class="eod-nb-ph" data-path="${esc(n.photoPath || '')}" data-b64="${n.photoPath ? '' : esc(n.photo || '')}"></span>` : '<span class="eod-nb-ph none" aria-hidden="true">🧰</span>'}
-      <div class="eod-li-main"><b>${esc(n.description || String(n.code).replace(/^NB:/, ''))}</b><small>📍 ${esc(n.location || 'General')} · ${esc(n.doneBy || 'Own labour')}</small></div>
+      <div class="eod-li-main"><b>${esc(n.description || String(n.code).replace(/^NB:/, ''))}</b>${dims(n) ? ` <span class="eod-dim">${dims(n)}</span>` : ''}<small>📍 ${esc(n.location || 'General')} · ${esc(n.doneBy || 'Own labour')}</small></div>
       <div class="eod-li-r"><b>${fq(n.qty)} ${esc(n.uom || '')}</b></div>
       ${lock ? '' : `<button type="button" class="eod-x" aria-label="Remove" onclick="window._eodWorkDel('${n.dprId}', ${s.work.indexOf(n)})">✕</button>`}</li>`).join('');
   const nonBoq = (nb ? `<ul class="eod-list">${nb}</ul>` : '<p class="eod-hint" style="margin:0 0 10px">Extra or out-of-scope work that is not in the BOQ — debris removal, rework, client-asked changes.</p>')
@@ -222,9 +222,9 @@ window._eodWorkDel = function (dprId, i) {
 };
 
 /** Quantity = Nos × L × B × H of whatever is filled, unless the quantity was typed by hand. */
-window._eodDims = function () {
-  const q = document.getElementById('ewQty'); if (!q || q.dataset.typed) return;
-  const v = ['Nos', 'L', 'B', 'H'].map(k => N(document.getElementById('ewD' + k)?.value)).filter(x => x > 0);
+window._eodDims = function (pre = 'ew') {
+  const q = document.getElementById(pre + 'Qty'); if (!q || q.dataset.typed) return;
+  const v = ['Nos', 'L', 'B', 'H'].map(k => N(document.getElementById(pre + 'D' + k)?.value)).filter(x => x > 0);
   q.value = v.length ? String(Math.round(v.reduce((a, b) => a * b, 1) * 1000) / 1000) : '';
 };
 
@@ -232,26 +232,38 @@ window._eodDims = function () {
 window._eodNbSheet = function () {
   if (_guard()) return;
   const locs = typeof window.mpProjectLocations === 'function' ? window.mpProjectLocations() : [];
+  // Non-BOQ lines already on a sub contractor's work order — picking one keeps the wording (and the rate) matched.
+  const woNb = [...new Map((state.workItemRates || []).filter(r => r.projectId === pid() && r.status !== 'closed' && String(r.boqCode || '').indexOf('NB:') === 0)
+    .map(r => [String(r.boqCode).toLowerCase(), r])).values()];
   _sheet('Log non-BOQ work', `
-    <label class="eod-field">What was done?<input id="nbDesc" placeholder="e.g. Debris removal from Tower B" autocomplete="off"></label>
+    <label class="eod-field">What was done?<input id="nbDesc" list="nbWo" placeholder="e.g. Debris removal from Tower B" autocomplete="off" oninput="window._eodNbPick(this.value)">
+      <datalist id="nbWo">${woNb.map(r => `<option value="${esc(r.workCategory || r.boqCode.slice(3))}" data-u="${esc(r.uom || '')}">`).join('')}</datalist></label>
     <div class="eod-sec">Unit</div>
     <div class="eod-chips" id="nbUoms">${UOMS.map((u, i) => `<button type="button" class="eod-chip${i === 0 ? ' on' : ''}" data-u="${u}" onclick="document.querySelectorAll('#nbUoms .eod-chip').forEach(b=>b.classList.toggle('on',b===this))">${u}</button>`).join('')}</div>
+    <div class="eod-sec">Measure <span class="eod-sec-n">optional — fills the quantity</span></div>
+    <div class="eod-dims">${['Nos', 'L', 'B', 'H'].map(k => `<label>${k}<input id="nbD${k}" type="number" inputmode="decimal" min="0" step="any" oninput="window._eodDims('nb')"></label>`).join('')}</div>
     <div class="eod-row2">
-      <label class="eod-field">Quantity<span class="eod-qty"><input id="nbQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></span></label>
+      <label class="eod-field">Quantity<span class="eod-qty"><input id="nbQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="this.dataset.typed=1"></span></label>
       <label class="eod-field">Location<input id="nbLoc" list="nbLocs" placeholder="Optional"><datalist id="nbLocs">${locs.map(l => `<option value="${esc(l.label)}">`).join('')}</datalist></label>
     </div>
     <label class="eod-field">Who did it?<select id="nbGang">${window.prGangOptions ? window.prGangOptions('') : '<option value="">Own labour</option>'}</select></label>
+    <p class="eod-hint">Tagged to a sub contractor, it goes to Sub Contractor → Labour Bills → Unbilled Work (From Field).</p>
     ${_photoField(1)}`, 'Save non-BOQ work', 'window._eodNbSave()');
   setTimeout(() => document.getElementById('nbDesc')?.focus(), 50);
 };
+/** Picking a work-order line's wording selects its unit too. */
+window._eodNbPick = function (v) {
+  const o = [...(document.getElementById('nbWo')?.options || [])].find(x => x.value.toLowerCase() === String(v).trim().toLowerCase());
+  if (o?.dataset.u) document.querySelectorAll('#nbUoms .eod-chip').forEach(b => b.classList.toggle('on', b.dataset.u === o.dataset.u));
+};
 window._eodNbSave = function () {
-  const desc = (document.getElementById('nbDesc')?.value || '').trim(), qty = N(document.getElementById('nbQty')?.value);
+  const desc = (document.getElementById('nbDesc')?.value || '').trim().replace(/\s+/g, ' '), qty = N(document.getElementById('nbQty')?.value);
   const uom = document.querySelector('#nbUoms .eod-chip.on')?.dataset.u || '';
   if (!desc || !(qty > 0)) { showToast('Describe the work and enter the quantity', 'error'); return; }
   if (_photos.some(p => p.uploading)) { showToast('Photo still uploading — one moment', 'info'); return; }
   const d = _dayDpr(true); if (!d.measurements) d.measurements = [];
-  const ph = _photos[0];
-  d.measurements.push({ location: (document.getElementById('nbLoc')?.value || '').trim() || 'General', code: 'NB:' + desc, description: desc, uom, rate: 0, qty, gangId: document.getElementById('nbGang')?.value || '', isNonBoq: true, ...(ph?.path ? { photoPath: ph.path } : ph?.b64 ? { photo: ph.b64 } : {}) });
+  const ph = _photos[0], dv = k => document.getElementById('nbD' + k)?.value || '';
+  d.measurements.push({ location: (document.getElementById('nbLoc')?.value || '').trim() || 'General', code: 'NB:' + desc, description: desc, uom, rate: 0, qty, nos: dv('Nos'), l: dv('L'), b: dv('B'), h: dv('H'), gangId: document.getElementById('nbGang')?.value || '', isNonBoq: true, ...(ph?.path ? { photoPath: ph.path } : ph?.b64 ? { photo: ph.b64 } : {}) });
   _resync(d); saveAllData(); _closeSheet(); showToast(`Logged ${qty} ${uom} — ${desc}`, 'success'); _re();
 };
 
