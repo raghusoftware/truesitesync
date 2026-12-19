@@ -146,7 +146,7 @@ import {
   decomposeTasksToDaily, calculateLaborRequirements, allocateLabor,
   detectConflicts, generateDailySheet, reallocateForDelays, computeUtilization,
   computeProjectPnL
-} from './modules/microPlanning.js?v=1.4.44';
+} from './modules/microPlanning.js?v=1.4.45';
 
 // Expose every function to window for inline onclick handlers
 Object.assign(window, {

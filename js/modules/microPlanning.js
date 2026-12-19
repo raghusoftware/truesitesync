@@ -2541,7 +2541,25 @@ export function computeProjectPnL(pid, range) {
   const totalCost = material + labour + pettyCash + equipment + other + overhead;
   const profit = earned - totalCost;
   const marginPct = earned > 0 ? (profit / earned) * 100 : 0;
-  return { projectId: pid, projectName: proj.name, earned, billed, wip, material, stdMaterial, matPurchased, labour, pettyCash, equipment, other, overhead, totalCost, profit, marginPct, noRecipe, byItem, leakage };
+
+  // ══ TWO TRACKS — they answer two different owner questions ══
+  // Track A · Margin on work done (accrual): is the executed work priced above
+  //   what it CONSUMES? Cost = standard recipe material + labour + overhead leak.
+  const aCost = stdMaterial + labour + overhead;
+  const aMargin = earned - aCost;
+  const trackA = {
+    earned, material: stdMaterial, labour, overhead, cost: aCost,
+    margin: aMargin, marginPct: earned > 0 ? (aMargin / earned) * 100 : 0, noRecipe,
+  };
+  // Track B · Cash position: are we out-spending our billing? In = billed (RA
+  //   raised); out = what we actually PURCHASED / paid. Net < 0 = financing the job.
+  const bOut = matPurchased + labour + pettyCash + equipment + other;
+  const trackB = {
+    billed, matPurchased, labour, pettyCash, equipment, other,
+    spent: bOut, net: billed - bOut, wip,
+  };
+
+  return { projectId: pid, projectName: proj.name, earned, billed, wip, material, stdMaterial, matPurchased, labour, pettyCash, equipment, other, overhead, totalCost, profit, marginPct, noRecipe, byItem, leakage, trackA, trackB };
 }
 window.computeProjectPnL = computeProjectPnL;
 
@@ -2619,7 +2637,11 @@ function _aggregatePnL(ids, range) {
   const earned = sum('earned'), billed = sum('billed'), material = sum('material'), stdMaterial = sum('stdMaterial'), matPurchased = sum('matPurchased'), labour = sum('labour'), pettyCash = sum('pettyCash'), equipment = sum('equipment'), other = sum('other'), overhead = sum('overhead');
   const totalCost = material + labour + pettyCash + equipment + other + overhead;
   const profit = earned - totalCost;
-  return { earned, billed, wip: Math.max(0, earned - billed), material, stdMaterial, matPurchased, labour, pettyCash, equipment, other, overhead, totalCost, profit, marginPct: earned > 0 ? (profit / earned) * 100 : 0, noRecipe: sum('noRecipe'), byItem: Object.values(itemMap).sort((a, b) => b.value - a.value), leakage, _parts: parts };
+  const aCost = stdMaterial + labour + overhead, aMargin = earned - aCost;
+  const bOut = matPurchased + labour + pettyCash + equipment + other;
+  const trackA = { earned, material: stdMaterial, labour, overhead, cost: aCost, margin: aMargin, marginPct: earned > 0 ? (aMargin / earned) * 100 : 0, noRecipe: sum('noRecipe') };
+  const trackB = { billed, matPurchased, labour, pettyCash, equipment, other, spent: bOut, net: billed - bOut, wip: Math.max(0, earned - billed) };
+  return { earned, billed, wip: Math.max(0, earned - billed), material, stdMaterial, matPurchased, labour, pettyCash, equipment, other, overhead, totalCost, profit, marginPct: earned > 0 ? (profit / earned) * 100 : 0, noRecipe: sum('noRecipe'), byItem: Object.values(itemMap).sort((a, b) => b.value - a.value), leakage, trackA, trackB, _parts: parts };
 }
 
 /** Owner "work done per labour": days worked, wages (cost) and the work-done
@@ -2711,17 +2733,20 @@ export function renderCostLedger() {
   const ohTotal = Object.values(ohByCat).reduce((a, b) => a + (b.count || 0), 0);
   const sm = n => shortMoney(n, cur);
 
-  // Where the money went — three slices (validated palette); overhead and other expenses fold together.
+  const A = pnl.trackA || { earned: income, material: pnl.stdMaterial || 0, labour: labourCost, overhead: overheadCost, cost: 0, margin: 0, marginPct: 0, noRecipe };
+  const B = pnl.trackB || { billed, matPurchased: pnl.matPurchased || 0, labour: labourCost, pettyCash: pettyCashCost, equipment: equipmentCost, other: otherExpenses, spent: 0, net: 0, wip };
+  // Cash-out breakdown — what actually left the account (Track B basis).
   const slices = [
-    { label: matIsActual ? 'Material (GRN)' : 'Material', value: materialTotal, color: SERIES[0] },
-    { label: 'Labour', value: labourCost, color: SERIES[1] },
-    { label: 'Overhead & other', value: overheadCost + otherExpenses + pettyCashCost + equipmentCost, color: SERIES[2] },
+    { label: 'Material (GRN)', value: B.matPurchased, color: SERIES[0] },
+    { label: 'Labour', value: B.labour, color: SERIES[1] },
+    { label: 'Petty cash + equipment + other', value: B.pettyCash + B.equipment + B.other, color: SERIES[2] },
   ];
-  // Profit trend — the last 6 calendar months, same engine and scope.
+  // Work-margin trend — the last 6 calendar months (Track A), same engine/scope.
   const trend = lastMonths(6).map(m => {
     const r = { from: m.from, to: m.to };
     const pp = single ? computeProjectPnL(scopeIds[0], r) : _aggregatePnL(scopeIds, r);
-    return { label: m.label, value: pp.profit, tip: `profit ${fmt(pp.profit)} · ${pp.marginPct.toFixed(1)}% margin · work done ${fmt(pp.earned)}` };
+    const a = pp.trackA || { margin: pp.profit, marginPct: pp.marginPct, earned: pp.earned };
+    return { label: m.label, value: a.margin, tip: `work margin ${fmt(a.margin)} · ${a.marginPct.toFixed(1)}% · work done ${fmt(pp.earned)}` };
   });
   const chartW = Math.max(300, Math.min(760, ((c.clientWidth || 900) > 860 ? (c.clientWidth - 40) / 2 : (c.clientWidth || 360) - 32)));
 
@@ -2734,41 +2759,57 @@ export function renderCostLedger() {
       <td>${r.marginPct == null ? '—' : `<span class="fx-pill ${r.marginPct >= 0 ? 'pos' : 'neg'}">${r.marginPct.toFixed(0)}%</span>`}</td>
     </tr>`).join('');
 
-  // Per-project breakdown (only in the multi-project / all-sites view).
+  // Per-project breakdown (only in the multi-project / all-sites view) — both tracks.
   const projTable = single ? '' : `
     <section class="fx-card flush">
-      <header><b>Profit by project</b><small>${(pnl._parts || []).length} sites</small></header>
-      <div class="fx-scroll"><table class="fx-table"><thead><tr><th>Project</th><th>Work done</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
-        <tbody>${(pnl._parts || []).slice().sort((a, b) => b.profit - a.profit).map(p => `<tr>
-          <td class="l"><b>${_esc(p.projectName)}</b></td><td>${fmt(p.earned)}</td><td>${fmt(p.totalCost)}</td>
-          <td class="${p.profit >= 0 ? 'pos' : 'neg'}"><b>${fmt(p.profit)}</b></td>
-          <td><span class="fx-pill ${p.marginPct >= 0 ? 'pos' : 'neg'}">${p.marginPct.toFixed(0)}%</span></td>
-        </tr>`).join('') || '<tr><td colspan="5" class="fx-none">No data.</td></tr>'}</tbody></table></div>
+      <header><b>By project</b><small>${(pnl._parts || []).length} sites · work margin &amp; cash</small></header>
+      <div class="fx-scroll"><table class="fx-table"><thead><tr><th>Project</th><th>Work done</th><th>Work margin</th><th>%</th><th>Billed</th><th>Net cash</th></tr></thead>
+        <tbody>${(pnl._parts || []).slice().sort((a, b) => (b.trackA?.margin || 0) - (a.trackA?.margin || 0)).map(p => { const pa = p.trackA || {}; const pb = p.trackB || {}; return `<tr>
+          <td class="l"><b>${_esc(p.projectName)}</b></td><td>${fmt(p.earned)}</td>
+          <td class="${(pa.margin || 0) >= 0 ? 'pos' : 'neg'}"><b>${fmt(pa.margin || 0)}</b></td>
+          <td><span class="fx-pill ${(pa.marginPct || 0) >= 0 ? 'pos' : 'neg'}">${(pa.marginPct || 0).toFixed(0)}%</span></td>
+          <td>${fmt(pb.billed || 0)}</td>
+          <td class="${(pb.net || 0) >= 0 ? 'pos' : 'neg'}"><b>${fmt(pb.net || 0)}</b></td>
+        </tr>`; }).join('') || '<tr><td colspan="6" class="fx-none">No data.</td></tr>'}</tbody></table></div>
     </section>`;
 
   const line = (l, v, cls) => `<div class="fx-pl-row${cls ? ' ' + cls : ''}"><span>${l}</span><b>${v}</b></div>`;
+  const aPos = A.margin >= 0, bPos = B.net >= 0;
   c.innerHTML = `<div class="fx">${filterBar}
-    <section class="fx-hero">
-      <div class="fx-hero-main">
-        <span class="fx-eyebrow">${profit >= 0 ? 'Gross profit' : 'Gross loss'} · ${_esc(_costRangeLabel(range))}</span>
-        <b class="${profit >= 0 ? 'pos' : 'neg'}">${fmt(profit)}</b>
-        <span class="fx-pill ${profit >= 0 ? 'pos' : 'neg'}">${marginPct.toFixed(1)}% margin</span>
-      </div>
-      <div class="fx-kpis">
-        <div><span>Work done</span><b>${fmt(income)}</b><small>measured value</small></div>
-        <div><span>Total cost</span><b>${fmt(pnl.totalCost)}</b><small>${matIsActual ? 'GRN' : 'material'} + labour + site spend</small></div>
-        <div><span>Billed</span><b>${fmt(billed)}</b><small>RA bills raised</small></div>
-        <div><span>Not yet billed</span><b>${fmt(wip)}</b><small>work in progress</small></div>
-      </div>
-    </section>
+    <div class="fx-tracks">
+      <section class="fx-hero fx-track-a">
+        <div class="fx-hero-main">
+          <span class="fx-eyebrow">① Margin on work done · ${_esc(_costRangeLabel(range))}</span>
+          <b class="${aPos ? 'pos' : 'neg'}">${fmt(A.margin)}</b>
+          <span class="fx-pill ${aPos ? 'pos' : 'neg'}">${A.marginPct.toFixed(1)}% margin</span>
+        </div>
+        <div class="fx-kpis">
+          <div><span>Work done</span><b>${fmt(A.earned)}</b><small>measured value</small></div>
+          <div><span>Cost of work</span><b>${fmt(A.cost)}</b><small>material + labour + overhead</small></div>
+        </div>
+        <p class="fx-track-q">Is the work we executed priced above what it consumes?</p>
+      </section>
+      <section class="fx-hero fx-track-b">
+        <div class="fx-hero-main">
+          <span class="fx-eyebrow">② Cash position · ${_esc(_costRangeLabel(range))}</span>
+          <b class="${bPos ? 'pos' : 'neg'}">${fmt(B.net)}</b>
+          <span class="fx-pill ${bPos ? 'pos' : 'neg'}">${bPos ? 'surplus' : 'financing the job'}</span>
+        </div>
+        <div class="fx-kpis">
+          <div><span>Billed</span><b>${fmt(B.billed)}</b><small>RA bills raised</small></div>
+          <div><span>Spent</span><b>${fmt(B.spent)}</b><small>purchases + wages + site</small></div>
+        </div>
+        <p class="fx-track-q">Are we out-spending our billing? ${B.wip > 0 ? `<b>${fmt(B.wip)}</b> of work is done but not yet billed.` : ''}</p>
+      </section>
+    </div>
     <div class="fx-grid2">
       <section class="fx-card">
-        <header><b>Where the money went</b><small>cost breakdown</small></header>
-        <div class="fx-donut-wrap">${donutSVG(slices, { size: 190, thick: 28, money: sm, sub: 'total cost', title: 'Cost breakdown' })}${legendHTML(slices, fmt)}</div>
+        <header><b>Where the cash went</b><small>Track ② · actual spend</small></header>
+        <div class="fx-donut-wrap">${donutSVG(slices, { size: 190, thick: 28, money: sm, sub: 'cash out', title: 'Cash-out breakdown' })}${legendHTML(slices, fmt)}</div>
       </section>
       <section class="fx-card">
-        <header><b>Profit trend</b><small>last 6 months · hover a month for its margin</small></header>
-        ${areaSVG(trend, { width: chartW, height: 220, money: sm, title: 'Monthly profit, last 6 months' })}
+        <header><b>Work margin trend</b><small>last 6 months · hover a month for its margin</small></header>
+        ${areaSVG(trend, { width: chartW, height: 220, money: sm, title: 'Monthly work margin, last 6 months' })}
       </section>
     </div>
     ${projTable}
@@ -2779,28 +2820,38 @@ export function renderCostLedger() {
       ${noRecipe ? `<p class="fx-foot warn">${noRecipe} item${noRecipe === 1 ? '' : 's'} have no mix-design recipe — material cost shows "no recipe" and isn't in the totals.</p>` : ''}
     </section>
     <div class="fx-grid2">
-      <section class="fx-card">
-        <header><b>Profit &amp; loss</b><small>${_esc(_costRangeLabel(range))}</small></header>
+      <section class="fx-card fx-track-a">
+        <header><b>① Margin on work done</b><small>accrual · what work consumes</small></header>
         <div class="fx-pl">
-          ${line('Work done (earned)', fmt(income), 'in')}
-          ${line(matIsActual ? 'Material purchased (GRN)' : 'Material (recipe est.)', '− ' + fmt(materialTotal))}
-          ${line('Labour (attendance)', '− ' + fmt(labourCost))}
-          ${pettyCashCost ? line('Petty cash (site spend)', '− ' + fmt(pettyCashCost)) : ''}
-          ${equipmentCost ? line('Equipment (fuel / repair)', '− ' + fmt(equipmentCost)) : ''}
-          ${line('Non-BOQ / overhead', '− ' + fmt(overheadCost))}
-          ${otherExpenses ? line('Other expenses', '− ' + fmt(otherExpenses)) : ''}
-          ${line(profit >= 0 ? 'Gross profit' : 'Gross loss', `${fmt(profit)} <em>${marginPct.toFixed(1)}%</em>`, 'total ' + (profit >= 0 ? 'pos' : 'neg'))}
+          ${line('Work done (earned)', fmt(A.earned), 'in')}
+          ${line('Material consumed (recipe est.)', '− ' + fmt(A.material))}
+          ${line('Labour (attendance)', '− ' + fmt(A.labour))}
+          ${line('Non-BOQ / overhead', '− ' + fmt(A.overhead))}
+          ${line(aPos ? 'Work margin' : 'Work loss', `${fmt(A.margin)} <em>${A.marginPct.toFixed(1)}%</em>`, 'total ' + (aPos ? 'pos' : 'neg'))}
+        </div>
+        ${A.noRecipe ? `<p class="fx-foot warn">${A.noRecipe} item${A.noRecipe === 1 ? '' : 's'} have no mix-design recipe — their material isn't in this margin yet.</p>` : ''}
+      </section>
+      <section class="fx-card fx-track-b">
+        <header><b>② Cash position</b><small>actual money in vs out</small></header>
+        <div class="fx-pl">
+          ${line('Billed (RA bills raised)', fmt(B.billed), 'in')}
+          ${line('Material purchased (GRN)', '− ' + fmt(B.matPurchased))}
+          ${line('Labour wages (attendance)', '− ' + fmt(B.labour))}
+          ${B.pettyCash ? line('Petty cash (site spend)', '− ' + fmt(B.pettyCash)) : ''}
+          ${B.equipment ? line('Equipment (fuel / repair)', '− ' + fmt(B.equipment)) : ''}
+          ${B.other ? line('Other expenses', '− ' + fmt(B.other)) : ''}
+          ${line(bPos ? 'Net cash surplus' : 'Net cash deficit', fmt(B.net), 'total ' + (bPos ? 'pos' : 'neg'))}
+          ${B.wip > 0 ? line('Unbilled work in progress', fmt(B.wip), 'warn') : ''}
         </div>
       </section>
-      <section class="fx-card">
-        <header><b>Non-BOQ leakage</b><small>cost no client pays back</small></header>
-        ${ohTotal ? `<div class="fx-pl">${Object.entries(ohByCat).sort((a, b) => (b[1].cost || 0) - (a[1].cost || 0)).map(([cat, v]) => line(`${_esc(cat)} <small>· ${v.count}</small>`, fmt(v.cost || 0))).join('')}
-          ${line('Total leakage', fmt(overheadCost), 'total warn')}</div>`
-          : '<p class="fx-empty">No non-BOQ / overhead logged yet.</p>'}
-      </section>
     </div>
+    ${ohTotal ? `<section class="fx-card flush">
+      <header><b>Non-BOQ leakage</b><small>overhead no client pays back · inside Track ①</small></header>
+      <div class="fx-pl">${Object.entries(ohByCat).sort((a, b) => (b[1].cost || 0) - (a[1].cost || 0)).map(([cat, v]) => line(`${_esc(cat)} <small>· ${v.count}</small>`, fmt(v.cost || 0))).join('')}
+        ${line('Total leakage', fmt(overheadCost), 'total warn')}</div>
+    </section>` : ''}
     ${single ? _labourOutputSection(scopeIds[0], range) : ''}
-    <p class="fx-foot">Work done = measured value from DPRs (billed + work in progress). Material = goods received (GRN) × rate, or mix-design recipe when nothing is received yet. Labour = attendance wages (present + ½ half-day + 1.5× OT). Site spend = petty cash + equipment fuel/repair. The item table's margin uses standard recipe cost.</p>
+    <p class="fx-foot"><b>Track ①</b> asks if the work is profitable: work done (measured × BOQ rate) − material it consumes (recipe est.) − labour − overhead. <b>Track ②</b> asks if cash is healthy: billed (RA raised) − material purchased (GRN) − wages − petty cash − equipment. Work appears in ① when measured and in ② only once billed, so the two differ by work in progress.</p>
   </div>`;
 }
 window.renderCostLedger = renderCostLedger;
