@@ -833,7 +833,7 @@ function _upgradeLoginForm() {
       <div id="loginSuccess" style="display:none;background:#fff3ea;border:1px solid #fdd9be;color:#c2401c;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
 
       <!-- Email/Password Form -->
-      <div id="signInForm">
+      <form id="signInForm" onsubmit="return window._rbacSubmitLogin(event)">
         <div id="signupNameField" style="display:none;margin-bottom:14px;">
           <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Full Name</label>
           <input type="text" id="signupName" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Your full name" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
@@ -847,21 +847,27 @@ function _upgradeLoginForm() {
         </div>
         <div style="margin-bottom:14px;">
           <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Email</label>
-          <input type="email" id="loginEmail" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="your@email.com" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'" onkeydown="if(event.key==='Enter')window._rbacHandleLogin()">
+          <input type="email" id="loginEmail" name="email" autocomplete="email" inputmode="email" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="your@email.com" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
         </div>
         <div style="margin-bottom:22px;">
           <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Password</label>
-          <input type="password" id="loginPassword" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Min. 6 characters" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'" onkeydown="if(event.key==='Enter')window._rbacHandleLogin()">
+          <div style="position:relative;">
+            <input type="password" id="loginPassword" name="password" autocomplete="current-password" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Min. 6 characters" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
+            <button type="button" id="loginPwToggle" onclick="window._rbacTogglePw(this)" aria-label="Show password" aria-pressed="false" title="Show password" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:8px;color:#64748b;cursor:pointer;padding:0;" onmouseover="this.style.color='#3b82f6'" onmouseout="this.style.color='#64748b'" onfocus="this.style.outline='2px solid #3b82f6';this.style.outlineOffset='1px'" onblur="this.style.outline='none'">
+              <span data-pw-eye aria-hidden="true" style="display:flex;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              <span data-pw-eyeoff aria-hidden="true" style="display:none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg></span>
+            </button>
+          </div>
         </div>
         <div id="forgotPwRow" style="text-align:right;margin-top:-12px;margin-bottom:16px;">
           <a href="#" onclick="window._rbacForgotPassword();return false;" style="font-size:11px;color:#3b82f6;font-weight:600;text-decoration:none;">Forgot password?</a>
         </div>
-        <button id="loginBtn" onclick="window._rbacHandleLogin()" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(59,130,246,.35);transition:opacity .15s;" onmouseover="this.style.opacity='0.92'" onmouseout="this.style.opacity='1'">Sign In</button>
+        <button id="loginBtn" type="submit" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(59,130,246,.35);transition:opacity .15s;" onmouseover="this.style.opacity='0.92'" onmouseout="this.style.opacity='1'">Sign In</button>
         <p style="text-align:center;margin-top:18px;font-size:12px;color:#64748b;">
           <span id="authToggleText">Don't have an account?</span>
           <a href="#" onclick="window._rbacToggleAuth();return false;" style="color:#3b82f6;font-weight:700;text-decoration:none;margin-left:4px;" id="authToggleLink">Create Account</a>
         </p>
-      </div>
+      </form>
 
       <!-- Sync indicator -->
       <div id="loginSyncStatus" style="display:none;text-align:center;margin-top:14px;">
@@ -871,10 +877,62 @@ function _upgradeLoginForm() {
         </div>
       </div>
     </div>
-    <style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+    <style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    /* Hide Edge/IE native reveal & clear glyphs so the custom eye toggle isn't doubled on Windows (.exe wrapper uses Edge WebView2). */
+    #loginPassword::-ms-reveal,#loginPassword::-ms-clear{display:none;}</style>
   `;
   _applyInviteContext();
 }
+
+/**
+ * Submit handler for the login <form>. Keeps native "Save password?" / autofill
+ * (real form + submit button) while routing through the existing handleLogin()
+ * — no validation, error or loading logic changes. Always returns false so the
+ * page never navigates, even if handleLogin throws synchronously.
+ */
+function _rbacSubmitLogin(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  try { if (typeof window._rbacHandleLogin === 'function') window._rbacHandleLogin(); }
+  catch (err) { console.error('[auth] login submit', err); }
+  return false;
+}
+window._rbacSubmitLogin = _rbacSubmitLogin;
+
+/** Show/Hide password eye toggle for the main login/signup password field.
+ *  Flips type between password/text, swaps Eye↔Eye-Off, updates ARIA, keeps the
+ *  caret & focus. type="button" means it never submits the form. */
+function _rbacTogglePw(btn) {
+  const inp = document.getElementById('loginPassword');
+  if (!inp || !btn) return;
+  const reveal = inp.type === 'password';
+  inp.type = reveal ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+  btn.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+  btn.setAttribute('title', reveal ? 'Hide password' : 'Show password');
+  const eye = btn.querySelector('[data-pw-eye]'), off = btn.querySelector('[data-pw-eyeoff]');
+  if (eye) eye.style.display = reveal ? 'none' : 'flex';
+  if (off) off.style.display = reveal ? 'flex' : 'none';
+  const pos = inp.value.length;
+  inp.focus();
+  try { inp.setSelectionRange(pos, pos); } catch {}
+}
+window._rbacTogglePw = _rbacTogglePw;
+
+/** Force the login password back to masked state (on successful login) so it is
+ *  never left revealed if the user signs out and returns to this cached form. */
+function _rbacResetPwReveal() {
+  const inp = document.getElementById('loginPassword');
+  if (inp) inp.type = 'password';
+  const btn = document.getElementById('loginPwToggle');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.setAttribute('aria-label', 'Show password');
+  btn.setAttribute('title', 'Show password');
+  const eye = btn.querySelector('[data-pw-eye]'), off = btn.querySelector('[data-pw-eyeoff]');
+  if (eye) eye.style.display = 'flex';
+  if (off) off.style.display = 'none';
+}
+window._rbacResetPwReveal = _rbacResetPwReveal;
 
 /**
  * If the page was opened from a shared invite link
@@ -1249,6 +1307,7 @@ export async function handleLogin() {
         syncText.textContent = 'Joined your team — loading company data...';
       }
 
+      _rbacResetPwReveal();
       if (typeof window._bootApp === 'function') window._bootApp();
       showToast(`Welcome, ${result.user.name}! Your account is ready.`, 'success');
     } else {
@@ -1273,6 +1332,7 @@ export async function handleLogin() {
         if (syncText) syncText.textContent = 'Data loaded from cloud!';
       }
 
+      _rbacResetPwReveal();
       if (typeof window._bootApp === 'function') window._bootApp();
       showToast(`Welcome back, ${result.user.name}!`, 'success');
     }
