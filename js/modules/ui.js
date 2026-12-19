@@ -5547,12 +5547,13 @@ window.renderContractorsList = function() {
         </div>
       </div>
       <div style="margin:10px 0;">${gangList}</div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${wages <= 0
           ? `<span style="background:#f8fafc;color:#94a3b8;border:1px solid #e2e8f0;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;">No wages this month</span>`
           : balance > 0
             ? `<button onclick="_payContractor('${c.id}')" style="background:#d6402c;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">💰 Pay Balance (${cur}${balance.toLocaleString('en-IN')})</button>`
             : `<span style="background:#fff3ea;color:#d6402c;border:1px solid #f6c9a8;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;">✓ Settled for ${selMonth}</span>`}
+        <button onclick="window._woContractor?.('${c.id}')" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;" title="Work orders issued to this sub contractor">📋 Work Orders (${(state.workOrders || []).filter(w => w.gangId === c.id).length})</button>
         <button onclick="_setGangAdvance('${c.id}')" style="background:#f5f3ff;color:#7c3aed;border:1px solid #ddd6fe;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;" title="Weekly advance paid to this gang">💸 Weekly Advance</button>
         <button onclick="_deleteContractor('${c.id}')" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Delete</button>
       </div>

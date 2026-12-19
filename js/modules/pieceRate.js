@@ -19,8 +19,10 @@
 import { state, saveAllData, keepOnly } from './state.js';
 import { showToast, getCurrencySymbol, getPdfCurrency, getCompanyHeaderForPDF, mobileSavePDF } from './utils.js';
 import { openFormModal, closeFormModal, FS_INPUT, FS_LABEL } from './formHelpers.js';
-import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals, nbCode, isNonBoq, lineQty, measureQty, fieldLedger } from './pieceRateCalc.js?v=1.1.0';
+import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals, nbCode, isNonBoq, lineQty, measureQty, fieldLedger, itemKey as itemKeyOf } from './pieceRateCalc.js?v=1.1.0';
 import { nextPayDay, addDays } from './cashForecast.js?v=2.0.2';
+import { projectWos, woCardHtml, syncRates } from './workOrders.js?v=1.0.0';
+import { loggableLines, nextWoNo, rateIdFor, isLoggable, woTotals, defaultPayment, defaultTerms } from './workOrderCalc.js?v=1.0.0';
 
 const N = v => parseFloat(v) || 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,16 +64,18 @@ window._prTab = function (tab) {
     ${body}</div>`;
 };
 const rerender = () => { if (document.getElementById('labourSecPiecerate')?.offsetParent) window._prTab(_tab); };
+window.__prRerender = rerender;
+window.__prBoqItems = () => boqItems();
 
 // ── Work Orders ──────────────────────────────────────────────────────────────
 function _ordersView() {
   const rs = rates(), lg = logs(), bud = budgets();
   const doneBy = {}; lg.forEach(m => { doneBy[m.rateId] = (doneBy[m.rateId] || 0) + measureQty(m); });
   const groups = {};
-  rs.forEach(r => { (groups[r.gangId || ''] = groups[r.gangId || ''] || []).push(r); });
+  rs.filter(r => !r.woId).forEach(r => { (groups[r.gangId || ''] = groups[r.gangId || ''] || []).push(r); });
   const card = (gid, list) => `<section class="prw-card">
     <header><div><b>${gid ? esc(gangName(gid)) : 'Any sub contractor (general rates)'}</b><small>${[...new Set(list.map(r => r.woNo).filter(Boolean))].join(', ') || 'Rate card'}</small></div>
-      ${gid ? `<button type="button" class="prw-btn sm" onclick="window._prWoForm('${gid}')">+ Item</button>` : ''}</header>
+</header>
     <div class="prw-rows">${list.map(r => {
       const code = r.boqCode || r.itemCode || '', done = doneBy[r.id] || 0;
       return `<div class="prw-row${r.status === 'closed' ? ' off' : ''}">
@@ -81,12 +85,22 @@ function _ordersView() {
       </div>`;
     }).join('')}</div></section>`;
   const order = Object.keys(groups).sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || gangName(a).localeCompare(gangName(b)));
-  return `<div class="prw-bar"><p>Give a sub contractor BOQ or non-BOQ items at an agreed rate. Work they do is then tagged in the Daily Progress Report.</p>
-      <button type="button" class="prw-btn" onclick="window._prWoForm()">+ New work order</button></div>
-    ${order.map(g => card(g, groups[g])).join('') || `<div class="prw-empty"><b>No work orders yet</b><span>Create one: pick a sub contractor, pull items from the BOQ, set the rate per unit.</span></div>`}`;
+  // Work Order documents, grouped by sub contractor (tap the name for their profile).
+  const wos = projectWos().slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const byGang = {}; wos.forEach(w => { (byGang[w.gangId] = byGang[w.gangId] || []).push(w); });
+  const woHtml = Object.keys(byGang).sort((a, b) => gangName(a).localeCompare(gangName(b))).map(gid => `<section class="wo-group">
+      <header><button type="button" class="wo-gname" onclick="window._woContractor('${gid}')">${esc(gangName(gid))} ›</button><button type="button" class="prw-btn sm ghost" onclick="window._woForm('${gid}')">+ Work order</button></header>
+      ${byGang[gid].map(w => woCardHtml(w)).join('')}</section>`).join('');
+  const legacy = order.filter(g => groups[g].length);
+  return `<div class="prw-bar"><p>A Work Order fixes the items, rates, payment conditions and terms with a sub contractor, and prints as an agreement to sign. Daily work can only be logged against its items.</p>
+      <button type="button" class="prw-btn" onclick="window._woForm()">+ Generate Work Order</button></div>
+    ${woHtml || `<div class="prw-empty"><b>No work orders yet</b><span>Generate one: pick a sub contractor, add the items and rates, set the payment conditions and terms.</span></div>`}
+    ${legacy.length ? `<details class="wo-legacy"><summary>Older rate cards (before Work Orders) · ${legacy.reduce((n, g) => n + groups[g].length, 0)}</summary>${legacy.map(g => card(g, groups[g])).join('')}</details>` : ''}`;
 }
 
-window._prWoForm = function (gangId) {
+// Old per-item rate form, kept for reference data only — new items go through a Work Order.
+window._prWoForm = function (gangId) { window._woForm(gangId); };
+window._prRateFormLegacy = function (gangId) {
   const boq = boqItems();
   const gs = gangs();
   const gangSel = `<select id="prwGang" style="${FS_INPUT}"><option value="">— Select sub contractor —</option>${gs.map(g => `<option value="${g.id}" ${g.id === gangId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
@@ -133,12 +147,12 @@ window._prWoPick = function (sel) {
   line.querySelector('.wl-uom').textContent = o?.dataset.uom || 'unit';
   const b = line.querySelector('.wl-budget'); if (b && !b.value && o?.dataset.budget) b.value = o.dataset.budget;
 };
-window._prQuickGang = function () {
+window._prQuickGang = function (selId = 'prwGang') {
   const name = prompt('Sub contractor name:'); if (!name || !name.trim()) return;
   const phone = prompt('Phone (optional):') || '';
   const g = { id: 'ctr_' + Date.now(), name: name.trim(), phone: phone.trim(), projectId: pid() };
   arr('labourContractors').push(g); saveAllData();
-  const sel = document.getElementById('prwGang');
+  const sel = document.getElementById(selId);
   if (sel) { sel.insertAdjacentHTML('beforeend', `<option value="${g.id}">${esc(g.name)}</option>`); sel.value = g.id; }
 };
 window._prWoSave = function () {
@@ -183,9 +197,18 @@ window._prWoAct = function (id, what) {
 // ── Daily Logs ───────────────────────────────────────────────────────────────
 /** " · 2 × 3 × 0.15" when a log was measured. */
 const _dims = m => { const d = [m.nos, m.l, m.b, m.h].filter(x => N(x) > 0).map(qtyF); return d.length > 1 ? ' · ' + d.join(' × ') : ''; };
+let _showOld = false;
+window._prLogsOld = () => { _showOld = !_showOld; rerender(); };
 function _logsView() {
-  const lg = logs().slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const rById = {}; rates().forEach(r => { rById[r.id] = r; });
+  const wos = projectWos();
+  if (!wos.length) return `<div class="prw-empty wo-need"><b>No Work Order yet</b><span>Daily work can only be logged against the items of a Work Order. Generate one for the sub contractor first — its items then appear here.</span>
+      <button type="button" class="prw-btn" onclick="window._woForm()">+ Generate Work Order</button></div>`;
+  const all = logs().slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const onWo = m => !!(m.woId || rById[m.rateId]?.woId);
+  const old = all.filter(m => !onWo(m)).length;
+  const lg = _showOld ? all : all.filter(onWo);
+  const woNo = m => wos.find(w => w.id === (m.woId || rById[m.rateId]?.woId))?.woNo || '';
   const billNo = id => mine('labourBills').find(b => b.id === id)?.billNo || '';
   const byDate = {}; lg.forEach(m => { (byDate[m.date] = byDate[m.date] || []).push(m); });
   const dprNo = id => (state.dailyProgress || []).find(d => d.id === id)?.dprNum || 'DPR';
@@ -193,31 +216,41 @@ function _logsView() {
     const r = rById[m.rateId];
     return `<div class="prw-row">
       <div class="prw-main"><b>${esc(gangName(m.gangId))}</b> · ${isNonBoq(m.boqCode) ? 'Non-BOQ' : esc(m.boqCode || r?.boqCode || '')} ${esc(r?.workCategory || m.description || (isNonBoq(m.boqCode) ? m.boqCode.slice(3) : ''))}
-        <small>${m.src === 'dpr' ? `From ${esc(dprNo(m.dprId))}` : 'Entered here'}${m.location ? ' · ' + esc(m.location) : ''}${_dims(m)}${r ? '' : ' · <em class="warn">no rate for this sub contractor — add a work order</em>'}</small></div>
+        <small>${woNo(m) ? esc(woNo(m)) + ' · ' : ''}${m.src === 'dpr' ? `From ${esc(dprNo(m.dprId))}` : 'Entered here'}${m.location ? ' · ' + esc(m.location) : ''}${_dims(m)}${r ? '' : ' · <em class="warn">no rate for this sub contractor — add a work order</em>'}</small></div>
       <div class="prw-num"><b>${qtyF(measureQty(m))} ${esc(r?.uom || m.uom || '')}</b><small>${r ? money(measureQty(m) * N(r.rate)) : '—'}</small></div>
       <span class="prw-chip ${m.billId ? 'ok' : m.paid ? 'ok' : ''}">${m.billId ? esc(billNo(m.billId)) : m.paid ? 'Paid' : 'Unbilled'}</span>
       ${!m.billId && !m.paid && m.src !== 'dpr' ? `<button type="button" class="prw-icon" aria-label="Delete" onclick="window._prDelLog('${m.id}')">✕</button>` : ''}
     </div>`;
   }).join('')}</div>`).join('');
-  return `<div class="prw-bar"><p>Every row of work a sub contractor did. Most come from the Daily Progress Report ("Done by" on each measurement row).</p>
+  return `<div class="prw-bar"><p>Work done against Work Order items. Most come from the Daily Progress Report ("Done by" on each measurement row).</p>
       <button type="button" class="prw-btn" onclick="window._prLogForm()">+ Log work</button></div>
+    ${old ? `<button type="button" class="wo-oldlogs" onclick="window._prLogsOld()">${_showOld ? 'Hide' : 'Show'} ${old} entr${old === 1 ? 'y' : 'ies'} not on a Work Order</button>` : ''}
     ${rows || `<div class="prw-empty"><b>No work logged yet</b><span>In the DPR, pick who did each measurement row — it appears here, ready to bill.</span></div>`}`;
 }
-window._prLogForm = function () {
-  const gs = gangs(); if (!gs.length) { showToast('Add a sub contractor first (Work Orders → New work order)', 'error'); return; }
-  const boq = boqItems();
-  const nb = [...new Map(rates().filter(r => r.status !== 'closed' && isNonBoq(r.boqCode)).map(r => [r.boqCode.toLowerCase(), r])).values()];
-  openFormModal('Log piece-rate work', `
+window._prLogForm = function (gangId) {
+  const wos = projectWos();
+  if (!wos.length) { showToast('Generate a Work Order first — daily work is logged against its items', 'warning'); window._woForm(); return; }
+  const gs = gangs().filter(g => wos.some(w => w.gangId === g.id));
+  openFormModal('Log work against a Work Order', `
     <div><label style="${FS_LABEL}">Date</label><input id="prlDate" type="date" value="${today()}" style="${FS_INPUT}"></div>
-    <div><label style="${FS_LABEL}">Done by <span style="color:#dc2626">*</span></label><select id="prlGang" style="${FS_INPUT}"><option value="">— Sub contractor —</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></div>
-    <div style="grid-column:1/-1"><label style="${FS_LABEL}">Item <span style="color:#dc2626">*</span></label><select id="prlBoq" style="${FS_INPUT}"><option value="">— BOQ or non-BOQ item —</option>
-      ${boq.length ? `<optgroup label="BOQ">${boq.map(b => `<option value="${esc(b.code)}">${esc(b.code)} — ${esc(b.description)} (${esc(b.uom)})</option>`).join('')}</optgroup>` : ''}
-      ${nb.length ? `<optgroup label="Non-BOQ (work orders)">${nb.map(r => `<option value="${esc(r.boqCode)}">${esc(r.workCategory || r.boqCode.slice(3))} (${esc(r.uom)})</option>`).join('')}</optgroup>` : ''}</select></div>
+    <div><label style="${FS_LABEL}">Done by <span style="color:#dc2626">*</span></label><select id="prlGang" style="${FS_INPUT}" onchange="window._prLogItems()"><option value="">— Sub contractor —</option>${gs.map(g => `<option value="${g.id}" ${g.id === gangId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+    <div style="grid-column:1/-1" id="prlItemBox"></div>
     <div style="grid-column:1/-1"><label style="${FS_LABEL}">Measure (optional — fills the quantity)</label>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${['nos', 'l', 'b', 'h'].map(k => `<input id="prlD${k}" type="number" inputmode="decimal" min="0" step="any" placeholder="${k === 'nos' ? 'Nos' : k.toUpperCase()}" style="${FS_INPUT}" oninput="window._prLogDims()">`).join('')}</div></div>
     <div><label style="${FS_LABEL}">Quantity <span style="color:#dc2626">*</span></label><input id="prlQty" type="number" inputmode="decimal" min="0" step="any" style="${FS_INPUT}" oninput="this.dataset.typed=1"></div>
     <div><label style="${FS_LABEL}">Location</label><input id="prlLoc" placeholder="e.g. 2nd floor, Flat 203" style="${FS_INPUT}"></div>`,
     { grid: 2, width: 560, onSave: 'window._prLogSave()', saveLabel: 'Save' });
+  window._prLogItems();
+};
+/** Items the chosen sub contractor can log: lines of their open Work Orders on this project. */
+window._prLogItems = function () {
+  const box = document.getElementById('prlItemBox'); if (!box) return;
+  const gangId = document.getElementById('prlGang')?.value;
+  if (!gangId) { box.innerHTML = `<label style="${FS_LABEL}">Item</label><p class="prw-hint" style="margin:0">Pick the sub contractor to see their Work Order items.</p>`; return; }
+  const ls = loggableLines(projectWos(), gangId, pid());
+  box.innerHTML = ls.length
+    ? `<label style="${FS_LABEL}">Work Order item <span style="color:#dc2626">*</span></label><select id="prlBoq" style="${FS_INPUT}"><option value="">— Item —</option>${ls.map(({ wo, line }) => `<option value="${esc(line.id)}" data-wo="${esc(wo.id)}">${esc(wo.woNo)} · ${isNonBoq(line.code) ? '' : esc(line.code) + ' — '}${esc(line.description)} (${money(line.rate)} / ${esc(line.unit)})</option>`).join('')}</select>`
+    : `<div class="wo-need sm"><b>${esc(gangName(gangId))} has no open Work Order on this project.</b><button type="button" class="prw-btn sm" onclick="window._woForm('${gangId}')">+ Generate Work Order</button></div>`;
 };
 window._prLogDims = function () {
   const q = document.getElementById('prlQty'); if (!q || q.dataset.typed) return;
@@ -226,13 +259,16 @@ window._prLogDims = function () {
 };
 window._prLogSave = function () {
   const v = id => (document.getElementById(id)?.value || '').trim();
-  const gangId = v('prlGang'), boqCode = v('prlBoq'), quantity = N(v('prlQty'));
-  if (!gangId || !boqCode || !(quantity > 0)) { showToast('Pick the sub contractor, the item and a quantity', 'error'); return; }
-  const r = rateFor(rates(), gangId, boqCode);
+  const gangId = v('prlGang'), lineId = v('prlBoq'), quantity = N(v('prlQty'));
+  if (!gangId || !lineId || !(quantity > 0)) { showToast('Pick the sub contractor, the Work Order item and a quantity', 'error'); return; }
+  const hit = loggableLines(projectWos(), gangId, pid()).find(x => x.line.id === lineId);
+  if (!hit) { showToast('That item is not on an open Work Order', 'error'); return; }
+  const boqCode = hit.line.code, woId = hit.wo.id;
+  const r = rates().find(x => x.id === rateIdFor(lineId));
   const dims = {}; ['nos', 'l', 'b', 'h'].forEach(k => { if (N(v('prlD' + k)) > 0) dims[k] = N(v('prlD' + k)); });
-  arr('workMeasurements').push(window.stampCreate({ id: 'meas_' + Date.now(), date: v('prlDate') || today(), gangId, boqCode, rateId: r?.id || '', quantity, ...dims, location: v('prlLoc'), src: 'manual', approved: false, projectId: pid() }));
+  arr('workMeasurements').push(window.stampCreate({ id: 'meas_' + Date.now(), date: v('prlDate') || today(), gangId, boqCode, woId, woLineId: lineId, rateId: r?.id || '', quantity, ...dims, location: v('prlLoc'), src: 'manual', approved: false, projectId: pid() }));
   saveAllData(); closeFormModal();
-  showToast(r ? `Logged ${qtyF(quantity)} ${r.uom} = ${money(quantity * N(r.rate))}` : `Logged — ${gangName(gangId)} has no rate for this item yet; add it to a work order`, r ? 'success' : 'warning');
+  showToast(`Logged ${qtyF(quantity)} ${hit.line.unit} on ${hit.wo.woNo} = ${money(quantity * N(hit.line.rate))}`, 'success');
   rerender();
 };
 window._prDelLog = function (id) { if (!confirm('Delete this work log?')) return; keepOnly('workMeasurements', m => m.id !== id); saveAllData(); rerender(); };
@@ -247,17 +283,17 @@ window.prSyncDprLogs = function (dprId, date, rows) {
   const list = arr('workMeasurements');
   const keep = new Set(); let unpriced = 0, locked = 0;
   rows.filter(r => r.gangId && r.code && N(r.qty) > 0).forEach(r => {
-    const rate = rateFor(rates(), r.gangId, r.code);
+    const rate = rateFor(rates().filter(x => x.woId), r.gangId, r.code) || rateFor(rates(), r.gangId, r.code);
     if (!rate) unpriced++;
     let m = r.labourLogId && list.find(x => x.id === r.labourLogId);
     if (m && m.billId) { keep.add(m.id); if (N(m.quantity) !== N(r.qty) || m.gangId !== r.gangId) locked++; return; }
     if (!m) { m = window.stampCreate({ id: 'meas_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), src: 'dpr', dprId, approved: false, projectId: pid() }); list.push(m); }
-    Object.assign(m, { date, gangId: r.gangId, boqCode: r.code, rateId: rate?.id || '', quantity: N(r.qty), location: r.location || '',
+    Object.assign(m, { date, gangId: r.gangId, boqCode: r.code, rateId: rate?.id || '', woId: rate?.woId || '', woLineId: rate?.woLineId || '', quantity: N(r.qty), location: r.location || '',
       description: r.description || '', uom: r.uom || '', nos: N(r.nos) || null, l: N(r.l) || null, b: N(r.b) || null, h: N(r.h) || null });
     r.labourLogId = m.id; keep.add(m.id);
   });
   keepOnly('workMeasurements', x => !(x.dprId === dprId && x.src === 'dpr' && !x.billId && !keep.has(x.id)));
-  if (unpriced) showToast(`${unpriced} row${unpriced === 1 ? '' : 's'} tagged to a sub contractor with no rate for that item — it waits in Sub Contractor → Labour Bills → Unbilled Work (From Field)`, 'warning');
+  if (unpriced) showToast(`${unpriced} row${unpriced === 1 ? '' : 's'} tagged to a sub contractor with no rate for that item — add it to a Work Order from Sub Contractor → Labour Bills → Unbilled Work (From Field)`, 'warning');
   if (locked) showToast(`${locked} row${locked === 1 ? ' is' : 's are'} already on a labour bill — the bill keeps the original quantity`, 'warning');
 };
 /** Options for the DPR "Done by" picker. */
@@ -302,7 +338,7 @@ function _fieldPanel() {
       ${g.lines.map(l => `<div class="prw-row${l.priced ? '' : ' warn'}">
         <div class="prw-main">${isNonBoq(l.code) ? '<span class="prw-chip">Non-BOQ</span>' : `<b>${esc(l.code)}</b>`} ${esc(l.description)}<small>${l.days.length} day${l.days.length === 1 ? '' : 's'} · ${esc(l.days[0] || '')}${l.days.length > 1 ? ' → ' + esc(l.days[l.days.length - 1]) : ''}</small></div>
         <div class="prw-num"><b>${qtyF(l.qty)} ${esc(l.uom)}</b><small>${l.priced ? `${money(l.rate)} → ${money(l.amount)}` : 'no rate yet'}</small></div>
-        ${l.priced ? '' : `<button type="button" class="prw-btn sm ghost" onclick="window._prFieldRate('${g.gangId}', '${encodeURIComponent(l.code)}', '${encodeURIComponent(l.description)}', '${encodeURIComponent(l.uom)}')">Set rate</button>`}
+        ${l.priced ? '' : `<button type="button" class="prw-btn sm ghost" onclick="window._prFieldRate('${g.gangId}', '${encodeURIComponent(l.code)}', '${encodeURIComponent(l.description)}', '${encodeURIComponent(l.uom)}')">Add to Work Order</button>`}
       </div>`).join('')}</div>`).join('')}</section>`;
 }
 /** Price unrated field work in one step: adds a work-order line for that sub contractor and item. */
@@ -310,9 +346,25 @@ window._prFieldRate = function (gangId, code, desc, uom) {
   [code, desc, uom] = [code, desc, uom].map(decodeURIComponent);
   const v = prompt(`Agreed rate for "${desc}" per ${uom || 'unit'} (${gangName(gangId)}):`); if (v == null) return;
   const rate = N(v); if (!(rate > 0)) { showToast('Enter a rate above zero', 'error'); return; }
-  const woNo = rates().find(r => r.gangId === gangId && r.woNo)?.woNo || nextNo(rates(), 'woNo', 'LWO-');
-  arr('workItemRates').push(window.stampCreate({ id: 'rate_' + Date.now(), woNo, gangId, boqCode: code, itemCode: code, workCategory: desc, uom, rate, status: 'active', date: today(), projectId: pid(), ...(isNonBoq(code) ? { isNonBoq: true } : {}) }));
-  saveAllData(); showToast(`${desc} added to ${woNo} at ${money(rate)} / ${uom || 'unit'}`, 'success'); rerender();
+  const qty = logs().filter(m => m.gangId === gangId && m.src === 'dpr' && !m.billId && itemKeyOf(m.boqCode) === itemKeyOf(code)).reduce((t, m) => t + measureQty(m), 0);
+  const line = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), code, description: desc, unit: uom || 'Nos', qty, rate, amount: Math.round(qty * rate * 100) / 100 };
+  // Added to this contractor's draft WO if there is one, else a new draft WO (a variation to sign).
+  let wo = projectWos().find(w => w.gangId === gangId && w.status === 'draft');
+  if (wo) { wo.lines.push(line); Object.assign(wo, woTotals(wo.lines, wo.taxPct, wo.taxMode)); }
+  else {
+    const g = (state.labourContractors || []).find(x => x.id === gangId) || {};
+    wo = window.stampCreate({ id: 'wo_' + line.id, projectId: pid(), woNo: nextWoNo(arr('workOrders')), date: today(), status: 'draft', gangId, workType: 'labour',
+      scope: 'Work recorded in the Daily Progress Report', exclusions: '', provides: { material: 'company', water: 'company', power: 'company', tools: 'sub' },
+      party: { name: g.name || '', address: g.address || '', phone: g.phone || '', gstin: g.gstin || '', pan: g.pan || '' },
+      lines: [line], taxPct: 0, taxMode: 'extra', ...woTotals([line], 0, 'extra'), schedule: { start: today(), end: '', milestones: [] },
+      payment: defaultPayment(), terms: defaultTerms(), customTerms: [] });
+    arr('workOrders').push(wo);
+  }
+  syncRates(wo);
+  logs().filter(m => m.gangId === gangId && !m.billId && itemKeyOf(m.boqCode) === itemKeyOf(code)).forEach(p => {
+    const m = arr('workMeasurements').find(x => x.id === p.id); if (m) Object.assign(m, { rateId: rateIdFor(line.id), woId: wo.id, woLineId: line.id });
+  });
+  saveAllData(); showToast(`${desc} added to ${wo.woNo} (draft) at ${money(rate)} / ${uom || 'unit'}`, 'success'); rerender();
 };
 window._prBillForm = function (gangId, fromDate) {
   const gs = gangs(); if (!gs.length) { showToast('No sub contractors yet', 'error'); return; }
