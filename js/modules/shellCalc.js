@@ -112,7 +112,7 @@ export function tabOf(viewId) {
 export const VIEW_TITLES = {
   projectsHome: 'Sites', bizHomeView: 'Home', workspaceView: 'Business', masterView: 'Setup', profileView: 'My Profile',
   projectDashboard: 'Project Home', execEngineView: 'Planning', scheduleBuilderView: 'Scheduling', executionView: 'Daily Progress',
-  issuesView: 'Issues & Snags', chatView: 'Chat', labourView: 'Labour & Attendance', equipmentView: 'Equipment',
+  issuesView: 'Delays & Changes', chatView: 'Chat', labourView: 'Labour & Attendance', equipmentView: 'Equipment',
   inventoryView: 'Manage Materials', recipeView: 'Mix Design', assetsView: 'Tools & Assets', measurementListView: 'Measurement',
   entrySheet: 'Measurement Entry', abstractsView: 'Abstracts', documentsView: 'Drawings & Documents', pettyCashView: 'Petty Cash', staffAttView: 'Staff Attendance',
   planningView: 'Planning', microPlanView: 'Micro Plan', wpsView: 'WPS Salary', guaranteesView: 'Guarantees',

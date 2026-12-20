@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.2';
+import * as SC from './shellCalc.js?v=1.0.3';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -370,7 +370,6 @@ const PROJECT_TILES = [
   { icon: '📦', label: 'Manage Materials', view: 'inventoryView', run: () => { window._invOpenFrom?.('project'); go('inventoryView'); } },
   { icon: '🚜', label: 'Equipment Usage', view: 'equipmentView' },
   { icon: '💸', label: 'Payments', view: 'paymentsHubView' },
-  { icon: '⚠️', label: 'Issues & Snags', view: 'issuesView', run: () => { window._isSetArea?.('snags'); go('issuesView'); }, count: (pid) => (state.issues || []).filter(i => i.projectId === pid && !['Solved', 'Closed', 'Resolved'].includes(i.status)).length },
   // Issue, Change & Delay register + meetings (delayLog.js) — the Issues screen's second area.
   { icon: '⏱️', label: 'Delays & Changes', view: 'issuesView', run: () => { window._isSetArea?.('delays'); go('issuesView'); window._dlOpen?.(); }, count: (pid) => (state.delayItems || []).filter(i => i.projectId === pid && i.status !== 'Closed').length },
   { icon: '📐', label: 'Measurement', view: 'measurementListView' },

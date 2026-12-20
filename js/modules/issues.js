@@ -106,7 +106,7 @@ export function renderIssues() {
     return;
   }
   if (_area === 'delays') {
-    root.innerHTML = `${_areaSwitch()}<div id="dlRoot"></div>`;
+    root.innerHTML = `${_hasSnags() ? _areaSwitch() : ''}<div id="dlRoot"></div>`;
     window.renderDelayLog?.(document.getElementById('dlRoot'));
     return;
   }
@@ -116,10 +116,12 @@ export function renderIssues() {
   else _renderDashboard(root);
   root.insertAdjacentHTML('afterbegin', _areaSwitch());
 }
+/** Old snag records on this project — only then is the Snags switch shown, so they stay reachable. */
+const _hasSnags = () => _issues().length > 0;
 window._isOpen = function (section) { _section = section; renderIssues(); };
 
 // Two areas on this screen: snags (below) and Delays & Changes (delayLog.js).
-let _area = 'snags';
+let _area = 'delays';   // Delays & Changes is the main area; Snags only shows when a project already has snags
 window._isArea = a => { _area = a; renderIssues(); };
 window._isAreaNow = () => _area;
 window._isSetArea = a => { _area = a; };
