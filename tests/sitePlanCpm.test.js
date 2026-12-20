@@ -61,3 +61,32 @@ test('auto-schedule: dependencies, priority, labour capacity, location window', 
   const s = autoSchedule({ tasks: [T('m', { labour: lab(9) })], locations: L, capacity: { mason: 4 }, today: '2027-01-01' });
   assert.match(s.skipped[0].reason, /Not enough mason/);
 });
+
+test('link types and lag: SS, FF and FS with lag', async () => {
+  const { criticalPath } = await import('../js/modules/sitePlanCalc.js');
+  const loc = { id: 'L', startDate: '2026-01-05', finishDate: '2026-03-31' };
+  const base = { locationId: 'L', planHours: 0 };
+  const tasks = [
+    { id: 'a', name: 'A', planDays: 5, ...base },
+    { id: 'b', name: 'B', planDays: 3, deps: ['a'], depLinks: { a: { type: 'SS', lag: 2 } }, ...base },
+    { id: 'c', name: 'C', planDays: 2, deps: ['a'], depLinks: { a: { type: 'FF', lag: 1 } }, ...base },
+    { id: 'd', name: 'D', planDays: 1, deps: ['a'], depLinks: { a: { type: 'FS', lag: 3 } }, ...base },
+  ];
+  const cp = criticalPath(tasks, [loc], {});
+  const r = id => cp.rows.get(id);
+  assert.equal(r('a').es, '2026-01-05'); assert.equal(r('a').ef, '2026-01-09');
+  assert.equal(r('b').es, '2026-01-07');          // start 2 days after A starts
+  assert.equal(r('c').ef, '2026-01-10');          // finish 1 day after A finishes
+  assert.equal(r('d').es, '2026-01-13');          // 3 days gap after A finishes
+  assert.equal(cp.finish, '2026-01-13');
+  assert.equal(r('d').critical, true); assert.equal(r('a').critical, true);
+  assert.ok(r('b').float > 0);
+});
+
+test('WBS codes follow location and task order', async () => {
+  const { wbsCodes } = await import('../js/modules/sitePlanCalc.js');
+  const locs = [{ id: 'L2', name: 'B', startDate: '2026-02-01' }, { id: 'L1', name: 'A', startDate: '2026-01-01' }];
+  const t = [{ id: 'x', locationId: 'L1' }, { id: 'x1', locationId: 'L1', parentId: 'x' }, { id: 'x2', locationId: 'L1', parentId: 'x' }, { id: 'y', locationId: 'L1' }, { id: 'z', locationId: 'L2' }];
+  const w = wbsCodes(t, locs);
+  assert.deepEqual(['x', 'x1', 'x2', 'y', 'z'].map(id => w.get(id)), ['1.1', '1.1.1', '1.1.2', '1.2', '2.1']);
+});

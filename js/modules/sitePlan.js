@@ -28,9 +28,9 @@ import { showToast } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { projectWos } from './workOrders.js?v=1.0.1';
 import { loggableLines } from './workOrderCalc.js?v=1.0.0';
-import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows, taskTree, leafPreds, criticalPath, autoSchedule, planCalDays } from './sitePlanCalc.js?v=1.2.0';
+import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows, taskTree, leafPreds, leafPredLinks, linkStart, LINK_TYPES, wbsCodes, criticalPath, autoSchedule, planCalDays } from './sitePlanCalc.js?v=1.3.0';
 import { isCurrentUserAdmin, getCurrentUser } from './rbac.js';
-import { planCoreInit, lookaheadView, milestonesView, calendarLine } from './planCore.js?v=1.0.0';
+import { planCoreInit, lookaheadView, milestonesView, calendarLine } from './planCore.js?v=1.0.1';
 import { makeCal } from './workCalendar.js?v=1.0.0';
 import { clashes, clashesOf, allocCheck, resourceDays } from './resourceCalc.js?v=1.0.0';
 
@@ -229,14 +229,14 @@ window._spLocDel = function (id) {
 function _locView(l) {
   const all = acts(l.id), tr = taskTree(all), al = allottedDays(l, cal());
   const cp = criticalPath(acts(), locs(), { hpd: hpd(), cal: cal() });
-  const rows = tr.ordered();
+  const rows = tr.ordered(), WB = wbsCodes(acts(), locs());
   const card = ({ task: a, depth }) => {
     const leaf = tr.isLeaf(a.id), r = cp.rows.get(a.id), pd = planCalDays(a, hpd());
     const deps = (a.deps || []).map(d => actById(d)?.name).filter(Boolean);
     const src = a.boqCode ? `<span class="sp-chip boq">BOQ ${esc(a.boqCode)}</span>` : '<span class="sp-chip">Non-BOQ</span>';
     const pr = a.priority && a.priority !== 'Medium' ? `<span class="sp-chip pr-${a.priority.toLowerCase()}">${esc(a.priority)}</span>` : '';
     return `<article class="sp-card sp-task${leaf ? '' : ' parent'}" style="--d:${Math.min(depth, 4)}" draggable="true" data-id="${a.id}" ondragstart="window._spDragTask(event,'${a.id}')" ondragover="window._spAllow(event)" ondragleave="window._spLeave(event)" ondrop="window._spDrop(event,'${a.id}')">
-      <div class="sp-card-t"><b>${esc(a.name)}</b>${!leaf ? `<span class="sp-badge">${tr.leavesOf(a.id).length} subtasks</span>` : isScheduled(a) ? `<span class="sp-badge ok">Scheduled</span>` : '<span class="sp-badge">Pending</span>'}${r?.critical ? '<span class="sp-badge bad">Critical</span>' : ''}
+      <div class="sp-card-t">${WB.get(a.id) ? `<small class="sp-wbs">${WB.get(a.id)}</small>` : ''}<b>${esc(a.name)}</b>${!leaf ? `<span class="sp-badge">${tr.leavesOf(a.id).length} subtasks</span>` : isScheduled(a) ? `<span class="sp-badge ok">Scheduled</span>` : '<span class="sp-badge">Pending</span>'}${r?.critical ? '<span class="sp-badge bad">Critical</span>' : ''}
         <small>${esc(a.trade || '')}${N(a.qty) ? ` · ${fq(a.qty)} ${esc(a.unit || '')}` : ''}${leaf && pd ? ` · ⏱ ${durationLabel(a.planDays, a.planHours)}` : ''}${r ? ` · ${nice(r.es)} → ${nice(r.ef)}` : ''}</small>
         ${leaf ? `<small>${_resSummary(a)}</small>` : ''}
         ${deps.length ? `<small>↳ after ${esc(deps.join(', '))}</small>` : ''}
@@ -388,7 +388,8 @@ window._spActForm = function (locId, id, parentId) {
     <div class="sp-2"><label class="sp-f">Planned days<input id="spActDays" type="number" inputmode="numeric" min="0" step="1" value="${esc(a.planDays ?? '')}" placeholder="0"></label>
       <label class="sp-f">+ Hours<input id="spActHours" type="number" inputmode="decimal" min="0" step="any" value="${esc(a.planHours ?? '')}" placeholder="0"></label></div>
     <label class="sp-f">Priority<select id="spActPri">${PRIORITIES.map(x => `<option ${x === (a.priority || 'Medium') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-    ${others.length ? `<fieldset class="sp-rows"><legend>Starts after (links)</legend><div class="sp-deps">${others.map(x => `<label><input type="checkbox" value="${x.task.id}" ${(a.deps || []).includes(x.task.id) ? 'checked' : ''}><span>${'— '.repeat(x.depth)}${esc(x.task.name)}${x.task.locationId !== locId ? ` <small>· ${esc(locById(x.task.locationId)?.name || '')}</small>` : ''}</span></label>`).join('')}</div></fieldset>` : ''}
+    ${others.length ? `<fieldset class="sp-rows"><legend>Starts after (links)</legend><div class="sp-deps">${others.map(x => { const lk = a.depLinks?.[x.task.id] || {}, on = (a.deps || []).includes(x.task.id); return `<div class="sp-dep"><label><input type="checkbox" value="${x.task.id}" ${on ? 'checked' : ''}><span>${wbsOf(x.task.id) ? `<small>${wbsOf(x.task.id)}</small> ` : ''}${'— '.repeat(x.depth)}${esc(x.task.name)}${x.task.locationId !== locId ? ` <small>· ${esc(locById(x.task.locationId)?.name || '')}</small>` : ''}</span></label>
+          <span class="sp-dep-l"><select data-dep-type="${x.task.id}" aria-label="Link type">${Object.entries(LINK_TYPES).map(([k, t]) => `<option value="${k}" ${(lk.type || 'FS') === k ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-dep-lag="${x.task.id}" type="number" inputmode="numeric" step="1" value="${esc(lk.lag || '')}" placeholder="Lag" aria-label="Lag in working days"></span></div>`; }).join('')}</div><p class="sp-note">Lag = working days of gap (negative = overlap). Start → Start: begins once the other has started; Finish → Finish: ends after it.</p></fieldset>` : ''}
     <label class="sp-f">Engineer / Supervisor${canAssign ? '' : ' <small>(only the owner or an admin assigns)</small>'}<select id="spActEng" ${canAssign ? '' : 'disabled'}><option value="">— Not assigned —</option>${us.map(u => `<option value="${u.id}" ${u.id === a.engineerId ? 'selected' : ''}>${esc(u.name || u.username || u.email)}${u.role ? ' · ' + esc(u.role) : ''}</option>`).join('')}</select></label>
     ${_rowsBlock('labour', 'Planned labour (per day)', a.labour)}
     ${_rowsBlock('machinery', 'Machinery', a.machinery)}
@@ -438,9 +439,11 @@ window._spActSave = function (locId, id) {
   const lineSel = document.getElementById('spActWoLine');
   const woLineId = sub && lineSel ? lineSel.value : '', woId = woLineId ? lineSel.selectedOptions[0]?.dataset.wo || '' : '';
   const boqCode = document.querySelector('input[name="spSrc"]:checked')?.value === 'boq' ? v('spActBoq') : '';
-  const deps = [...document.querySelectorAll('.sp-deps input:checked')].map(i => i.value);
+  const deps = [...document.querySelectorAll('.sp-deps input[type=checkbox]:checked')].map(i => i.value);
+  const depLinks = {};
+  deps.forEach(d => { const t = document.querySelector(`[data-dep-type="${d}"]`)?.value || 'FS', lag = Math.round(N(document.querySelector(`[data-dep-lag="${d}"]`)?.value)); if (t !== 'FS' || lag) depLinks[d] = { type: t, lag }; });
   const data = { name, trade, qty: N(v('spActQty')), unit: v('spActUnit'), labour: _readRows('labour'), machinery: _readRows('machinery'), materials: _readRows('materials'),
-    assignee: sub ? { kind: 'sub', gangId, woId, woLineId } : { kind: 'inhouse' }, boqCode, parentId: v('spActParent'), deps,
+    assignee: sub ? { kind: 'sub', gangId, woId, woLineId } : { kind: 'inhouse' }, boqCode, parentId: v('spActParent'), deps, depLinks,
     planDays: N(v('spActDays')), planHours: N(v('spActHours')), priority: v('spActPri') || 'Medium', updatedAt: new Date().toISOString() };
   if (_canAssign()) data.engineerId = v('spActEng');
   // a link that loops back (A after B after A) is refused before saving
@@ -487,18 +490,20 @@ window._spSchedule = function (id) {
   window._spSchCheck();
 };
 /** Earliest start allowed by scheduled predecessors (day after the latest finish), or ''. */
-function _predFinish(id) {
-  const tr = _tree(); let last = '';
-  leafPreds(id, tr).forEach(p => { const x = tr.byId.get(p); if (isScheduled(x) && x.schedule.finish > last) last = x.schedule.finish; });
-  if (!last) return '';
-  const d = new Date(last + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10);
+function _predFinish(id, days) {
+  const tr = _tree(), K = makeCal(cal()); let e = -Infinity;
+  const a = actById(id), dd = Math.max(1, days || planCalDays(a || {}, hpd()) || 1);
+  leafPredLinks(id, tr).forEach(l => { const x = tr.byId.get(l.id); if (isScheduled(x)) e = Math.max(e, linkStart(K, l, _gDay(x.schedule.start), _gDay(x.schedule.finish), dd)); });
+  return Number.isFinite(e) ? new Date(K.next(e) * 864e5).toISOString().slice(0, 10) : '';
 }
+/** WBS code of a task in this project (1.2.3 — location, task, subtask). */
+const wbsOf = id => wbsCodes(acts(), locs()).get(id) || '';
 function _schInput() { const v = k => document.getElementById(k)?.value || ''; return { start: v('spSchStart'), days: N(v('spSchDays')), hours: N(v('spSchHours')), engineerId: v('spSchEng') }; }
 window._spSchCheck = function () {
   const el = document.getElementById('spSchMsg'); if (!el) return null;
   const a = actById(_schId), l = locById(a?.locationId) || {}, inp = _schInput();
   let r = validateSchedule(l, inp, hpd(), cal());
-  const after = _predFinish(_schId);
+  const after = _predFinish(_schId, r.calDays);
   if (r.ok && after && inp.start < after) r = { ...r, ok: false, error: `It is linked to start after other tasks — pick ${nice(after)} or later.` };
   const pristine = !inp.days && !inp.hours;
   el.className = 'sp-check' + (r.ok ? ' ok' : pristine ? '' : ' bad');
@@ -556,7 +561,7 @@ function _ganttView() {
   if (!cp.rows.size) return head + '<div class="sp-empty"><b>Nothing to chart yet</b><span>Add tasks with planned days in a location.</span></div>';
   const spans = [...cp.rows.values()], d0 = Math.min(..._spanDays(spans, 'es'), ...L.filter(l => l.startDate).map(l => _gDay(l.startDate)));
   const d1 = Math.max(..._spanDays(spans, 'ef'), ...L.filter(l => l.finishDate).map(l => _gDay(l.finishDate)));
-  const W = 22, n = Math.min(d1 - d0 + 1, 400), px = d => (d - d0) * W, K = makeCal(cal());
+  const W = 22, n = Math.min(d1 - d0 + 1, 400), px = d => (d - d0) * W, K = makeCal(cal()), WG = wbsCodes(all, L);
   const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
   const scale = Array.from({ length: n }, (_, i) => { const dt = new Date((d0 + i) * 864e5); const dd = dt.getUTCDate(); return `<i class="${!K.isWork(d0 + i) ? 'sun' : ''}${dd === 1 && i ? ' m1' : ''}" style="left:${i * W}px">${dd === 1 && i ? dt.toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }) : dd}</i>`; }).join('');
   const tdy = _gDay(today()), todayLine = tdy >= d0 && tdy < d0 + n ? `<b class="sp-g-today" style="left:${px(tdy) + W / 2}px" aria-hidden="true"></b>` : '';
@@ -572,17 +577,52 @@ function _ganttView() {
     const r = cp.rows.get(a.id); if (!r) return '';
     const s = _gDay(r.es), e = _gDay(r.ef), leaf = tr.isLeaf(a.id);
     const cls = !leaf ? 'sum' : r.critical ? 'crit' : '';
-    return `<div class="sp-g-bar ${cls}${r.planned ? ' plan' : ''}" style="left:${px(s)}px;width:${Math.max(W - 4, (e - s + 1) * W - 4)}px" title="${esc(a.name)}: ${nice(r.es)} → ${nice(r.ef)}${leaf ? ` · float ${r.float} d` : ''}"><span>${r.days}d</span></div>`;
+    const mov = leaf && !r.planned && isScheduled(a);
+    return `<div class="sp-g-bar ${cls}${r.planned ? ' plan' : ''}${mov ? ' mov' : ''}" ${mov ? `onpointerdown="window._spGDown(event,'${a.id}',${W})"` : ''} style="left:${px(s)}px;width:${Math.max(W - 4, (e - s + 1) * W - 4)}px" title="${esc(a.name)}: ${nice(r.es)} → ${nice(r.ef)}${leaf ? ` · float ${r.float} d` : ''}"><span>${r.days}d</span></div>`;
   };
   return `${head}
     <div class="sp-g-sum"><div><small>Planned finish</small><b>${nice(finish)}</b></div><div><small>Latest location finish</small><b class="${finish && lastLoc && finish > lastLoc ? 'bad' : ''}">${nice(lastLoc)}</b></div><div><small>Critical tasks</small><b>${cp.path.length}</b></div></div>
     ${cp.cycle ? '<div class="sp-flag"><b>Some links go round in a circle.</b><span>Those tasks are left off the chart until the links are fixed.</span></div>' : ''}
     ${crit.length ? `<p class="sp-note"><b>Critical path:</b> ${crit.map(esc).join(' → ')}. A delay on any of these moves the finish date.</p>` : ''}
     <div class="sp-g-legend"><span><i class="crit"></i>Critical</span><span><i></i>Has float</span><span><i class="sum"></i>Summary</span><span><i class="plan"></i>Not scheduled yet (planned)</span></div>
-    <div class="sp-gantt" role="img" aria-label="Gantt chart"><div class="sp-g-names"><div class="sp-g-h">Task · ${new Date(d0 * 864e5).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</div>${lines.map(x => x.loc ? `<div class="sp-g-loc">📍 ${esc(x.loc.name)}</div>` : `<div class="sp-g-n${tr.isLeaf(x.task.id) ? '' : ' sum'}" style="padding-left:${8 + Math.min(x.depth, 4) * 12}px">${esc(x.task.name)}</div>`).join('')}</div>
+    <div class="sp-gantt" role="img" aria-label="Gantt chart"><div class="sp-g-names"><div class="sp-g-h">Task · ${new Date(d0 * 864e5).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</div>${lines.map(x => x.loc ? `<div class="sp-g-loc">📍 ${esc(x.loc.name)}</div>` : `<div class="sp-g-n${tr.isLeaf(x.task.id) ? '' : ' sum'}" style="padding-left:${8 + Math.min(x.depth, 4) * 12}px"><small class="sp-wbs">${WG.get(x.task.id) || ''}</small> ${esc(x.task.name)}</div>`).join('')}</div>
       <div class="sp-g-scroll"><div class="sp-g-chart" style="width:${n * W}px"><div class="sp-g-h sp-g-scale">${scale}</div>${todayLine}
         ${lines.map(x => x.loc ? `<div class="sp-g-loc"><em style="left:${px(_gDay(x.loc.startDate || iso(d0)))}px;width:${Math.max(1, allottedDays(x.loc)) * W}px"></em></div>` : `<div class="sp-g-row">${bar(x)}</div>`).join('')}</div></div></div>
-    <p class="sp-note">Scheduled tasks show their dates; the rest show the earliest dates their links allow (dashed). Float = days a task can slip without moving the finish.</p>`;
+    <p class="sp-note">Scheduled tasks show their dates; the rest show the earliest dates their links allow (dashed). Float = days a task can slip without moving the finish. <b>Hold a scheduled bar, then drag</b> to move it.</p>`;
+}
+// Drag a scheduled bar to move it (hold ~¼ s first so a swipe still scrolls the chart).
+let _gd = null;
+const _gBlock = e => { if (_gd?.on) e.preventDefault(); };
+window._spGDown = function (e, id, W) {
+  const bar = e.currentTarget; if (e.button > 0) return;
+  _gd = { id, W, bar, x0: e.clientX, y0: e.clientY, dx: 0, on: false, pid: e.pointerId };
+  _gd.t = setTimeout(() => { if (!_gd) return; _gd.on = true; bar.classList.add('drag'); try { bar.setPointerCapture(_gd.pid); } catch {} navigator.vibrate?.(15); }, e.pointerType === 'mouse' ? 0 : 250);
+  document.addEventListener('touchmove', _gBlock, { passive: false });
+  bar.onpointermove = ev => {
+    if (!_gd) return;
+    if (!_gd.on) { if (Math.abs(ev.clientX - _gd.x0) > 8 || Math.abs(ev.clientY - _gd.y0) > 8) _gEnd(); return; }
+    ev.preventDefault(); _gd.dx = Math.round((ev.clientX - _gd.x0) / W);
+    bar.style.transform = `translateX(${_gd.dx * W}px)`; bar.dataset.shift = _gd.dx ? (_gd.dx > 0 ? '+' : '') + _gd.dx + 'd' : '';
+  };
+  bar.onpointerup = bar.onpointercancel = ev => { const g = _gd; _gEnd(); if (g?.on && g.dx && ev.type === 'pointerup') _gMove(g.id, g.dx); };
+};
+function _gEnd() {
+  if (!_gd) return; clearTimeout(_gd.t);
+  const b = _gd.bar; b.classList.remove('drag'); b.style.transform = ''; delete b.dataset.shift; b.onpointermove = b.onpointerup = b.onpointercancel = null;
+  document.removeEventListener('touchmove', _gBlock); _gd = null;
+}
+function _gMove(id, dx) {
+  const a = actById(id); if (!a?.schedule?.start) return;
+  const K = makeCal(cal()), sd = _gDay(a.schedule.start), start = new Date(K.next(sd + dx) * 864e5).toISOString().slice(0, 10);
+  const l = locById(a.locationId) || {}, inp = { start, days: a.schedule.days, hours: a.schedule.hours, engineerId: a.schedule.engineerId };
+  const r = validateSchedule(l, inp, hpd(), cal());
+  if (!r.ok) { showToast(r.error || 'That date is not allowed', 'error'); _re(); return; }
+  const after = _predFinish(id, r.calDays);
+  if (after && start < after) { showToast(`It is linked to start after other tasks — ${nice(after)} or later`, 'error'); _re(); return; }
+  if (!confirm(`Move "${a.name}" to ${nice(start)} → ${nice(r.finish)}?`)) { _re(); return; }
+  a.schedule = { ...a.schedule, start, finish: r.finish, movedAt: new Date().toISOString() };
+  a.updatedAt = new Date().toISOString();
+  saveAllData(); showToast('Task moved'); _re();
 }
 const _spanDays = (rows, k) => rows.map(r => _gDay(r[k])).filter(Number.isFinite);
 

@@ -5,7 +5,7 @@
  * Inputs are the planning tasks (planActivities), locations, actuals (planActuals) and an optional
  * work calendar (workCalendar.js). Dates are ISO strings.
  */
-import { criticalPath, taskTree, planVsActual, isScheduled, DEFAULT_HPD } from './sitePlanCalc.js?v=1.2.0';
+import { criticalPath, taskTree, planVsActual, isScheduled, DEFAULT_HPD } from './sitePlanCalc.js?v=1.3.0';
 import { makeCal, dayN, isoN } from './workCalendar.js?v=1.0.0';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };

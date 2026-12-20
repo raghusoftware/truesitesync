@@ -12,9 +12,10 @@
 import { state, saveAllData } from './state.js';
 import { showToast, getCompanyHeaderForPDF, mobileSavePDF } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
-import { baselineSnapshot, baselineVariance, milestoneStatus, lookahead, forecast } from './planCoreCalc.js?v=1.0.0';
+import { baselineSnapshot, baselineVariance, milestoneStatus, lookahead, forecast } from './planCoreCalc.js?v=1.0.1';
 import { WEEKDAYS, shiftHours, calendarErrors, makeCal, dayN } from './workCalendar.js?v=1.0.0';
-import { taskTree } from './sitePlanCalc.js?v=1.2.0';
+import { taskTree } from './sitePlanCalc.js?v=1.3.0';
+import { impactInDays } from './delayLogCalc.js?v=1.0.0';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,7 +117,7 @@ export function milestonesView() {
         ${v.rows.filter(r => r.added).map(r => `<div class="pk-row"><span>${esc(r.name)}</span><span class="sp-badge">Added after baseline</span></div>`).join('')}
         ${v.removed.map(r => `<div class="pk-row"><span>${esc(r.name)}</span><span class="sp-badge">Removed</span></div>`).join('')}</details>` : '<p class="sp-note">No task has slipped against this baseline.</p>'}
       ${baselines().length > 1 ? `<small>${plural(baselines().length - 1, 'earlier baseline')} kept.</small>` : ''}</div>` : `<div class="sp-empty"><b>No baseline yet</b><span>Set a baseline once the plan is approved — later changes are measured against it.</span></div>`;
-  return head + fcCard + `<h3 class="pk-h">Milestones</h3><div class="sp-list">${msCards}</div>
+  return head + fcCard + _delaySummary() + `<h3 class="pk-h">Milestones</h3><div class="sp-list">${msCards}</div>
     <h3 class="pk-h">Baseline (approved plan)</h3>${blCard}
     ${C.canAssign() ? `<button type="button" class="sp-btn ghost wide" onclick="window._pkBaseline()">📌 ${bl ? 'Set a new baseline' : 'Set baseline'}</button>` : '<p class="sp-note">Only an owner or admin sets the baseline.</p>'}
     ${_calLine()}`;
@@ -211,3 +212,21 @@ window._pkCalSave = function () {
   showToast(onOff ? `Calendar saved — ${plural(onOff, 'scheduled task')} start${onOff === 1 ? 's' : ''} on a day off; reschedule ${onOff === 1 ? 'it' : 'them'}` : 'Calendar saved', onOff ? 'warning' : 'success');
   C.re();
 };
+
+// ── Delay summary (from Delays & Changes) ───────────────────────────────────
+function _delaySummary() {
+  const items = (state.delayItems || []).filter(x => x.projectId === C.pid() && !x.deleted && (impactInDays(x, C.hpd()) > 0));
+  if (!items.length) return '';
+  const group = k => { const m = new Map(); items.forEach(x => { const g = x[k] || 'Other', r = m.get(g) || { n: 0, d: 0 }; r.n++; r.d += impactInDays(x, C.hpd()); m.set(g, r); }); return [...m.entries()].sort((a, b) => b[1].d - a[1].d); };
+  const total = items.reduce((t, x) => t + impactInDays(x, C.hpd()), 0);
+  const max = Math.max(...group('reasonCat').map(([, r]) => r.d), 1);
+  const bars = rows => rows.map(([g, r]) => `<div class="pk-bar"><span>${esc(g)}<small>${r.n}</small></span><i style="width:${Math.max(4, r.d / max * 100)}%"></i><b>${fq(r.d)}d</b></div>`).join('');
+  const byTask = new Map(); items.filter(x => x.activityId).forEach(x => byTask.set(x.activityId, (byTask.get(x.activityId) || 0) + impactInDays(x, C.hpd())));
+  const tn = id => C.acts().find(a => a.id === id)?.name;
+  const topT = [...byTask.entries()].filter(([id]) => tn(id)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `<h3 class="pk-h">Delays by cause</h3><div class="sp-card pk-dl">
+    <p class="sp-note"><b>${fq(total)} days</b> of impact logged in ${plural(items.length, 'item')} (Delays &amp; Changes) · ${items.filter(x => (x.status || 'Open') !== 'Closed').length} still open</p>
+    ${bars(group('reasonCat'))}
+    <details class="pk-det"><summary>By who caused it</summary>${bars(group('initiator'))}</details>
+    ${topT.length ? `<details class="pk-det"><summary>Tasks hit most</summary>${topT.map(([id, d]) => `<div class="pk-row"><span>${esc(tn(id))}</span><b>${fq(d)}d</b></div>`).join('')}</details>` : ''}</div>`;
+}

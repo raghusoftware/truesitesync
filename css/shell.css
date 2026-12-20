@@ -3273,3 +3273,16 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .sp-res td.okc { background: #dcfce7; color: #166534; }
 .sp-key { padding: 0 5px; border-radius: 5px; font-weight: 700; }
 .sp-key.over { background: #fee2e2; color: #991b1b; } .sp-key.part { background: #fef3c7; color: #92400e; } .sp-key.okc { background: #dcfce7; color: #166534; }
+.sp-wbs { font-size: 11px; font-weight: 800; color: #64748b; background: #f1f5f9; border-radius: 6px; padding: 1px 6px; margin-right: 4px; }
+.sp-g-n .sp-wbs { background: none; padding: 0; margin: 0; }
+.sp-g-bar.mov { cursor: grab; touch-action: pan-y; }
+.sp-g-bar.drag { cursor: grabbing; box-shadow: 0 0 0 3px #93c5fd; z-index: 3; opacity: .9; }
+.sp-g-bar.drag[data-shift]::after { content: attr(data-shift); position: absolute; top: -18px; left: 0; font-size: 11px; font-weight: 800; color: #1d4ed8; background: #fff; border-radius: 4px; padding: 0 4px; }
+.sp-dep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding: 2px 0; }
+.sp-dep-l { display: flex; gap: 4px; }
+.sp-dep-l select, .sp-dep-l input { min-height: 40px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; }
+.sp-dep-l input { width: 64px; text-align: center; }
+.pk-bar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr 48px; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; }
+.pk-bar span small { color: #94a3b8; margin-left: 4px; }
+.pk-bar i { height: 10px; border-radius: 0 4px 4px 0; background: #f97316; display: block; }
+.pk-bar b { text-align: right; }
