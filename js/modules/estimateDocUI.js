@@ -10,7 +10,7 @@
 import { state, saveAllData } from './state.js';
 import { showToast, mobileSavePDF } from './utils.js';
 import { estimateTotals } from './estimateCalc.js';
-import { TEMPLATES, DEFAULT_TEMPLATE, upsertPreset, removePreset, defaultPreset, sortedPresets } from './estimateDoc.js?v=1.1.0';
+import { TEMPLATES, DEFAULT_TEMPLATE, upsertPreset, removePreset, defaultPreset, sortedPresets } from './estimateDoc.js?v=1.1.1';
 import { renderEstimateDoc } from './estimatePdf.js?v=1.0.0';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

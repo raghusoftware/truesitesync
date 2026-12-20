@@ -1388,7 +1388,7 @@ export class ReportEngine {
     const leads = this._filterByParams(state.leads || [], params);
     const rows = leads.map((l, i) => ({
       leadNo: l.leadNo || `LEAD-${String(i + 1).padStart(4, '0')}`,
-      date: l.createdAt?.split('T')[0] || l.date || '',
+      date: l.date || (typeof l.createdAt === 'string' ? l.createdAt.split('T')[0] : l.createdAt ? new Date(l.createdAt).toISOString().slice(0, 10) : ''),
       clientName: l.name || l.clientName || '—',
       contact: l.phone || l.contact || l.contactPerson || '—',
       source: l.source || 'Direct',

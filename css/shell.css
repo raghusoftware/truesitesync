@@ -3555,3 +3555,17 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .iv-gpl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
 .iv-gpl select, .iv-gpl input { min-height: 44px; min-width: 0; }
 @media (min-width: 640px) { .iv-gpl { grid-template-columns: 2fr 2fr 1fr 1fr; } }
+
+/* ── Sales & Tenders (crmDesk.js) ───────────────────────────────────────── */
+.cr-funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.cr-st { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; text-align: left; cursor: pointer; min-width: 0; }
+.cr-st small { font-size: 11px; color: #64748b; font-weight: 600; } .cr-st b { font-size: 16px; color: #0f172a; } .cr-st span { font-size: 11px; color: #64748b; overflow-wrap: anywhere; }
+.cr-st.on { border-color: #0f172a; box-shadow: inset 0 0 0 1px #0f172a; }
+.cr-log { padding: 10px 0; border-bottom: 1px solid #eef2f7; } .cr-log p { margin: 4px 0 2px; font-size: 14px; color: #334155; overflow-wrap: anywhere; }
+.cr-h { display: block; padding: 3px 0; color: #64748b; }
+.cr-bar { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; flex: 1; min-width: 40px; } .cr-bar i { display: block; height: 100%; background: #0f766e; border-radius: 999px; }
+.cr-reason { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 0; font-size: 13px; }
+.cr-reason small { color: #64748b; }
+.cr-us td { background: #f0fdfa; font-weight: 600; }
+.cr-diff { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; } .cr-diff li { padding: 2px 0; overflow-wrap: anywhere; }
+.cr-added { color: #15803d; } .cr-removed { color: #b91c1c; } .cr-changed { color: #b45309; }

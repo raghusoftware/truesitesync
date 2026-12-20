@@ -92,6 +92,6 @@ export function estimateStatus(e) {
 /** A fresh copy to edit: new id + number, today's date, back to Draft, no order / PO links. */
 export function duplicateEstimate(e, { id, estNum, date }) {
   const copy = JSON.parse(JSON.stringify(e || {}));
-  ['saleOrderId', 'projectId', 'orderedMaterials', 'status', 'statusAt', 'createdAt', 'createdBy', 'createdById', 'updatedAt', 'updatedBy', 'updatedById'].forEach(k => delete copy[k]);
+  ['saleOrderId', 'projectId', 'orderedMaterials', 'status', 'statusAt', 'revisions', 'lostReason', 'lostTo', 'lostPrice', 'createdAt', 'createdBy', 'createdById', 'updatedAt', 'updatedBy', 'updatedById'].forEach(k => delete copy[k]);
   return { ...copy, id, estNum, date, status: 'draft', duplicatedFrom: e?.id || null };
 }

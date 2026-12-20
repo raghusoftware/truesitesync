@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.16';
+import * as SC from './shellCalc.js?v=1.0.17';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -296,6 +296,7 @@ export function renderWorkspace() {
     ['Sales', [
       { icon: '🧾', label: 'Sale Invoices', view: 'salesLedgerView' },
       { icon: '📝', label: 'Estimates / Quotation', view: 'estimatesView' },
+      { icon: '🤝', label: 'Leads & Tenders', view: 'crmView', when: () => !shop },
       { icon: '📄', label: 'Proforma Invoice', view: 'proformaInvoiceView' },
       { icon: '💰', label: 'Other Income', view: 'otherIncomeView' },
       { icon: '📒', label: 'Udhaar Book', view: 'creditBookView', when: () => shop },
@@ -690,6 +691,7 @@ export function closeSection() {
   if (v === 'payrollView' && window._pyBack?.()) return true;
   if (v === 'machDeskView' && window._mdBack?.()) return true;
   if (v === 'invDeskView' && window._ivBack?.()) return true;
+  if (v === 'crmView' && window._crBack?.()) return true;
   if (v === 'procurementView' && window._prBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;

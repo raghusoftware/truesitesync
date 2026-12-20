@@ -11,10 +11,11 @@
 import { state, saveAllData } from './state.js';
 import { showToast, getCurrencySymbol, populateDropdowns } from './utils.js';
 import { estimateTotals } from './estimateCalc.js';
-import { setupEstimateEditor, readEstimateDocFields } from './estimateDocUI.js?v=1.0.1';
+import { setupEstimateEditor, readEstimateDocFields } from './estimateDocUI.js?v=1.0.2';
 import { nextDocNo } from './docNumbering.js?v=1.0.0';
-import { estimateStatus, duplicateEstimate, STATUSES } from './estimateDoc.js?v=1.1.0';
+import { estimateStatus, duplicateEstimate, STATUSES } from './estimateDoc.js?v=1.1.1';
 import { attachSwipe, swipeHandled, closeSwipe } from './swipeRow.js?v=1.0.0';
+import { snapshot, contentChanged } from './crmCalc.js?v=1.0.0';
 
 // Estimate numbers follow Settings → Auto-Numbering (prefix + padded counter), never reusing one.
 function _estSeqCfg() { const c = (state.autoNumbering || {}).estimate || {}; return { prefix: c.prefix ?? 'EST-', nextNum: c.nextNum ?? 1, digits: c.digits ?? 4 }; }
@@ -147,6 +148,13 @@ export function saveEstimate() {
   // Audit stamp — keep original creator on edit, record the editor.
   if (prev) {
     data.createdBy = prev.createdBy; data.createdById = prev.createdById; data.createdAt = prev.createdAt;
+    // Quotation revisions: once a quote has gone to the client, keep a copy of what was
+    // offered before each change (Sales & Tenders → Quotes shows the versions side by side).
+    data.revisions = prev.revisions || [];
+    if ((prev.status || 'draft') !== 'draft' && contentChanged(prev, data)) {
+      let by = 'User'; try { by = window.currentUserName?.() || JSON.parse(sessionStorage.getItem('mes_current_user') || '{}').name || by; } catch {}
+      data.revisions = [...data.revisions, snapshot(prev, by)];
+    }
     window.stampUpdate(data);
   } else {
     window.stampCreate(data);
@@ -156,6 +164,7 @@ export function saveEstimate() {
   const idx = state.currentEstimateId ? state.estimates.findIndex(e => e.id === state.currentEstimateId) : -1;
   if (idx >= 0) state.estimates[idx] = { ...state.estimates[idx], ...data };   // keep status / links set from the list
   else { data.estNum = _estTakeNo(); data.status = 'draft'; state.estimates.push(data); }
+  try { window._crEstimateSaved?.(data); } catch {}
   saveAllData(); showToast('Estimate Saved'); closeEstimateEditor(); renderEstimatesList();
 }
 
@@ -227,6 +236,7 @@ window._estSetStatus = function (id, st) {
   const e = (state.estimates || []).find(x => x.id === id); if (!e || !STATUSES[st]) return;
   e.status = st; e.statusAt = Date.now();
   saveAllData(); renderEstimatesList(); showToast(`${e.estNum} marked ${STATUSES[st]}`, 'success');
+  if (st === 'rejected' && !e.lostReason) setTimeout(() => window._crLostQuote?.(id), 300);   // ask why (Sales & Tenders → Analysis)
 };
 window._estDuplicate = function (id) {
   const e = (state.estimates || []).find(x => x.id === id); if (!e) return;
