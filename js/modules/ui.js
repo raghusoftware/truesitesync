@@ -1485,6 +1485,7 @@ export function switchView(viewId) {
   if (viewId === 'variationsView') window.renderContractChanges?.();
   if (viewId === 'acctDeskView') window.renderAccountsDesk?.();
   if (viewId === 'payrollView') window.renderPayroll?.();
+  if (viewId === 'machDeskView') window.renderMachineDesk?.();
   if (viewId === 'vendorInsightView') window.renderVendorInsight?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }

@@ -61,9 +61,9 @@
     <link rel="stylesheet" href="css/chat.css?v=1.1.1">
     <link rel="stylesheet" href="css/data-module.css?v=1.0.4">
     <link rel="stylesheet" href="css/theme-twotone.css?v=1.0.4">
-    <link rel="stylesheet" href="css/shell.css?v=1.0.90">
+    <link rel="stylesheet" href="css/shell.css?v=1.0.91">
     <link rel="stylesheet" href="css/tools.css?v=1.0.0">
-    <script type="module" src="js/app.js?v=1.6.303"></script>
+    <script type="module" src="js/app.js?v=1.6.304"></script>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -823,6 +823,7 @@
         <div id="variationsView" class="view-section hide"><div id="voRoot"></div></div>
         <div id="acctDeskView" class="view-section hide"><div id="adRoot"></div></div>
         <div id="payrollView" class="view-section hide"><div id="pyRoot"></div></div>
+        <div id="machDeskView" class="view-section hide"><div id="mdRoot"></div></div>
         <div id="vendorInsightView" class="view-section hide"><div id="viRoot"></div></div>
         <div id="procurementView" class="view-section hide">
           <div id="procRoot"></div>
@@ -2017,6 +2018,7 @@
     <div class="ts-tile" role="button" tabindex="0" onclick="_openEquipSection('fleet')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🚜</span><span class="ts-lbl">Equipment List</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openEquipSection('activity')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>📊</span><span class="ts-lbl">Usage History</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openEquipSection('fuel')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>⛽</span><span class="ts-lbl">Fuel</span></div>
+    <div class="ts-tile" role="button" tabindex="0" onclick="switchView('machDeskView')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🛠️</span><span class="ts-lbl">Service &amp; Fleet</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="window._eqAddSheet()" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>➕</span><span class="ts-lbl">Add Equipment</span></div>
   </div>
 

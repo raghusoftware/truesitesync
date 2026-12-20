@@ -57,6 +57,7 @@ export const ACCESS_MODULES = [
   { id: 'acctDeskView', label: 'Accounts Desk (projects P&L, payables ageing, bank reconciliation, GSTR-2B match, Tally export)', group: 'Finance' },
   { id: 'payrollView', label: 'Payroll & HR (payroll runs, payslips, leave, statutory registers)', group: 'Finance' },
   { id: 'payrollApproveAction', label: 'Approve Payroll & Leave', group: 'Finance' },
+  { id: 'machDeskView', label: 'Maintenance & Fleet (service plans, operators, hire-out, vehicle logbook, cost per hour)', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -382,6 +383,12 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions) && !r.permissions.includes('payrollView')) r.permissions.push('payrollView');
     });
     state.rbacFlags.payrollGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Maintenance & Fleet for every role that already sees Equipment.
+  if (!state.rbacFlags.machDeskGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('equipmentView') && !r.permissions.includes('machDeskView')) r.permissions.push('machDeskView'); });
+    state.rbacFlags.machDeskGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

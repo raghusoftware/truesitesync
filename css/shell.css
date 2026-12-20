@@ -3534,3 +3534,10 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
   .py-shift { grid-template-columns: 1fr 1fr; }
   .py-shift .pys-n { grid-column: 1 / -1; }
 }
+
+/* ── Maintenance & Fleet (machineDesk.js) ──────────────────────────────── */
+.md-m { display: block; width: 100%; text-align: left; cursor: pointer; }
+.md-m small, .md-plan small, .md-trip small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
+.md-chk { display: grid; gap: 6px; }
+.md-loc { font-size: 13px !important; }
+.md-loc a { white-space: nowrap; }

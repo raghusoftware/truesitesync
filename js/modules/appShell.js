@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.14';
+import * as SC from './shellCalc.js?v=1.0.15';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -334,6 +334,9 @@ export function renderWorkspace() {
     ['People', [
       { icon: '🪪', label: 'Staff Attendance', view: 'staffAttView', when: () => !shop },
       { icon: '💼', label: 'Payroll & HR', view: 'payrollView', when: () => !shop },
+    ]],
+    ['Machines', [
+      { icon: '🛠️', label: 'Maintenance & Fleet', view: 'machDeskView', when: () => !shop },
     ]],
     ['Tools', [
       { icon: '🧮', label: 'Engineer Tools', view: 'calcView' },
@@ -684,6 +687,7 @@ export function closeSection() {
   if (v === 'reportsView' && window._rptBack?.()) return true;
   if (v === 'staffAttView' && window._stfBack?.()) return true;
   if (v === 'payrollView' && window._pyBack?.()) return true;
+  if (v === 'machDeskView' && window._mdBack?.()) return true;
   if (v === 'procurementView' && window._prBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
