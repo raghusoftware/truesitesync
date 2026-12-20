@@ -20,7 +20,7 @@
 import { state, saveAllData, keepOnly } from './state.js';
 import { showToast } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
-import { projectWos } from './workOrders.js?v=1.0.0';
+import { projectWos } from './workOrders.js?v=1.0.1';
 import { loggableLines } from './workOrderCalc.js?v=1.0.0';
 import { DEFAULT_HPD, TRADE_TYPES, allottedDays, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows } from './sitePlanCalc.js?v=1.0.0';
 
@@ -212,7 +212,8 @@ const ROWDEF = {
 };
 const ADDLBL = { labour: '+ Labour', machinery: '+ Machine', materials: '+ Material' };
 function _rowHTML(kind, r = {}) {
-  return `<div class="sp-row" data-kind="${kind}">${ROWDEF[kind].map(([f, lbl, t, list]) => `<label class="sp-rf${t === 'text' ? ' grow' : ''}"><span>${lbl}</span><input data-f="${f}" ${t === 'decimal' ? 'type="number" inputmode="decimal" min="0" step="any"' : 'type="text"'}${list ? ` list="${list}"` : ''} value="${esc(r[f] ?? '')}" enterkeyhint="next"></label>`).join('')}
+  const w = kind === 'labour' && (r.workerIds || []).length ? ` data-w="${esc(r.workerIds.join(','))}"` : '';
+  return `<div class="sp-row" data-kind="${kind}"${w}>${ROWDEF[kind].map(([f, lbl, t, list]) => `<label class="sp-rf${t === 'text' ? ' grow' : ''}"><span>${lbl}</span><input data-f="${f}" ${t === 'decimal' ? 'type="number" inputmode="decimal" min="0" step="any"' : 'type="text"'}${list ? ` list="${list}"` : ''} value="${esc(r[f] ?? '')}" enterkeyhint="next"></label>`).join('')}
     <button type="button" class="sp-x" aria-label="Remove row" onclick="this.closest('.sp-row').remove();window._spActRecalc?.()">✕</button></div>`;
 }
 function _rowsBlock(kind, title, rows, extra = '') {
@@ -225,7 +226,9 @@ window._spAddRow = function (btn, kind) {
 };
 function _readRows(kind) {
   return [...document.querySelectorAll(`.sp-rows[data-kind="${kind}"] .sp-row`)].map(row => {
-    const o = {}; row.querySelectorAll('[data-f]').forEach(i => { o[i.dataset.f] = i.type === 'number' ? N(i.value) : i.value.trim(); }); return o;
+    const o = {}; row.querySelectorAll('[data-f]').forEach(i => { o[i.dataset.f] = i.type === 'number' ? N(i.value) : i.value.trim(); });
+    if (row.dataset.w) o.workerIds = row.dataset.w.split(',').filter(Boolean); // keeps who worked (Worker Profile)
+    return o;
   }).filter(o => String(o.type || o.item || '').trim());
 }
 const _datalists = () => `<datalist id="spLabT">${LAB_TYPES.map(t => `<option value="${t}">`).join('')}</datalist>

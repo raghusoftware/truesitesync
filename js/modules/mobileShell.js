@@ -196,6 +196,9 @@ export function handleBack() {
   // 1b. Close an open full-screen form (back to the list / submenu it was opened from)
   const form = topFormPanel();
   if (form) { closeFormPanel(form); return true; }
+  // 1c. Overlay sheets opened over a screen (party statement, worker profile)
+  try { if (window._pstClose?.()) return true; } catch {}
+  try { if (window._wpClose?.()) return true; } catch {}
   // 2. Close the slide-in sidebar drawer
   if (sidebarOpen()) { closeSidebar(); return true; }
 

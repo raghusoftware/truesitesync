@@ -20,7 +20,7 @@ import {
   renderReportsDashboard, openReportCategory, runReport,
   searchReports, filterCatReports, applyFilters, clearFilters,
   exportReportPDF, exportReportExcel, printCurrentReport,
-} from './controllers/reportController.js?v=1.6.102';
+} from './controllers/reportController.js?v=1.6.103';
 import {
   openEntryForm, saveEntry, closeEntryForm, deleteEntry
 } from './modules/formEngine.js';
@@ -62,7 +62,7 @@ import {
   generateLabourSalary, downloadMusterCard,
   openLabourPaymentModal, saveLabourPayment,
   toggleSidebarDropdown,
-} from './modules/ui.js?v=1.7.58';
+} from './modules/ui.js?v=1.7.59';
 import { exportAbstractPDF, exportDetailedAbstractPDF, exportDetailedAbstractExcel, exportRABillExcel } from './modules/abstractExports.js?v=1.6.75';
 import { exportSimpleMeasurementPdf, exportDetailedMeasurementPdf, exportToExcel, exportDetailedMeasurementExcel } from './modules/measurementExports.js?v=1.8.3';
 import { exportInvoicePDF, exportEstimatePDF } from './modules/invoiceExports.js?v=1.6.29';
@@ -76,19 +76,19 @@ import './modules/chat.js?v=1.1.1';
 import './modules/projectReport.js?v=1.3.37';
 import './modules/financeReports.js?v=1.3.41';
 import './modules/ledgerReports.js?v=1.0.1';
-import './modules/mobileShell.js?v=1.6.96';
+import './modules/mobileShell.js?v=1.6.97';
 import './modules/onboarding.js?v=1.0.2';
 import './modules/payApplication.js?v=1.0.1';
 import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
-import './modules/labourHome.js?v=1.0.5';
+import './modules/labourHome.js?v=1.0.6';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.24';
+import './modules/appShell.js?v=1.0.25';
 import './modules/wps.js?v=1.0.2';
 import './modules/ipc.js?v=1.0.2';
 import './modules/guarantees.js?v=1.0.3';
 import './modules/subcontractors.js?v=1.0.3';
-import './modules/pieceRate.js?v=1.1.1';
+import './modules/pieceRate.js?v=1.1.2';
 import './modules/orgTeam.js?v=1.4.10';
 import './modules/cashFlow.js?v=1.6.61';
 import './modules/bankCash.js?v=1.0.0';
@@ -98,13 +98,13 @@ import { createNewEstimate, closeEstimateEditor, addEstimateRow, saveEstimate, r
 import './modules/estimateFlow.js?v=1.0.4';
 import './modules/estimation.js?v=1.0.6';
 import './modules/executionEngine.js?v=1.6.91';
-import './modules/scheduleBuilder.js?v=1.6.92';
+import './modules/scheduleBuilder.js?v=1.6.93';
 import { renderClientHub, openClientModal, saveClient, renderClientTable, editClient, deleteClient } from './modules/clientHub.js?v=1.6.61';
 import { loadCompanyProfile, saveCompanyProfile, handleLogoUpload, removeCompanyLogo, updateProfilePreview } from './modules/companyProfile.js';
 import { openItemModal, renderItemMasterTable, editItem, renderRawMaterialTable, editRawMaterial, deleteRawMaterial } from './modules/masterData.js';
 import './modules/units.js?v=1.2.1';
 import './modules/inventoryList.js?v=1.0.2';
-import './modules/toolsUI.js?v=1.0.0';
+import './modules/toolsUI.js?v=1.0.1';
 import './modules/touchDnd.js?v=1.0.1';
 import './modules/unitConverter.js?v=1.0.0';
 import './modules/itemsMaster.js?v=1.1.5';
@@ -112,7 +112,7 @@ import './modules/projectDocs.js?v=1.0.0';
 import { exportJSONBackup, restoreJSONBackup } from './modules/backupRestore.js?v=1.0.1';
 import { renderSalesLedger, clearSalesLedgerFilters, cancelInvoiceFromLedger, deleteInvoiceFromLedger, viewInvoiceFromLedger } from './modules/salesLedger.js?v=1.6.53';
 import { renderPurchaseLedger, clearPurchaseLedgerFilters, viewPurchaseBill, deletePurchaseBill, previewPurchaseBillPDF, openPurchaseBillPDF, savePurchaseBillPDF, openPurchaseFormPanel, closePurchaseFormPanel, addPurchaseRowToPanel, updatePanelRowNums, calcPanelPurchaseTotal, savePanelPurchaseBill } from './modules/purchase.js?v=1.6.90';
-import { renderPartiesList, renderPartyTransactions, selectParty, _editParty, _deleteParty } from './modules/parties.js?v=1.6.62';
+import { renderPartiesList, renderPartyTransactions, selectParty, _editParty, _deleteParty } from './modules/parties.js?v=1.6.63';
 import { closeFullScreenForm } from './modules/formHelpers.js';
 import { openPaymentOutForm, savePaymentOutForm, renderPaymentOut, clearPaymentOutFilters, deletePaymentOutRecord, openExpenseForm, saveExpenseForm, renderExpenseCategories, selectExpenseCategory, renderExpenseTransactions } from './modules/expenseOut.js?v=1.6.89';
 import { renderPaymentsHub } from './modules/paymentsUI.js?v=1.0.11';

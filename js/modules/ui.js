@@ -18,6 +18,8 @@ import { renderAssetsView, renderEquipmentView } from './fleet.js';
 import { nextDocNo } from './docNumbering.js?v=1.0.0';
 import { rulesBlockHTML, readRules } from './billingRulesUI.js?v=1.0.1';
 import { rulesFor } from './billingRules.js?v=1.0.0';
+import { filterWorkers } from './workerProfileCalc.js?v=1.0.0';
+import './workerProfile.js?v=1.0.0';
 
 // ══════════════════════════════════════════
 // PROJECT MANAGEMENT
@@ -5285,33 +5287,64 @@ export function saveLabour() {
   }
   saveLabourData();
   document.getElementById('labourModal').classList.add('hidden');
-  renderLabourMasterList(); renderMonthlyMuster(); window.renderLabourHome?.();
+  renderLabourMasterList(); renderMonthlyMuster(); window.renderLabourHome?.(); window._wpRefresh?.();
   if (typeof window.renderPartiesList === 'function' && document.getElementById('partyRoot')) window.renderPartiesList();
 }
+
+// Labour Master filters (search · trade · site · active/inactive · wage type), kept while the app is open.
+const _lmF = { q: '', trade: '', site: '', status: '', wage: '' };
+window._lmFilter = function (k, v) { _lmF[k] = v; renderLabourMasterList(); };
+function _lmToolbar(all) {
+  const trades = [...new Set(all.map(l => l.trade).filter(Boolean))].sort();
+  const projs = (state.projects || []).filter(p => !p.archived);
+  const opt = (v, l, cur) => `<option value="${_esc(v)}" ${v === cur ? 'selected' : ''}>${_esc(l)}</option>`;
+  return `<div class="lm-bar">
+    <input type="search" class="lm-q" placeholder="Search name, phone, code" value="${_esc(_lmF.q)}" oninput="window._lmFilterQ(this.value)" aria-label="Search workers">
+    <select onchange="window._lmFilter('trade',this.value)" aria-label="Trade">${opt('', 'All trades', _lmF.trade)}${trades.map(t => opt(t, t, _lmF.trade)).join('')}</select>
+    <select onchange="window._lmFilter('site',this.value)" aria-label="Site">${opt('', 'This site', _lmF.site)}${opt('*', 'All sites', _lmF.site)}${projs.filter(p => p.id !== state.currentProjectId).map(p => opt(p.id, p.name, _lmF.site)).join('')}</select>
+    <select onchange="window._lmFilter('status',this.value)" aria-label="Status">${opt('', 'Active + inactive', _lmF.status)}${opt('active', 'Active', _lmF.status)}${opt('inactive', 'Inactive / settled', _lmF.status)}</select>
+    <select onchange="window._lmFilter('wage',this.value)" aria-label="Wage type">${opt('', 'All wage types', _lmF.wage)}${opt('DAILY_WAGE', 'Daily wage', _lmF.wage)}${opt('PIECE_RATE', 'Piece rate', _lmF.wage)}</select>
+  </div><div id="lmRows" class="space-y-2"></div>`;
+}
+let _lmT = null;
+window._lmFilterQ = function (v) { _lmF.q = v; clearTimeout(_lmT); _lmT = setTimeout(() => _lmRows(), 150); };
 
 export function renderLabourMasterList() {
   const container = document.getElementById('labourMasterList');
   if (!container) return;
-  const labours = _projectLabour();
-  if (labours.length === 0) {
+  const here = _projectLabour();
+  if (here.length === 0 && !(state.labourMaster || []).length) {
     container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">No labour added for this project yet.</p>';
     return;
   }
+  const focus = document.activeElement?.classList?.contains('lm-q');
+  container.innerHTML = _lmToolbar(state.labourMaster || []);
+  _lmRows();
+  if (focus) { const q = container.querySelector('.lm-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+function _lmRows() {
+  const container = document.getElementById('lmRows');
+  if (!container) return;
+  const pool = !_lmF.site ? _projectLabour() : _lmF.site === '*' ? (state.labourMaster || []) : (state.labourMaster || []).filter(l => l.projectId === _lmF.site);
+  const labours = filterWorkers(pool, _lmF);
+  if (!labours.length) { container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">${pool.length ? 'No workers match these filters.' : 'No labour added for this site yet.'}</p>`; return; }
   const _canApprove = (window.getCurrentUser?.()?.role === 'Admin') || !!window.rbacCan?.('edit', 'labourView');
   container.innerHTML = labours.map(l => {
     const avatar = l.photo
       ? `<img src="${l.photo}" style="width:38px;height:38px;border-radius:9px;object-fit:cover;flex-shrink:0;">`
       : `<div style="width:38px;height:38px;border-radius:9px;background:#e0e7ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4f46e5;flex-shrink:0;">${(l.name||'?').charAt(0).toUpperCase()}</div>`;
-    return `<div class="p-2.5 bg-slate-50 rounded-lg border">
+    const _inactive = l.status && l.status !== 'Active';
+    return `<div class="p-2.5 bg-slate-50 rounded-lg border lm-card">
       <div class="flex justify-between items-center gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0 lm-open" role="button" tabindex="0" onclick="window.openWorkerProfile('${l.id}')" onkeydown="if(event.key==='Enter')window.openWorkerProfile('${l.id}')" title="Open worker profile">
           ${avatar}
           <div class="min-w-0">
-            <p class="font-bold text-slate-800 text-sm truncate">${l.name} ${l.labourCode ? `<span class="text-[9px] text-indigo-500 font-mono">${l.labourCode}</span>` : ''}</p>
+            <p class="font-bold text-slate-800 text-sm truncate">${_esc(l.name)} ${l.labourCode ? `<span class="text-[9px] text-indigo-500 font-mono">${l.labourCode}</span>` : ''}${_inactive ? ' <span class="lm-off">Inactive</span>' : ''}${_lmF.site && l.projectId !== state.currentProjectId ? ` <span class="lm-site">${_esc((state.projects || []).find(p => p.id === l.projectId)?.name || '')}</span>` : ''}</p>
             <p class="text-[10px] text-slate-500">${l.trade}${l.phone ? ' · 📞 ' + l.phone : ''}${(() => { const c = (state.labourContractors||[]).find(x => x.id === l.contractorId); return c ? ' · 🧑‍🔧 ' + c.name : ''; })()}</p>
           </div>
         </div>
         <div class="flex gap-1 flex-shrink-0">
+          <button onclick="window.openWorkerProfile('${l.id}')" class="text-slate-800 hover:bg-slate-100 px-2 py-1 rounded text-xs font-bold">Profile</button>
           <button onclick="openLabourModal('${l.id}')" class="text-blue-500 hover:bg-blue-50 px-2 py-1 rounded text-xs font-bold">Edit</button>
           <button onclick="deleteLabour('${l.id}')" class="text-red-400 hover:text-red-600 px-2 py-1 rounded text-xs font-bold">Del</button>
         </div>

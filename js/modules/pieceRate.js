@@ -21,7 +21,7 @@ import { showToast, getCurrencySymbol, getPdfCurrency, getCompanyHeaderForPDF, m
 import { openFormModal, closeFormModal, FS_INPUT, FS_LABEL } from './formHelpers.js';
 import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals, nbCode, isNonBoq, lineQty, measureQty, fieldLedger, itemKey as itemKeyOf } from './pieceRateCalc.js?v=1.1.0';
 import { nextPayDay, addDays } from './cashForecast.js?v=2.0.2';
-import { projectWos, woCardHtml, syncRates } from './workOrders.js?v=1.0.0';
+import { projectWos, woCardHtml, syncRates } from './workOrders.js?v=1.0.1';
 import { loggableLines, nextWoNo, rateIdFor, isLoggable, woTotals, defaultPayment, defaultTerms } from './workOrderCalc.js?v=1.0.0';
 
 const N = v => parseFloat(v) || 0;

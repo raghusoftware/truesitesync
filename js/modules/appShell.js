@@ -659,6 +659,7 @@ export function closeSection() {
   if (v === 'calcView' && window._calcIsOpen?.()) { window._calcClose?.(); return true; }
   if (v === 'scheduleBuilderView' && window._spBack?.()) return true;
   if (v === 'issuesView' && window._dlBack?.()) return true;
+  if (v === 'reportsView' && window._rptBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
 }

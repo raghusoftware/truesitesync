@@ -33,8 +33,8 @@ const CONSTRUCTION_VIEWS = [
   'guaranteesView', 'subcontractorsView', 'wpsView', 'planningView', 'microPlanView',
 ];
 // Construction-only report categories and reports.
-const CONSTRUCTION_REPORT_CATS = ['project', 'execution', 'measurement', 'quality'];
-const CONSTRUCTION_REPORTS = ['retention_recovery', 'held_tracker'];
+const CONSTRUCTION_REPORT_CATS = ['project', 'execution', 'measurement', 'quality', 'subcon', 'planning'];
+const CONSTRUCTION_REPORTS = ['retention_recovery', 'held_tracker', 'tools_issued', 'ppe_issued'];
 
 export const MODE_HIDDEN = {
   construction: [],

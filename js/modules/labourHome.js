@@ -69,6 +69,7 @@ function workerMenu(labourId) {
   const l = workers().find(w => w.id === labourId);
   if (!l) return;
   window.shellSheet?.(l.name || 'Worker', [
+    { icon: '👤', title: 'Worker profile', desc: 'Tasks, pay, PPE and tools in one place', run: () => window.openWorkerProfile?.(labourId) },
     { icon: '💳', title: 'Payments & attendance', desc: 'Amount paid, wages and days — filter by month', run: () => window.openLabourWorkerPanel?.(labourId) },
     { icon: '📒', title: 'Full party ledger', desc: 'Every entry for this worker across projects', run: () => openLedger(labourId) },
     { icon: '💸', title: 'Pay', desc: 'Record a payment to this worker', run: () => window.openLabourPaymentModal?.(labourId) },

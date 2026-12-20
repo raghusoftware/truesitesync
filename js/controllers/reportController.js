@@ -8,13 +8,14 @@
  * ═══════════════════════════════════════════════════════════
  */
 
-import { ReportEngine, REPORT_CATEGORIES } from '../modules/ReportEngine.js?v=1.6.95';
+import { ReportEngine, REPORT_CATEGORIES } from '../modules/ReportEngine.js?v=1.6.96';
 import { getReportDefinition } from '../config/reportDefinitions.js?v=1.6.93';
 import { addReportHistory, getReportHistory, getDashPref, setDashPref } from '../database/db.js';
 import { state } from '../modules/state.js';
 import { formatINR, showToast, printReport, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getPdfCurrency } from '../modules/utils.js';
 import { getEntryFormButton, hasEntryForm } from '../modules/formEngine.js';
 import { reportCardsHtml } from '../modules/reportCards.js';
+import { extraReport, EXTRA_FILTERS } from '../modules/reportsExtra.js?v=1.0.0';
 
 const engine = new ReportEngine();
 
@@ -47,74 +48,85 @@ function _scrollTop() {
 // ────────────────────────────────────────────
 //  INIT — Render the reports dashboard
 // ────────────────────────────────────────────
+// Reports submenu: categories gathered into a few groups, each a card listing its reports.
+const REPORT_GROUPS = [
+  { id: 'fin', name: 'Financial & Party', icon: '💼', desc: 'Ledgers, statements, cash, sales, purchase, profit', cats: ['finance', 'sales', 'purchase', 'project'] },
+  { id: 'site', name: 'Site & Progress', icon: '🏗️', desc: 'DPR, progress, measurement, RA bills, quality', cats: ['execution', 'measurement', 'quality'] },
+  { id: 'labour', name: 'Labour', icon: '👷', desc: 'Muster, wages, payroll, PPE', cats: ['labour'] },
+  { id: 'inv', name: 'Inventory & Tools', icon: '📦', desc: 'Stock, reconciliation, tools, equipment', cats: ['stores', 'equipment'] },
+  { id: 'sub', name: 'Sub Contractors', icon: '🤝', desc: 'Work orders, daily logs, work done vs paid', cats: ['subcon'] },
+  { id: 'plan', name: 'Planning & Delays', icon: '📅', desc: 'Plan vs actual, issues, changes & delays', cats: ['planning'] },
+  { id: 'stat', name: 'GST & Statutory', icon: '🧾', desc: 'GSTR-1, 3B, HSN, TDS', cats: ['gst'] },
+];
+const GROUP_PEEK = 6;                      // reports shown per group before "Show all"
+const _hub = { q: '', open: {}, scroll: 0 };  // kept while you open a report and come back
+const _lastParams = {};                    // last filters used per report
+
+function _groupsWithReports() {
+  const cats = _visibleCats();
+  const used = new Set();
+  const groups = REPORT_GROUPS.map(g => {
+    const list = [];
+    g.cats.forEach(cid => { const c = cats.find(x => x.id === cid); if (!c) return; used.add(cid); _reportsOf(c).forEach(r => list.push({ ...r, cat: c })); });
+    return { ...g, list };
+  });
+  const rest = cats.filter(c => !used.has(c.id));
+  if (rest.length) groups.push({ id: 'other', name: 'Other', icon: '📁', desc: '', list: rest.flatMap(c => _reportsOf(c).map(r => ({ ...r, cat: c }))) });
+  return groups.filter(g => g.list.length);
+}
+const _rEsc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function _scrollBox() { return document.querySelector('main'); }
+function _saveHubScroll() { const m = _scrollBox(); _hub.scroll = Math.max(m ? m.scrollTop : 0, window.scrollY || 0); }
+
 export function renderReportsDashboard() {
   _currentCategoryId = null;
   _currentReportId = null;
   _breadcrumb = [{ label: 'Reports', action: 'renderReportsDashboard' }];
-  _scrollTop();
-
   const container = document.getElementById('reportsDashContent');
   if (!container) return;
-
-  const totalReports = _visibleCats().reduce((s, c) => s + _reportsOf(c).length, 0);
-  const totalCats = _visibleCats().length;
-
-  // Summary KPI bar
-  const projectCount = (state.projects || []).length;
-  const invoiceCount = (state.saleInvoices || []).length;
-  const totalSales = (state.saleInvoices || []).reduce((s, i) => s + (parseFloat(i.total) || 0), 0);
-  const totalPurchase = (state.vendorMaterials || []).reduce((s, v) => s + (parseFloat(v.totalAmount) || 0), 0);
-
-  let html = `
-   <div class="dm">
-    <div class="dm-bar">
-      <div class="dm-lead">
-        <h1>Reports</h1>
-        <div class="dm-sub">${totalReports} reports across ${totalCats} categories · GST, VAT, labour, finance &amp; site</div>
-      </div>
-      <label class="dm-search">🔍
-        <input type="text" id="reportSearchInput" placeholder="Search ${totalReports} reports…"
-               oninput="window._rptSearchReports(this.value)" style="width:200px;">
-      </label>
-    </div>
-
-    <div class="dm-kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">
-      <div class="dm-kpi"><span class="dm-rail"></span><div class="dm-cap">Total reports</div><div class="dm-val tnum">${totalReports}</div><div class="dm-meta">ready to run</div></div>
-      <div class="dm-kpi"><span class="dm-rail"></span><div class="dm-cap">Categories</div><div class="dm-val tnum">${totalCats}</div><div class="dm-meta">report groups</div></div>
-      <div class="dm-kpi"><span class="dm-rail"></span><div class="dm-cap">Projects</div><div class="dm-val tnum">${projectCount}</div><div class="dm-meta">in scope</div></div>
-      <div class="dm-kpi"><span class="dm-rail"></span><div class="dm-cap">Total sales</div><div class="dm-val tnum">${formatINR(totalSales)}</div><div class="dm-meta">${invoiceCount} invoice${invoiceCount === 1 ? '' : 's'}</div></div>
-      <div class="dm-kpi"><span class="dm-rail"></span><div class="dm-cap">Total purchase</div><div class="dm-val tnum">${formatINR(totalPurchase)}</div><div class="dm-meta">procured</div></div>
-    </div>
-
-    <div id="reportSearchResults" class="rpt-search-results hide"></div>
-
-    <h3 class="rpt-section-title">Report Categories</h3>
-    <div class="rpt-category-grid" id="reportCategoryGrid">
-  `;
-
-  _visibleCats().forEach(cat => {
-    html += `
-      <div class="rpt-app-icon" onclick="window._rptOpenCategory('${cat.id}')" title="${cat.name} (${_reportsOf(cat).length} reports)">
-        <div class="rpt-app-icon-circle" style="background:linear-gradient(135deg, ${cat.color}22, ${cat.color}44); border-color: ${cat.color}55;">
-          <span class="rpt-app-icon-emoji">${cat.icon}</span>
-        </div>
-        <div class="rpt-app-icon-name">${cat.name}</div>
-        <div class="rpt-app-icon-count">${_reportsOf(cat).length} reports</div>
-      </div>`;
-  });
-
-  html += `</div>`;
-
-  // Recent reports section
-  html += `<div id="recentReportsSection"></div>`;
-
-  html += `</div>`;
-
-  container.innerHTML = html;
-
-  // Load recent reports async
+  const groups = _groupsWithReports();
+  const total = groups.reduce((s, g) => s + g.list.length, 0);
+  container.innerHTML = `<div class="rh">
+    <header class="rh-top"><div><h1>Reports</h1><p>${total} reports · ${groups.length} groups</p></div></header>
+    <label class="rh-search"><span aria-hidden="true">🔍</span><input type="search" id="reportSearchInput" placeholder="Search reports — e.g. ledger, muster, GSTR" value="${_rEsc(_hub.q)}" oninput="window._rptHubSearch(this.value)" autocomplete="off" aria-label="Search reports"></label>
+    <div id="recentReportsSection"></div>
+    <div class="rh-groups" id="rhGroups">${_groupsHtml(groups)}</div>
+  </div>`;
   _loadRecentReports();
+  // Coming back from a report: same search and scroll position.
+  requestAnimationFrame(() => { const m = _scrollBox(); if (m) m.scrollTop = _hub.scroll; if (_hub.scroll) window.scrollTo?.(0, _hub.scroll); });
 }
+
+function _groupsHtml(groups) {
+  const q = _hub.q.trim().toLowerCase();
+  const html = groups.map(g => {
+    const list = q ? g.list.filter(r => (r.name + ' ' + r.cat.name + ' ' + g.name).toLowerCase().includes(q)) : g.list;
+    if (!list.length) return '';
+    const open = q || _hub.open[g.id];
+    const shown = open ? list : list.slice(0, GROUP_PEEK);
+    return `<section class="rh-card" aria-labelledby="rhg-${g.id}">
+      <header><span class="rh-ic" aria-hidden="true">${g.icon}</span><div><h2 id="rhg-${g.id}">${_rEsc(g.name)}</h2>${g.desc ? `<p>${_rEsc(g.desc)}</p>` : ''}</div><b class="rh-n">${list.length}</b></header>
+      <ul>${shown.map(r => `<li><button type="button" class="rh-row" onclick="window._rptRunReport('${r.id}')"><span class="rh-name">${_rEsc(r.name)}</span><small>${_rEsc(r.cat.name)}</small><i aria-hidden="true">›</i></button></li>`).join('')}</ul>
+      ${!q && list.length > GROUP_PEEK ? `<button type="button" class="rh-more" onclick="window._rptHubToggle('${g.id}')">${open ? 'Show less' : `Show all ${list.length}`}</button>` : ''}
+    </section>`;
+  }).join('');
+  return html || `<div class="rh-empty">No report matches “${_rEsc(_hub.q)}”.</div>`;
+}
+window._rptHubSearch = function (q) {
+  _hub.q = q || '';
+  const box = document.getElementById('rhGroups'); if (box) box.innerHTML = _groupsHtml(_groupsWithReports());
+};
+window._rptHubToggle = function (gid) {
+  _hub.open[gid] = !_hub.open[gid];
+  const box = document.getElementById('rhGroups'); if (box) box.innerHTML = _groupsHtml(_groupsWithReports());
+};
+/** Back inside Reports: an open report (or category) → the Reports submenu. true = handled. */
+window._rptBack = function () {
+  if (window.__currentViewId !== 'reportsView') return false;
+  if (!_currentReportId && !_currentCategoryId) return false;
+  renderReportsDashboard();
+  return true;
+};
 
 async function _loadRecentReports() {
   const section = document.getElementById('recentReportsSection');
@@ -122,14 +134,12 @@ async function _loadRecentReports() {
   const history = await getReportHistory(8);
   if (!history.length) { section.innerHTML = ''; return; }
 
-  let html = `<h3 class="rpt-section-title" style="margin-top:24px;">Recently Viewed</h3><div class="rpt-recent-list">`;
+  let html = `<div class="rh-recent"><span>Recent</span>`;
   const seen = new Set();
   history.forEach(h => {
-    if (seen.has(h.reportId)) return;
+    if (seen.has(h.reportId) || !_findReport(h.reportId)) return;
     seen.add(h.reportId);
-    html += `<div class="rpt-recent-item" onclick="window._rptRunReport('${h.reportId}')">
-      <span class="rpt-recent-dot"></span> ${h.reportName}
-    </div>`;
+    html += `<button type="button" class="rh-chip" onclick="window._rptRunReport('${h.reportId}')">${_rEsc(h.reportName)}</button>`;
   });
   html += `</div>`;
   section.innerHTML = html;
@@ -209,8 +219,13 @@ export function runReport(reportId, params = {}) {
   }
   if (!reportDef) { showToast('Report not found', 'error'); return; }
 
+  if (!_currentReportId && !_currentCategoryId) _saveHubScroll();   // leaving the submenu
+  const reopened = _currentReportId !== reportId;
+  // Opening a report again brings back the filters it last ran with.
+  if (reopened && (!params || !Object.keys(params).length) && _lastParams[reportId]) params = _lastParams[reportId];
+  _lastParams[reportId] = params || {};
   _currentReportId = reportId;
-  _scrollTop();
+  if (reopened) _scrollTop();
   _breadcrumb = [
     { label: 'Reports', action: 'renderReportsDashboard' },
     { label: cat.name, action: () => openReportCategory(cat.id) },
@@ -226,8 +241,8 @@ export function runReport(reportId, params = {}) {
   if (reportId === 'party_ledger' || reportId === 'parties_statement') { window.renderLedgerReport?.('party'); return; }
   if (reportId === 'cash_flow_forecast') { _renderFinancePanel('cashflow'); return; }
 
-  // Execute query
-  const result = engine.generateReport(reportId, params);
+  // Execute query (newer modules' reports come from reportsExtra.js)
+  const result = extraReport(reportId, state, params) || engine.generateReport(reportId, params);
 
   const container = document.getElementById('reportsDashContent');
   if (!container) return;
@@ -242,29 +257,19 @@ export function runReport(reportId, params = {}) {
   _currentParams = params || {};
 
   let html = `
-    <div class="rpt-breadcrumb">
-      <span class="rpt-bc-link" onclick="window._rptGoHome()">📊 Reports</span>
-      <span class="rpt-bc-sep">›</span>
-      <span class="rpt-bc-link" onclick="window._rptOpenCategory('${cat.id}')">${cat.icon} ${cat.name}</span>
-      <span class="rpt-bc-sep">›</span>
-      <span class="rpt-bc-active">${reportDef.name}</span>
-    </div>
-
-    <div class="rpt-report-header">
-      <div>
-        <h3 class="rpt-report-title">${reportDef.name}</h3>
-        <p class="rpt-report-subtitle">${cat.name} • ${domainDef?.statutory ? '🏛️ Statutory' : reportDef.type}</p>
-      </div>
-      <div class="rpt-report-actions">
+    <div class="rv-head">
+      <button type="button" class="rv-back" onclick="window._rptGoHome()" aria-label="Back to Reports">‹ Reports</button>
+      <div class="rv-title"><h2 id="reportTitle">${_rEsc(reportDef.name)}</h2><p>${cat.icon} ${_rEsc(cat.name)}${domainDef?.statutory ? ' · Statutory format' : ''}</p></div>
+      <div class="rv-actions">
         ${getEntryFormButton(reportId)}
-        <button class="rpt-btn rpt-btn-outline" onclick="window._rptRefreshReport()">🔄 Refresh</button>
-        <button class="rpt-btn rpt-btn-outline" onclick="window._rptExportReportPDF('${reportId}')">📄 PDF</button>
-        <button class="rpt-btn rpt-btn-outline" onclick="window._rptExportReportExcel('${reportId}')">📊 Excel</button>
-        <button class="rpt-btn rpt-btn-outline" onclick="window._rptPrintReport()">🖨️ Print</button>
+        <button type="button" class="rv-btn" onclick="window._rptExportReportPDF('${reportId}')" aria-label="Export PDF">PDF</button>
+        <button type="button" class="rv-btn" onclick="window._rptExportReportExcel('${reportId}')" aria-label="Export Excel">Excel</button>
+        <button type="button" class="rv-btn" onclick="window._rptPrintReport()" aria-label="Print">Print</button>
+        <button type="button" class="rv-btn icon" onclick="window._rptRefreshReport()" aria-label="Refresh">↻</button>
       </div>
     </div>
 
-    ${_buildFilterBar(reportId)}
+    ${_buildFilterBar(reportId, params)}
   `;
 
   // Statutory badge + notes
@@ -290,7 +295,7 @@ export function runReport(reportId, params = {}) {
   html += `<div class="rpt-table-wrap" id="reportTableArea">`;
   if (result.rows.length && result.columns.length) {
     html += _renderDomainTable(result.rows, result.columns, result.headers || null, result.aggregateRow || null, domainDef);
-  } else if (!reportDef.dataSource) {
+  } else if (!reportDef.dataSource && !result.columns.length) {
     html += _renderComputedReport(reportId, reportDef);
   } else {
     html += `<div class="rpt-empty"><div class="rpt-empty-icon">📭</div><p>No data found for this report.</p><p class="rpt-empty-hint">Try adjusting filters or adding more data to the system.</p></div>`;
@@ -310,11 +315,11 @@ export function runReport(reportId, params = {}) {
 }
 
 // ── Build domain-specific filter bar based on report definition ──
-function _buildFilterBar(reportId) {
+function _buildFilterBar(reportId, params = {}) {
   const domainDef = getReportDefinition(reportId);
-  const filterKeys = domainDef?.filters || ['dateRange', 'project', 'client'];
+  const filterKeys = EXTRA_FILTERS[reportId] || domainDef?.filters || ['dateRange', 'project', 'client'];
 
-  let html = `<div class="rpt-filter-bar" id="reportFilterBar">`;
+  let html = `<div class="rpt-filter-bar rv-filters" id="reportFilterBar">`;
 
   if (filterKeys.includes('project')) {
     html += `<div class="rpt-filter-group"><label class="rpt-filter-label">Project</label>
@@ -371,8 +376,17 @@ function _buildFilterBar(reportId) {
       </select></div>`;
   }
 
-  html += `<button class="rpt-btn rpt-btn-sm" onclick="window._rptClearFilters()">✕ Clear</button></div>`;
-  return html;
+  html += `<button type="button" class="rpt-btn rpt-btn-sm rv-clear" onclick="window._rptClearFilters()">Clear</button></div>`;
+  return _fillFilters(html, params);
+}
+
+/** Put the values a report ran with back into its filter bar. */
+function _fillFilters(html, params = {}) {
+  const f = params.filters || {}, d = params.dateRange || {};
+  const vals = { rptFilterProject: f.projectId, rptFilterClient: f.clientId, rptFilterVendor: f.vendorId, rptFilterSite: f.siteId, rptFilterMaterial: f.rawMaterialId, rptFilterDateFrom: d.start, rptFilterDateTo: d.end };
+  const box = document.createElement('div'); box.innerHTML = html;
+  Object.entries(vals).forEach(([id, v]) => { const el = box.querySelector('#' + id); if (!el || !v) return; if (el.tagName === 'SELECT') { const o = [...el.options].find(x => x.value === v); if (o) o.setAttribute('selected', ''); } else el.setAttribute('value', v); });
+  return box.innerHTML;
 }
 
 // ── Render domain-aware table with multi-level headers, column widths, and aggregate footer ──
@@ -738,7 +752,7 @@ export function applyFilters() {
 export function clearFilters() {
   const els = ['rptFilterProject', 'rptFilterDateFrom', 'rptFilterDateTo', 'rptFilterClient', 'rptFilterVendor', 'rptFilterSite', 'rptFilterMaterial', 'rptFilterPeriod'];
   els.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  if (_currentReportId) runReport(_currentReportId);
+  if (_currentReportId) { _lastParams[_currentReportId] = {}; runReport(_currentReportId, { filters: {}, dateRange: {} }); }
 }
 
 // ────────────────────────────────────────────

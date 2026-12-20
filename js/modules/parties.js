@@ -12,6 +12,7 @@ import { state, saveAllData, keepOnly } from './state.js';
 import { partyRows, partyEntries, partyTotals, balanceSide, filterParties, balanceList, TYPE_LABEL } from './partyCalc.js';
 import { deductionTotal } from './deductions.js';
 import { clientFinance, rulesFor, nextRetentionBillNo } from './billingRules.js?v=1.0.0';
+import './partyStatement.js?v=1.0.0';
 import { showToast, getCurrencySymbol, pdfMoney, getCompanyHeaderForPDF, mobileSavePDF, populateDropdowns, getTerm, getTaxConfig, printReport } from './utils.js';
 
 // ── Party screens: list (summary · search · type chips · cards) and one
@@ -154,6 +155,7 @@ export function renderPartyTransactions() {
       <div style="text-align:right"><b style="color:${col};font-size:17px">${_pm(row.balance)}</b><small style="display:block;color:var(--ts-muted);font-size:12px">${lbl}</small></div>
       <button type="button" class="ts-kebab" onclick="window._partyMenu()" aria-label="Party options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
+    <button type="button" class="pst-gen" onclick="window.openPartyStatement('${type}','${_pe(id)}')"><span aria-hidden="true">📄</span><b>Generate Statement</b><small>Date range · opening, running &amp; closing balance · PDF / Excel</small><i aria-hidden="true">›</i></button>
     ${type === 'Client' ? _financeHTML(id, party) : ''}
     <div class="ts-search" style="margin-top:12px">${_SEARCH_IC}<input id="partyEntrySearch" type="search" placeholder="Search entry" value="${_pe(_eq)}" oninput="window._partyEntrySearch(this.value)" autocomplete="off"></div>
     <div class="pt-entries">${rows || `<div class="ts-empty"><div class="ts-emo" data-keep-emoji>🔍</div><h3>No entry found</h3></div>`}</div>
@@ -268,7 +270,8 @@ window._partyMenu = function () {
   const phone = String(p.phone || p.contact || '').replace(/[^\d+]/g, '');
   const items = [];
   if (phone) items.push({ icon: '📞', title: 'Call', desc: phone, run: () => { location.href = 'tel:' + phone; } });
-  items.push({ icon: '🖨️', title: 'Print / share statement', desc: 'Full ledger with running balance', run: () => printReport('partyLedgerPrintZone', _findPartyName(id, type) + ' Ledger') });
+  items.push({ icon: '📄', title: 'Generate statement', desc: 'Pick dates · PDF / Excel with opening & closing balance', run: () => window.openPartyStatement(type, id) });
+  items.push({ icon: '🖨️', title: 'Print full ledger', desc: 'Every entry with running balance', run: () => printReport('partyLedgerPrintZone', _findPartyName(id, type) + ' Ledger') });
   if (type !== 'Contractor') {
     items.push({ icon: '✏️', title: 'Edit party', desc: 'Name, phone, GST, address, terms', run: () => _editParty(id, type) });
     items.push({ icon: '🗑️', title: 'Delete party', desc: 'Moves it to the Recycle Bin', danger: true, run: () => _deleteParty(id, type) });

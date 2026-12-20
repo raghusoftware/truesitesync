@@ -18,7 +18,7 @@ import { showToast, getCompanyHeaderForPDF, mobileSavePDF } from './utils.js';
 // Same versioned URL as js/app.js imports, so this shares that one fresh module
 // instance (an unversioned URL can be served stale from the browser cache).
 import { seedBaselineFromSchedule, TRADES } from './executionEngine.js?v=1.6.91';
-import { renderSitePlan } from './sitePlan.js?v=1.0.1';
+import { renderSitePlan } from './sitePlan.js?v=1.0.2';
 
 /* ── standard task library (used when a project has no BOQ, and always available) ── */
 const STD_TASKS = [

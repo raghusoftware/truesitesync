@@ -344,6 +344,7 @@ window._woContractor = function (gangId) {
   const total = list.filter(w => w.status !== 'cancelled').reduce((s, w) => s + N(w.total), 0);
   openFormModal(esc(g.name), `
     <div class="wo-head"><span>${esc([g.phone && '📞 ' + g.phone, g.address, g.gstin && 'GSTIN ' + g.gstin, g.pan && 'PAN ' + g.pan].filter(Boolean).join(' · ') || 'No contact details yet — they are filled from the work order form.')}</span></div>
+    <button type="button" class="pst-gen" onclick="window.closeFormModal();window.openPartyStatement?.('Contractor','${g.id}')"><span aria-hidden="true">📄</span><b>Generate Statement</b><small>Work done, payments, advances · PDF / Excel</small><i aria-hidden="true">›</i></button>
     <div class="wo-sec sm" style="display:flex;justify-content:space-between;align-items:center">Work Orders (${list.length}) · ${money(total)}<button type="button" class="prw-btn sm" onclick="window._woForm('${g.id}')">+ Generate Work Order</button></div>
     ${list.map(w => woCardHtml(w, { showProject: true })).join('') || `<div class="prw-empty"><b>No work orders yet</b><span>Generate one to fix the items, rates and terms — daily work for ${esc(g.name)} can only be logged against it.</span></div>`}`,
     { grid: 1, width: 720 });

@@ -124,6 +124,7 @@ const STORAGE_KEYS = {
   planLocations: 'mes_plan_locations',
   planActivities: 'mes_plan_activities',
   planActuals: 'mes_plan_actuals',
+  workerTasks: 'mes_worker_tasks',
   // Issue, Change & Delay register + meetings (delayLog.js)
   delayItems: 'mes_delay_items',
   meetings: 'mes_meetings'
@@ -333,6 +334,7 @@ export const state = {
   planLocations: load(STORAGE_KEYS.planLocations, []),
   planActivities: load(STORAGE_KEYS.planActivities, []),
   planActuals: load(STORAGE_KEYS.planActuals, []),
+  workerTasks: load(STORAGE_KEYS.workerTasks, []),
   delayItems: load(STORAGE_KEYS.delayItems, []),
   meetings: load(STORAGE_KEYS.meetings, []),
 
@@ -891,6 +893,7 @@ function _renderForKeys(keys) {
     planLocations: ['renderScheduleBuilder'],
     planActivities: ['renderScheduleBuilder'],
     planActuals: ['renderScheduleBuilder'],
+    workerTasks: ['_wpRefresh'],
     delayItems: ['renderIssues'],
     meetings: ['renderIssues'],
     toolRegister: ['renderToolsModule'],
