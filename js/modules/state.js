@@ -124,6 +124,10 @@ const STORAGE_KEYS = {
   planLocations: 'mes_plan_locations',
   planActivities: 'mes_plan_activities',
   planActuals: 'mes_plan_actuals',
+  staffPunches: 'mes_staff_punches',
+  staffFaces: 'mes_staff_faces',
+  staffLeaves: 'mes_staff_leaves',
+  staffAttSettings: 'mes_staff_att_settings',
   workerTasks: 'mes_worker_tasks',
   // Issue, Change & Delay register + meetings (delayLog.js)
   delayItems: 'mes_delay_items',
@@ -334,6 +338,10 @@ export const state = {
   planLocations: load(STORAGE_KEYS.planLocations, []),
   planActivities: load(STORAGE_KEYS.planActivities, []),
   planActuals: load(STORAGE_KEYS.planActuals, []),
+  staffPunches: load(STORAGE_KEYS.staffPunches, []),
+  staffFaces: load(STORAGE_KEYS.staffFaces, []),
+  staffLeaves: load(STORAGE_KEYS.staffLeaves, []),
+  staffAttSettings: load(STORAGE_KEYS.staffAttSettings, {}),
   workerTasks: load(STORAGE_KEYS.workerTasks, []),
   delayItems: load(STORAGE_KEYS.delayItems, []),
   meetings: load(STORAGE_KEYS.meetings, []),
@@ -520,11 +528,14 @@ export async function recordPermanentDeletions(entries) {
 // petty cash they may see — in memory, localStorage and IndexedDB — so no screen, total, report,
 // export or cache can show anyone else's. Pushes stay safe: the server MERGES a push into the
 // org copy (union + tombstones), so a device holding a subset never drops the hidden records.
-export const SCOPED_KEYS = ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin'];
-let _scopeFn = null;
+// Staff attendance (staffAttendance.js) adds its own keys: staff see only their own records.
+export const SCOPED_KEYS = ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin', 'staffPunches', 'staffAttendance', 'staffFaces', 'staffLeaves'];
+const _scopeFns = {};                // key → fn
 const _partial = new Set();          // keys held under a restriction (may lack rows) → never hard-replace
-/** fn(key, rows, rawCustodians?) → the rows this device may hold, or null for all of them. */
-export function setRecordScope(fn) { _scopeFn = typeof fn === 'function' ? fn : null; }
+/** Petty cash: fn(key, rows, rawCustodians?) → the rows this device may hold, or null for all of them. */
+export function setRecordScope(fn) { ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin'].forEach(k => { _scopeFns[k] = typeof fn === 'function' ? fn : null; }); }
+/** Another module's scope for its own keys (same contract). */
+export function addRecordScope(keys, fn) { (keys || []).forEach(k => { _scopeFns[k] = typeof fn === 'function' ? fn : null; }); }
 export const isKeyPartial = key => _partial.has(key);
 // Incoming cloud/realtime copy of a key, as this device should take it: scoped (petty cash)
 // and, for measurement BBS, never older than the bars already saved on this phone.
@@ -542,9 +553,10 @@ function _bbsGuard(key, data) {
   return data;
 }
 function _scopeOnly(key, data, rawCustodians) {
-  if (!_scopeFn || !SCOPED_KEYS.includes(key) || !Array.isArray(data)) return data;
+  const fn = _scopeFns[key];
+  if (!fn || !SCOPED_KEYS.includes(key) || !Array.isArray(data)) return data;
   let out = null;
-  try { out = _scopeFn(key, data, rawCustodians); } catch (e) { console.warn('[scope]', key, e); }
+  try { out = fn(key, data, rawCustodians); } catch (e) { console.warn('[scope]', key, e); }
   if (!Array.isArray(out)) { _partial.delete(key); syncMod.setMergeOnly?.(key, false); return data; }
   _partial.add(key);   // restricted: this device may lack other people's rows at any moment
   syncMod.setMergeOnly?.(key, _partial.has(key));
@@ -893,6 +905,10 @@ function _renderForKeys(keys) {
     planLocations: ['renderScheduleBuilder'],
     planActivities: ['renderScheduleBuilder'],
     planActuals: ['renderScheduleBuilder'],
+    staffPunches: ['_stfRefresh'],
+    staffFaces: ['_stfRefresh'],
+    staffLeaves: ['_stfRefresh'],
+    staffAttSettings: ['_stfRefresh'],
     workerTasks: ['_wpRefresh'],
     delayItems: ['renderIssues'],
     meetings: ['renderIssues'],

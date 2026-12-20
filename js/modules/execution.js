@@ -90,7 +90,7 @@ export function renderExecution() {
   if (_section === 'pour') return _renderPours(root);
   if (_section === 'quality') return _renderQuality(root);
   if (_section === 'safety') return _renderSafety(root);
-  if (_section === 'staff') return _renderStaff(root);
+  if (_section === 'staff') { _section = 'home'; window.switchView?.('staffAttView'); return; }   // moved: staffAttendance.js
   if (_section === 'registers') return _renderHome(root);
   return renderEndOfDay(root);
 }
@@ -1259,6 +1259,12 @@ window._staffForm = function (id) {
       <div><label style="${_lbl}">Designation</label><input id="stfDesig" style="${_inp}" placeholder="Site Engineer…" value="${s ? _esc(s.designation || '') : ''}"></div>
       <div><label style="${_lbl}">Phone</label><input id="stfPhone" style="${_inp}" value="${s ? _esc(s.phone || '') : ''}"></div>
     </div>
+    <div style="margin-bottom:12px;"><label style="${_lbl}">Sites (check-in allowed at)</label>
+      <div style="max-height:140px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;">${(state.projects || []).filter(p => !p.archived).map(p => { const on = s ? ((s.siteIds && s.siteIds.length) ? s.siteIds.includes(p.id) : s.projectId === p.id) : p.id === _pid(); return `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;min-height:36px;"><input type="checkbox" class="stf-site" value="${p.id}" ${on ? 'checked' : ''} style="width:18px;height:18px;"> ${_esc(p.name)}${p.siteGps && p.siteGps.lat != null ? ' <span style="font-size:11px;color:#64748b;">· fence ' + (p.siteGps.radius || DEFAULT_RADIUS_M) + ' m</span>' : ''}</label>`; }).join('') || '<span style="font-size:12px;color:#94a3b8;">No sites yet</span>'}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+      <div><label style="${_lbl}">Shift start</label><input id="stfShiftS" type="time" style="${_inp}" value="${s && s.shiftStart ? _esc(s.shiftStart) : ''}" placeholder="default"></div>
+      <div><label style="${_lbl}">Shift end</label><input id="stfShiftE" type="time" style="${_inp}" value="${s && s.shiftEnd ? _esc(s.shiftEnd) : ''}" placeholder="default"></div>
+    </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
       <div><label style="${_lbl}">Wage Mode</label><select id="stfMode" style="${_inp}" onchange="_staffModeHint()">${sel([{ v: 'daily', t: 'Daily wage' }, { v: 'monthly', t: 'Monthly salary' }, { v: 'hourly', t: 'Hourly' }], (s && s.wageMode) || 'daily')}</select></div>
       <div><label style="${_lbl}"><span id="stfRateLbl">Rate (${getCurrencySymbol().trim()}/day)</span></label><input id="stfRate" type="number" style="${_inp}" value="${s ? _num(s.rate) : ''}"></div>
@@ -1301,7 +1307,8 @@ window._staffSave = function (id) {
   if (typeof window.canManageStaff === 'function' && !window.canManageStaff()) { showToast('You do not have permission to manage staff', 'error'); return; }
   const v = i => (document.getElementById(i)?.value || '').trim();
   const name = v('stfName'); if (!name) { showToast('Name required', 'error'); return; }
-  const data = { name, designation: v('stfDesig'), phone: v('stfPhone'), wageMode: v('stfMode') || 'daily', rate: _num(v('stfRate')), standardHours: _num(v('stfStd')) || 8, otRate: _num(v('stfOtRate')), otAllowed: !!document.getElementById('stfOt')?.checked, active: true };
+  const data = { name, designation: v('stfDesig'), phone: v('stfPhone'), wageMode: v('stfMode') || 'daily', rate: _num(v('stfRate')), standardHours: _num(v('stfStd')) || 8, otRate: _num(v('stfOtRate')), otAllowed: !!document.getElementById('stfOt')?.checked, active: true,
+    siteIds: [...document.querySelectorAll('.stf-site:checked')].map(x => x.value), shiftStart: v('stfShiftS'), shiftEnd: v('stfShiftE') };
   const uSel = document.getElementById('stfUser');
   if (uSel && _isOrgAdmin()) {
     data.userId = uSel.value || '';
@@ -1312,13 +1319,13 @@ window._staffSave = function (id) {
   }
   if (!state.staffMaster) state.staffMaster = [];
   if (id) { const r = state.staffMaster.find(x => x.id === id); if (r) Object.assign(r, data); }
-  else state.staffMaster.push(window.stampCreate({ id: 'stf_' + Date.now(), projectId: _pid(), ...data }));
-  saveAllData(); _exCloseModal(); showToast('Staff saved', 'success'); renderExecution();
+  else state.staffMaster.push(window.stampCreate({ id: 'stf_' + Date.now(), projectId: _pid() || data.siteIds[0] || null, ...data }));
+  saveAllData(); _exCloseModal(); showToast('Staff saved', 'success'); renderExecution(); window._stfRefresh?.();
 };
 window._staffDelete = function (id) {
   if (!confirm('Delete this staff member? Their attendance history stays in records.')) return;
   keepOnly('staffMaster', x => x.id !== id);
-  saveAllData(); _exCloseModal(); showToast('Staff deleted'); renderExecution();
+  saveAllData(); _exCloseModal(); showToast('Staff deleted'); renderExecution(); window._stfRefresh?.();
 };
 
 // ── GPS + camera punch flow ──

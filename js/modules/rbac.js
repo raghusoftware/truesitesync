@@ -753,6 +753,8 @@ export function hasAccess(viewId) {
   if (isFullAccessRole(user.role)) return true;
   // Hub launchers are always viewable; the real modules behind each tile stay gated.
   if (['projectsHome','salesHubView','purchaseHubView','financeHubView','systemHubView','calcView'].includes(viewId)) return true;
+  // Staff Attendance: everyone checks themselves in; the team board / approvals are gated inside.
+  if (viewId === 'staffAttView') return true;
   const role = (state.rbacRoles || {})[user.role];
   if (!role) return false;
   return (role.permissions || []).includes(viewId);
@@ -1565,6 +1567,13 @@ export function openUserForm(userId) {
               </label>
             </div>
             <div class="ef-field ef-field-full">
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;cursor:pointer;">
+                <input type="checkbox" id="rbacUserTeamAtt" ${existing && existing.can_view_team_attendance ? 'checked' : ''} style="accent-color:#2563eb;width:16px;height:16px;margin-top:2px;">
+                <span><b style="font-size:13px;color:#0f172a;">View &amp; Approve Team Staff Attendance</b>
+                  <span style="display:block;font-size:11.5px;color:#64748b;">Off: this user sees only their own check-ins. Owners and admins always see the whole team; supervisors see and approve the staff on their sites.</span></span>
+              </label>
+            </div>
+            <div class="ef-field ef-field-full">
               <label class="ef-label">Projects this user can access</label>
               <p style="font-size:11px;color:#94a3b8;margin:-2px 0 6px;">Non-admin users see only the projects checked here. Admins always see every project.</p>
               <div id="rbacUserProjects" style="max-height:160px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
@@ -1598,6 +1607,7 @@ export function saveUser(userId) {
   const role = document.getElementById('rbacUserRole')?.value;
   const active = document.getElementById('rbacUserActive')?.value === '1';
   const pettyAll = !!document.getElementById('rbacUserPettyAll')?.checked;   // "Can view others' petty cash"
+  const teamAtt = !!document.getElementById('rbacUserTeamAtt')?.checked;     // "View & approve team staff attendance"
 
   if (!name || !username) { showToast('Name and email/username are required', 'error'); return; }
 
@@ -1629,13 +1639,14 @@ export function saveUser(userId) {
       state.rbacUsers[idx].role = role;
       state.rbacUsers[idx].active = active;
       state.rbacUsers[idx].can_view_others_petty_cash = pettyAll;
+      state.rbacUsers[idx].can_view_team_attendance = teamAtt;
     }
   } else {
     isNew = true;
     savedId = 'usr_' + Date.now();
     state.rbacUsers.push({
       id: savedId,
-      name, username, email: username, role, active, can_view_others_petty_cash: pettyAll,
+      name, username, email: username, role, active, can_view_others_petty_cash: pettyAll, can_view_team_attendance: teamAtt,
       createdAt: new Date().toISOString(),
     });
   }

@@ -716,6 +716,14 @@ export async function syncPullAll() {
         if (!e && d && d.payload != null) result[k] = { data: d.payload, updatedAt: d.updated_at };
       } catch {}
     }
+    // Staff attendance privacy (db/staff_attendance_privacy.sql): same pattern for staff records.
+    for (const k of ['staffPunches', 'staffAttendance', 'staffFaces', 'staffLeaves']) {
+      if (result[k]) continue;
+      try {
+        const { data: d, error: e } = await sb.rpc('staff_scoped', { p_org: orgId, p_module: k });
+        if (!e && d && d.payload != null) result[k] = { data: d.payload, updatedAt: d.updated_at };
+      } catch {}
+    }
     return result;
   } catch { return null; }
 }

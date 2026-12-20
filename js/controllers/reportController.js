@@ -8,14 +8,14 @@
  * ═══════════════════════════════════════════════════════════
  */
 
-import { ReportEngine, REPORT_CATEGORIES } from '../modules/ReportEngine.js?v=1.6.96';
+import { ReportEngine, REPORT_CATEGORIES } from '../modules/ReportEngine.js?v=1.6.97';
 import { getReportDefinition } from '../config/reportDefinitions.js?v=1.6.93';
 import { addReportHistory, getReportHistory, getDashPref, setDashPref } from '../database/db.js';
 import { state } from '../modules/state.js';
 import { formatINR, showToast, printReport, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getPdfCurrency } from '../modules/utils.js';
 import { getEntryFormButton, hasEntryForm } from '../modules/formEngine.js';
 import { reportCardsHtml } from '../modules/reportCards.js';
-import { extraReport, EXTRA_FILTERS } from '../modules/reportsExtra.js?v=1.0.0';
+import { extraReport, EXTRA_FILTERS } from '../modules/reportsExtra.js?v=1.0.1';
 
 const engine = new ReportEngine();
 
@@ -242,6 +242,7 @@ export function runReport(reportId, params = {}) {
   if (reportId === 'cash_flow_forecast') { _renderFinancePanel('cashflow'); return; }
 
   // Execute query (newer modules' reports come from reportsExtra.js)
+  if (reportId === 'staff_attendance_monthly') params = { ...params, staffVisible: window._stfVisibleStaffIds?.() || null };
   const result = extraReport(reportId, state, params) || engine.generateReport(reportId, params);
 
   const container = document.getElementById('reportsDashContent');

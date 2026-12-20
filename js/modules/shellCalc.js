@@ -95,7 +95,7 @@ const WORKSPACE_VIEWS = new Set([
   'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'deliveryChallanView', 'estimatesView', 'estimationView',
   'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView', 'purchaseBillsView', 'purchaseOrderView',
   'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView', 'vendorView', 'partiesLedgerView',
-  'accountsManagerView', 'cashFlowView', 'costProfitView', 'creditBookView', 'calcView',
+  'accountsManagerView', 'cashFlowView', 'costProfitView', 'creditBookView', 'calcView', 'staffAttView',
 ]);
 const MASTER_VIEWS = new Set([
   'masterView', 'systemHubView', 'itemsMasterView', 'masterData', 'planBillingView', 'settingsView', 'recycleBinView',
@@ -114,7 +114,7 @@ export const VIEW_TITLES = {
   projectDashboard: 'Project Home', execEngineView: 'Planning', scheduleBuilderView: 'Scheduling', executionView: 'Daily Progress',
   issuesView: 'Issues & Snags', chatView: 'Chat', labourView: 'Labour & Attendance', equipmentView: 'Equipment',
   inventoryView: 'Manage Materials', recipeView: 'Mix Design', assetsView: 'Tools & Assets', measurementListView: 'Measurement',
-  entrySheet: 'Measurement Entry', abstractsView: 'Abstracts', documentsView: 'Drawings & Documents', pettyCashView: 'Petty Cash',
+  entrySheet: 'Measurement Entry', abstractsView: 'Abstracts', documentsView: 'Drawings & Documents', pettyCashView: 'Petty Cash', staffAttView: 'Staff Attendance',
   planningView: 'Planning', microPlanView: 'Micro Plan', wpsView: 'WPS Salary', guaranteesView: 'Guarantees',
   subcontractorsView: 'Subcontractors', savedSheets: 'Saved Sheets', billingView: 'Billing', clientDashboardView: 'Client',
   salesHubView: 'Sales', purchaseHubView: 'Purchase', financeHubView: 'Finance', systemHubView: 'System', paymentsHubView: 'Payments',

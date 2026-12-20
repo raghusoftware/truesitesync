@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.1';
+import * as SC from './shellCalc.js?v=1.0.2';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -196,6 +196,7 @@ function quickActions() {
     { icon: '📝', title: 'Daily Progress', desc: "Record today's site work", run: () => withProject(() => { go('executionView'); window._eodMode?.('progress'); }), view: 'executionView' },
     { icon: '🚚', title: 'Material Received', desc: 'Log a delivery (GRN) against a project', run: () => withProject(() => { go('inventoryView'); window._openInvSection?.('grn'); }), view: 'inventoryView' },
     { icon: '👷', title: 'Labour Attendance', desc: 'Mark present / absent / half day / OT', run: () => withProject(() => { go('labourView'); window._openLabourSection?.('markAtt'); }), view: 'labourView' },
+    { icon: '🪪', title: 'Staff Check-in', desc: 'Check in / out with face + location', run: () => go('staffAttView'), view: 'staffAttView' },
     { icon: '👛', title: 'Petty Cash', desc: 'Add a site cash entry', run: () => go('pettyCashView'), view: 'pettyCashView' },
     { icon: '⬇️', title: 'Payment In', desc: 'Money received from a client', run: () => { go('paymentsHubView'); window._pmtSetMode?.('in'); }, view: 'paymentsHubView' },
     { icon: '⬆️', title: 'Payment Out', desc: 'Pay a vendor, labour or contractor', run: () => { go('paymentsHubView'); window._pmtSetMode?.('out'); }, view: 'paymentsHubView' },
@@ -323,6 +324,10 @@ export function renderWorkspace() {
       { icon: '🔧', label: 'Tools', view: 'assetsView', when: () => shop },
       { icon: '🚜', label: 'Machines', view: 'equipmentView', when: () => shop },
     ]],
+    // Staff Attendance (staffAttendance.js): salaried staff check in / out with face + GPS — business-wide.
+    ['People', [
+      { icon: '🪪', label: 'Staff Attendance', view: 'staffAttView', when: () => !shop },
+    ]],
     ['Tools', [
       { icon: '🧮', label: 'Engineer Tools', view: 'calcView' },
       { icon: '📏', label: 'Unit Converter', run: () => window.openUnitConverter?.() },
@@ -355,6 +360,7 @@ export function renderMaster() {
 const PROJECT_TILES = [
   { icon: '📝', label: 'Daily Progress', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('progress'); } },
   { icon: '👷', label: 'Attendance', view: 'labourView' },
+  { icon: '🪪', label: 'Staff Attendance', view: 'staffAttView' },
   // Piece-rate labour groups / petty contractors: work orders on BOQ items, labour bills, BOQ labour cost (pieceRate.js).
   { icon: '📏', label: 'Sub Contractor', view: 'labourView', run: () => { go('labourView'); _direct.labourView = 'piecerate'; window._openLabourSection?.('piecerate'); } },
   // Concrete pour cards and QC / safety — their own screens of the End-of-Day hub (endOfDay.js).
@@ -660,6 +666,7 @@ export function closeSection() {
   if (v === 'scheduleBuilderView' && window._spBack?.()) return true;
   if (v === 'issuesView' && window._dlBack?.()) return true;
   if (v === 'reportsView' && window._rptBack?.()) return true;
+  if (v === 'staffAttView' && window._stfBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
 }

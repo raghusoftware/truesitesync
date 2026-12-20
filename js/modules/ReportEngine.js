@@ -73,6 +73,7 @@ export const REPORT_CATEGORIES = [
       _R('pf_report', 'PF Report'),
       _R('esic_register', 'ESIC Register'),
       _R('ppe_issued', 'PPE Issue Register'),
+      _R('staff_attendance_monthly', 'Staff Attendance (Monthly)'),
     ],
   },
   {

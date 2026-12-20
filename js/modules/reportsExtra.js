@@ -9,6 +9,7 @@
 import { statementEntries, buildStatement } from './partyStatementCalc.js?v=1.0.0';
 import { planVsActual } from './sitePlanCalc.js?v=1.0.0';
 import { woProgress } from './workOrderCalc.js?v=1.0.0';
+import { monthSummary } from './staffAttendanceCalc.js?v=1.0.0';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const r2 = v => Math.round(N(v) * 100) / 100;
@@ -31,6 +32,7 @@ const projName = (S, id) => nameOf(S, 'projects', id);
 export const EXTRA_FILTERS = {
   subcon_summary: ['dateRange', 'project'], work_order_register: ['dateRange', 'project'], subcon_daily_log: ['dateRange', 'project'],
   plan_vs_actual: ['project'], issue_delay_register: ['dateRange', 'project'], tools_issued: ['project'], ppe_issued: ['dateRange', 'project'],
+  staff_attendance_monthly: ['dateRange', 'project'],
 };
 
 const BUILD = {
@@ -109,6 +111,21 @@ const BUILD = {
       date: x.date, worker: nameOf(S, 'labourMaster', x.labourId), items: (x.items || []).map(i => `${i.name}${N(i.qty) > 1 ? ' ×' + i.qty : ''}${i.size ? ' (' + i.size + ')' : ''}`).join(', '), value: N(x.totalValue), status: x.returned ? 'Returned' : 'Issued', returned: x.returnedDate || '',
     }));
     return { columns: [col('date', 'Issued On', 'date'), col('worker', 'Worker'), col('items', 'Items'), col('value', 'Value', 'currency'), col('status', 'Status', 'badge'), col('returned', 'Returned On', 'date')], rows, aggregateRow: { value: sum(rows, 'value') }, kpis: { issues: rows.length, not_returned: rows.filter(r => r.status === 'Issued').length, value_out: sum(rows.filter(r => r.status === 'Issued'), 'value') } };
+  },
+  staff_attendance_monthly(S, p) {
+    // One calendar month: the month of the "From" date (else this month). Staff come from the
+    // device's (already privacy-scoped) list; a site filter keeps staff assigned to that site.
+    const from = (p.dateRange || {}).start || new Date().toISOString().slice(0, 10);
+    const month = from.slice(0, 7);
+    const pid = (p.filters || {}).projectId || (p.filters || {}).siteId || '';
+    const vis = p.staffVisible || null;                       // Set of staff ids this user may see (null = all)
+    const staff = (S.staffMaster || []).filter(s => s.active !== false && (!pid || (s.siteIds || [s.projectId]).includes(pid)))
+      .filter(s => !vis || vis.has(s.id));
+    const rows = monthSummary({ staff, punches: S.staffPunches || [], leaves: S.staffLeaves || [], month, S })
+      .map(r => ({ ...r, month })).sort((a, b) => a.name.localeCompare(b.name));
+    const cols = [col('name', 'Staff'), col('designation', 'Designation'), col('present', 'Present', 'number'), col('late', 'Late', 'number'), col('half', 'Half Day', 'number'), col('absent', 'Absent', 'number'), col('leave', 'Leave', 'number'), col('hours', 'Total Hours', 'number'), col('pending', 'Pending Approval', 'number')];
+    const agg = {}; ['present', 'late', 'half', 'absent', 'leave', 'hours', 'pending'].forEach(k => { agg[k] = Math.round(sum(rows, k) * 100) / 100; });
+    return { columns: cols, rows, aggregateRow: agg, kpis: { month, staff: rows.length, days_present: agg.present || 0, late_marks: agg.late || 0, total_hours: agg.hours || 0 } };
   },
 };
 
