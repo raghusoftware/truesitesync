@@ -117,20 +117,29 @@ const COLORS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#ffffff', '#111827'
 let _mk = null;
 window._fmMark = async key => {
   const p = _photos.find(x => x.key === key); const u = p && await _url(p); if (!u) { showToast('Photo not available offline', 'error'); return; }
+  closeFormModal();
+  markupImage(u, photo => {
+    arr('sitePhotos').push({ id: uid('sph'), projectId: pid(), date: today(), at: new Date().toISOString(), photo, markupOf: p.key,
+      caption: `Marked up: ${p.caption || SOURCES[p.source]}`.slice(0, 160), locationId: p.locationId || '', by: who() });
+    saveAllData(); _src = 'all'; _re(); showToast('Marked copy saved', 'success');
+  });
+};
+/** Full-screen markup (pen, arrow, box, text, colours, undo) over an image URL or data URL.
+ *  onSave(jpegDataUrl) runs when the user saves; the original is never changed. */
+export function markupImage(u, onSave, { saveLabel = 'Save marked copy' } = {}) {
   const img = new Image(); img.crossOrigin = 'anonymous';
   img.onerror = () => showToast('Could not open the photo for markup', 'error');
   img.onload = () => {
-    closeFormModal();
-    const W = Math.min(img.naturalWidth, 1400), H = Math.round(img.naturalHeight * W / img.naturalWidth);
+    const W = Math.min(img.naturalWidth, 1600), H = Math.round(img.naturalHeight * W / img.naturalWidth);
     const ov = document.createElement('div'); ov.id = 'fmMarkup'; ov.className = 'fm-mk'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Mark up photo');
     ov.innerHTML = `<div class="fm-mk-bar">
         ${[['pen', '✎ Pen'], ['arrow', '➜ Arrow'], ['box', '▭ Box'], ['text', 'T Text']].map(([k, l]) => `<button type="button" data-tool="${k}" class="${k === 'pen' ? 'on' : ''}">${l}</button>`).join('')}
         <span class="fm-mk-cols">${COLORS.map((c, i) => `<button type="button" data-col="${c}" aria-label="Colour ${i + 1}" style="background:${c}" class="${i === 0 ? 'on' : ''}"></button>`).join('')}</span>
       </div><div class="fm-mk-wrap"><canvas width="${W}" height="${H}"></canvas></div>
-      <div class="fm-mk-bar"><button type="button" data-act="undo">↶ Undo</button><button type="button" data-act="cancel">Cancel</button><button type="button" data-act="save" class="sp-btn">Save marked copy</button></div>`;
+      <div class="fm-mk-bar"><button type="button" data-act="undo">↶ Undo</button><button type="button" data-act="cancel">Cancel</button><button type="button" data-act="save" class="sp-btn">${esc(saveLabel)}</button></div>`;
     document.body.appendChild(ov);
     const cv = ov.querySelector('canvas'), ctx = cv.getContext('2d');
-    _mk = { p, img, W, H, cv, ctx, tool: 'pen', col: COLORS[0], ops: [], cur: null };
+    _mk = { onSave, img, W, H, cv, ctx, tool: 'pen', col: COLORS[0], ops: [], cur: null };
     _mkDraw();
     ov.addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) return;
@@ -151,7 +160,8 @@ window._fmMark = async key => {
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   };
   img.src = u;
-};
+}
+window.markupImage = markupImage;
 function _mkDraw() {
   const { ctx, img, W, H, ops, cur } = _mk; ctx.drawImage(img, 0, 0, W, H);
   const lw = Math.max(3, W / 220);
@@ -172,11 +182,8 @@ function _mkDraw() {
 }
 function _mkSave() {
   if (!_mk.ops.length) { showToast('Draw something first', 'info'); return; }
-  let photo; try { photo = _mk.cv.toDataURL('image/jpeg', 0.85); } catch { showToast('This photo can’t be marked up (browser blocked it)', 'error'); return; }
-  const p = _mk.p;
-  arr('sitePhotos').push({ id: uid('sph'), projectId: pid(), date: today(), at: new Date().toISOString(), photo, markupOf: p.key,
-    caption: `Marked up: ${p.caption || SOURCES[p.source]}`.slice(0, 160), locationId: p.locationId || '', by: who() });
-  saveAllData(); document.getElementById('fmMarkup')?.remove(); _mk = null; _src = 'all'; _re(); showToast('Marked copy saved', 'success');
+  let photo; try { photo = _mk.cv.toDataURL('image/jpeg', 0.85); } catch { showToast('This image can’t be marked up (browser blocked it)', 'error'); return; }
+  const fn = _mk.onSave; document.getElementById('fmMarkup')?.remove(); _mk = null; fn?.(photo);
 }
 
 // ── QR codes ─────────────────────────────────────────────────────────────────
@@ -203,7 +210,7 @@ function _qrView() {
 window._fmAll = k => { const bs = [...document.querySelectorAll(`#phRoot input[data-qr="${k}"]`)]; const on = bs.some(b => !b.checked); bs.forEach(b => { b.checked = on; }); };
 
 let _qrLib = null;
-const _qr = async () => (_qrLib ||= (await import('/js/vendor/qrcode.mjs')).default);
+const _qr = async () => (_qrLib ||= (await import(new URL('../vendor/qrcode.mjs', import.meta.url).href)).default);
 
 window._fmPdf = async () => {
   const picked = [...document.querySelectorAll('#phRoot input[data-qr]:checked')].map(b => ({ k: b.dataset.qr, id: b.value }));

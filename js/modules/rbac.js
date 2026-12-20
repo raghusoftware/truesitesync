@@ -50,6 +50,7 @@ export const ACCESS_MODULES = [
   { id: 'inspectApproveAction', label: 'Approve / Reject Inspections', group: 'Project' },
   { id: 'siteActionsView', label: 'Instructions & Actions (site instructions, minutes, action tracker)', group: 'Project' },
   { id: 'photosView', label: 'Site Photos & QR (gallery, markup, QR stickers, scan)', group: 'Project' },
+  { id: 'docControlView', label: 'Document Control (drawing register, revisions, RFIs, submittals, transmittals, handover)', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -336,6 +337,12 @@ export function initRBAC() {
   if (!state.rbacFlags.photosGrantV1) {
     Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('photosView')) r.permissions.push('photosView'); });
     state.rbacFlags.photosGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Document Control — site and office roles see current drawings and acknowledge revisions.
+  if (!state.rbacFlags.docControlGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('docControlView')) r.permissions.push('docControlView'); });
+    state.rbacFlags.docControlGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A
