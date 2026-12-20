@@ -19,9 +19,11 @@
 import { state, saveAllData, keepOnly } from './state.js';
 import { showToast, getCurrencySymbol, getPdfCurrency, getCompanyHeaderForPDF, mobileSavePDF } from './utils.js';
 import { openFormModal, closeFormModal, FS_INPUT, FS_LABEL } from './formHelpers.js';
-import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals, nbCode, isNonBoq, lineQty, measureQty, fieldLedger, itemKey as itemKeyOf } from './pieceRateCalc.js?v=1.1.0';
-import { nextPayDay, addDays } from './cashForecast.js?v=2.0.2';
-import { projectWos, woCardHtml, syncRates } from './workOrders.js?v=1.0.1';
+import { rateFor, priceLogs, unbilledLogs, draftBillLines, billSettlement, boqLabourReport, reportTotals, nbCode, isNonBoq, lineQty, measureQty, fieldLedger, itemKey as itemKeyOf } from './pieceRateCalc.js?v=1.2.0';
+import { billDeductions, netOf, certifyLines, payableOf } from './subconCalc.js?v=1.0.0';
+import { contractorContext, accountsView } from './subconAccount.js?v=1.0.0';
+import { nextPayDay, addDays } from './cashForecast.js?v=2.0.3';
+import { projectWos, woCardHtml, syncRates } from './workOrders.js?v=1.0.2';
 import { loggableLines, nextWoNo, rateIdFor, isLoggable, woTotals, defaultPayment, defaultTerms } from './workOrderCalc.js?v=1.0.0';
 
 const N = v => parseFloat(v) || 0;
@@ -53,12 +55,12 @@ const logs = () => priceLogs(mine('workMeasurements'), rates());
 const nextNo = (list, key, prefix) => prefix + String(list.reduce((m, x) => Math.max(m, parseInt(String(x[key] || '').replace(/\D/g, ''), 10) || 0), 0) + 1).padStart(3, '0');
 
 let _tab = 'orders';
-const TABS = [['orders', '📋 Work Orders'], ['logs', '📏 Daily Logs'], ['bills', '🧾 Labour Bills'], ['report', '📊 BOQ Cost']];
+const TABS = [['orders', '📋 Work Orders'], ['logs', '📏 Daily Logs'], ['bills', '🧾 Labour Bills'], ['report', '📊 BOQ Cost'], ['acct', '📒 Accounts']];
 
 window._prTab = function (tab) {
   _tab = { rates: 'orders', measure: 'logs', approve: 'bills', payout: 'bills' }[tab] || tab || 'orders';
   const host = document.getElementById('labourSecPiecerate'); if (!host) return;
-  const body = _tab === 'logs' ? _logsView() : _tab === 'bills' ? _billsView() : _tab === 'report' ? _reportView() : _ordersView();
+  const body = _tab === 'acct' ? accountsView() : _tab === 'logs' ? _logsView() : _tab === 'bills' ? _billsView() : _tab === 'report' ? _reportView() : _ordersView();
   host.innerHTML = `<div class="prw">
     <div class="prw-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${_tab === k}" class="${_tab === k ? 'on' : ''}" onclick="window._prTab('${k}')">${l}</button>`).join('')}</div>
     ${body}</div>`;
@@ -348,7 +350,8 @@ function _billsView() {
     ${_fieldPanel()}
     ${ready.length ? `<div class="prw-ready">${ready.map(([g, v]) => `<button type="button" onclick="window._prBillForm('${g}')"><b>${esc(gangName(g))}</b><span>${money(v)} unbilled work</span></button>`).join('')}</div>` : ''}
     ${bills.map(b => `<section class="prw-card bill">
-      <header><div><b>${esc(b.billNo)} · ${esc(gangName(b.gangId))}</b><small>${esc(b.from)} → ${esc(b.to)} · ${(b.lines || []).length} item${(b.lines || []).length === 1 ? '' : 's'}</small></div><div class="prw-amt">${money(b.gross)}</div></header>
+      <header><div><b>${esc(b.billNo)} · ${esc(gangName(b.gangId))}</b><small>${b.type === 'final' ? 'Final settlement · ' : ''}${esc(b.from)} → ${esc(b.to)} · ${(b.lines || []).length} item${(b.lines || []).length === 1 ? '' : 's'}</small></div><div class="prw-amt">${money(payableOf(b))}${b.net != null && b.net !== b.gross ? `<small>gross ${money(b.gross)}</small>` : ''}</div></header>
+      ${b.deductions && b.net !== b.gross ? `<p class="prw-hint">${[['retention', 'Retention'], ['advance', 'Advance'], ['material', 'Material'], ['tds', 'TDS'], ['other', 'Other']].filter(([k]) => N(b.deductions[k])).map(([k, l]) => `${l} ${money(b.deductions[k])}`).join(' · ')}</p>` : ''}
       <div class="prw-bill-f">${chip(b)}<span class="prw-acts">
         ${b.status === 'draft' ? `<button type="button" class="prw-btn sm" onclick="window._prBillApprove('${b.id}')">Approve</button>` : ''}
         ${b.status === 'approved' && settled[b.id]?.open > 0 ? `<button type="button" class="prw-btn sm" onclick="window._prBillPay('${b.id}')">Pay ${money(settled[b.id].open)}</button>` : ''}
@@ -406,44 +409,81 @@ window._prBillForm = function (gangId, fromDate) {
     <div><label style="${FS_LABEL}">From</label><input id="prbFrom" type="date" value="${from}" style="${FS_INPUT}" onchange="window._prBillPreview()"></div>
     <div><label style="${FS_LABEL}">To</label><input id="prbTo" type="date" value="${today()}" style="${FS_INPUT}" onchange="window._prBillPreview()"></div>
     <div id="prbPreview" style="grid-column:1/-1"></div>`,
-    { grid: 2, width: 620, onSave: 'window._prBillSave()', saveLabel: 'Approve bill' });
+    { grid: 2, width: 680, onSave: 'window._prBillSave()', saveLabel: 'Certify & approve' });
   window._prBillPreview();
 };
 function _billDraft() {
   const v = id => document.getElementById(id)?.value || '';
   const gangId = v('prbGang'), from = v('prbFrom'), to = v('prbTo');
   const pending = unbilledLogs(logs(), gangId, from, to);
-  return { gangId, from, to, pending, lines: draftBillLines(pending, rates()), unpriced: pending.filter(m => !m.rateId) };
+  const lines = draftBillLines(pending, rates()).map((l, i) => ({ ...l, key: 'l' + i }));
+  return { gangId, from, to, pending, lines, unpriced: pending.filter(m => !m.rateId) };
 }
+/** Certified lines + deductions as currently entered in the bill form. */
+function _billFinal(d) {
+  const cq = {}; document.querySelectorAll('#prbPreview input[data-cq]').forEach(i => { cq[i.dataset.cq] = i.value; });
+  const lines = certifyLines(d.lines, cq), gross = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100;
+  const ded = {}; ['retention', 'advance', 'material', 'tds', 'other'].forEach(k => { ded[k] = Math.max(0, N(document.getElementById('prbD_' + k)?.value)); });
+  ded.otherNote = document.getElementById('prbD_note')?.value?.trim() || '';
+  return { lines, gross, deductions: ded, net: netOf(gross, ded) };
+}
+window._prBillRecalc = function (resuggest) {
+  const d = _billDraft(); if (!d.lines.length) return;
+  if (resuggest) {   // certified quantities changed → suggest deductions again for the new gross
+    const { gross } = _billFinal(d), c = contractorContext(d.gangId);
+    const s = billDeductions({ gross, wo: c.wo, prior: c.bills, advanceGiven: c.advanceGiven, materialPending: c.materialPending, tdsPct: c.tdsPct });
+    ['retention', 'advance', 'material', 'tds'].forEach(k => { const el = document.getElementById('prbD_' + k); if (el) el.value = s[k]; });
+  }
+  const f = _billFinal(d);
+  const g = document.getElementById('prbGross'); if (g) g.textContent = money(f.gross);
+  const n = document.getElementById('prbNet'); if (n) n.textContent = money(f.net);
+  d.lines.forEach(l => { const el = document.getElementById('prbAmt_' + l.key); const q = document.querySelector(`#prbPreview input[data-cq="${l.key}"]`); if (el && q) el.textContent = money(Math.max(0, N(q.value)) * l.rate); });
+};
 window._prBillPreview = function () {
   const d = _billDraft(), box = document.getElementById('prbPreview'); if (!box) return;
   const gross = d.lines.reduce((s, l) => s + l.amount, 0);
-  box.innerHTML = d.lines.length ? `<table class="prw-table"><thead><tr><th>BOQ item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
-      ${d.lines.map(l => `<tr><td><b>${isNonBoq(l.boqCode) ? 'Non-BOQ' : esc(l.boqCode)}</b> ${esc(l.description)}<small>${l.logIds.length} log${l.logIds.length === 1 ? '' : 's'}</small></td><td>${qtyF(l.qty)} ${esc(l.uom)}</td><td>${money(l.rate)}</td><td><b>${money(l.amount)}</b></td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="3">Bill total</td><td><b>${money(gross)}</b></td></tr></tfoot></table>
+  const c = d.lines.length ? contractorContext(d.gangId) : null;
+  const sug = c ? billDeductions({ gross, wo: c.wo, prior: c.bills, advanceGiven: c.advanceGiven, materialPending: c.materialPending, tdsPct: c.tdsPct }) : {};
+  const dIn = (k, l, hint) => `<label class="prb-d"><span>${l}${hint ? `<small>${hint}</small>` : ''}</span><input id="prbD_${k}" type="number" min="0" step="any" value="${N(sug[k])}" oninput="window._prBillRecalc()"></label>`;
+  const p = c?.wo?.payment || {};
+  box.innerHTML = d.lines.length ? `<table class="prw-table"><thead><tr><th>BOQ item</th><th>Claimed</th><th>Certified</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
+      ${d.lines.map(l => `<tr><td><b>${isNonBoq(l.boqCode) ? 'Non-BOQ' : esc(l.boqCode)}</b> ${esc(l.description)}<small>${l.logIds.length} log${l.logIds.length === 1 ? '' : 's'}</small></td><td>${qtyF(l.qty)} ${esc(l.uom)}</td>
+        <td><input class="prb-cq" type="number" min="0" step="any" data-cq="${l.key}" value="${l.qty}" aria-label="Certified quantity" oninput="window._prBillRecalc(true)"></td><td>${money(l.rate)}</td><td><b id="prbAmt_${l.key}">${money(l.amount)}</b></td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="4">Gross (certified)</td><td><b id="prbGross">${money(gross)}</b></td></tr></tfoot></table>
+      <div class="prb-ded"><b>Deductions</b>${c?.wo ? `<small>from ${esc(c.wo.woNo)} payment conditions</small>` : '<small>no work order — enter any deductions by hand</small>'}
+        ${dIn('retention', 'Retention', N(p.retentionPct) ? `${N(p.retentionPct)}%${N(p.retentionCapPct) ? `, cap ${N(p.retentionCapPct)}% of WO` : ''}` : '')}
+        ${dIn('advance', 'Advance recovery', c?.advanceGiven ? `${money(c.advanceGiven)} advance paid` : '')}
+        ${dIn('material', 'Material recovery', c?.materialPending ? `${money(c.materialPending)} excess material` : '')}
+        ${dIn('tds', 'TDS', c?.tdsPct ? `${c.tdsPct}%` : '')}
+        ${dIn('other', 'Other (penalty, damage…)', '')}
+        <label class="prb-d"><span>Reason for other</span><input id="prbD_note" type="text" maxlength="80"></label>
+        <div class="prb-net">Net payable <b id="prbNet">${money(sug.net ?? gross)}</b></div></div>
       ${d.unpriced.length ? `<p class="prw-hint warn">${d.unpriced.length} log${d.unpriced.length === 1 ? ' has' : 's have'} no rate for this sub contractor and ${d.unpriced.length === 1 ? 'is' : 'are'} left out — add the item to a work order.</p>` : ''}
-      <p class="prw-hint">Approving makes it payable on ${esc(nextPayDay(today(), payDay()))} (your labour pay day) and locks these logs. <button type="button" class="prw-link" onclick="window._prBillSave(true)">Save as draft instead</button></p>`
+      <p class="prw-hint">Certify &amp; approve records you as certifier, makes the net payable on ${esc(nextPayDay(today(), payDay()))} (your labour pay day) and locks these logs. <button type="button" class="prw-link" onclick="window._prBillSave(true)">Save as draft instead</button></p>`
     : `<div class="prw-empty"><b>Nothing to bill</b><span>No unbilled, priced work for this sub contractor in these dates.</span></div>`;
 };
 window._prBillSave = function (asDraft) {
   const d = _billDraft();
   if (!d.lines.length) { showToast('Nothing to bill in this period', 'error'); return; }
+  const f = _billFinal(d);
+  if (f.net < 0) { showToast('Deductions are more than the bill — reduce them', 'error'); return; }
   const id = 'lb_' + Date.now();
-  const bill = window.stampCreate({ id, billNo: nextNo(mine('labourBills'), 'billNo', 'LB-'), projectId: pid(), gangId: d.gangId, from: d.from, to: d.to, date: today(), status: 'draft',
-    lines: d.lines.map(({ logIds, ...l }) => ({ ...l, logIds })), gross: Math.round(d.lines.reduce((s, l) => s + l.amount, 0) * 100) / 100 });
+  const bill = window.stampCreate({ id, billNo: nextNo(mine('labourBills').filter(b => b.type !== 'final'), 'billNo', 'LB-'), projectId: pid(), gangId: d.gangId, from: d.from, to: d.to, date: today(), status: 'draft',
+    lines: f.lines, gross: f.gross, deductions: f.deductions, net: f.net, woId: contractorContext(d.gangId).wo?.id || '' });
+  if (!asDraft) { bill.certifiedBy = who(); bill.certifiedAt = new Date().toISOString(); }
   arr('labourBills').push(bill);
   const ids = new Set(d.lines.flatMap(l => l.logIds));
   arr('workMeasurements').forEach(m => { if (ids.has(m.id)) { m.billId = id; if (!m.rateId) m.rateId = d.pending.find(x => x.id === m.id)?.rateId || ''; } });
   if (!asDraft) _approve(bill);
   saveAllData(); closeFormModal();
-  showToast(`${bill.billNo} ${asDraft ? 'saved as draft' : 'approved'} — ${money(bill.gross)}`, 'success'); _tab = 'bills'; rerender();
+  showToast(`${bill.billNo} ${asDraft ? 'saved as draft' : 'certified & approved'} — ${money(bill.net)} net`, 'success'); _tab = 'bills'; rerender();
 };
 function _approve(b) {
   b.status = 'approved'; b.approvedBy = who(); b.approvedAt = new Date().toISOString(); b.dueDate = nextPayDay(today(), payDay());
   const ids = new Set((b.lines || []).flatMap(l => l.logIds || []));
   arr('workMeasurements').forEach(m => { if (ids.has(m.id)) { m.approved = true; m.approvedBy = b.approvedBy; m.approvedAt = b.approvedAt; } });
 }
-window._prBillApprove = function (id) { const b = mine('labourBills').find(x => x.id === id); if (!b) return; _approve(b); saveAllData(); showToast(`${b.billNo} approved — due ${b.dueDate}`, 'success'); rerender(); };
+window._prBillApprove = function (id) { const b = mine('labourBills').find(x => x.id === id); if (!b) return; b.certifiedBy = b.certifiedBy || who(); b.certifiedAt = b.certifiedAt || new Date().toISOString(); _approve(b); saveAllData(); showToast(`${b.billNo} approved — due ${b.dueDate}`, 'success'); rerender(); };
 window._prBillCancel = function (id) {
   const b = mine('labourBills').find(x => x.id === id); if (!b || !confirm(`Cancel ${b.billNo}? Its work goes back to unbilled.`)) return;
   b.status = 'cancelled';
@@ -550,16 +590,20 @@ window._prBillPdf = function (id) {
       .forEach(([l, r]) => { doc.text(l, ml, y); doc.text(r, pw - ml, y, { align: 'right' }); y += 5; });
     doc.autoTable({
       startY: y + 2, theme: 'grid', margin: { left: ml, right: ml },
-      head: [['BOQ item', 'Work', 'Qty', 'Unit', 'Rate', 'Amount']],
-      body: (b.lines || []).map(l => [isNonBoq(l.boqCode) ? 'Non-BOQ' : l.boqCode, l.description, qtyF(l.qty), l.uom, m(l.rate), m(l.amount)]),
-      foot: [['', 'Total', '', '', '', m(b.gross)], ...(s && s.paid ? [['', 'Paid', '', '', '', m(s.paid)], ['', 'Balance due', '', '', '', m(s.open)]] : [])],
+      head: [['BOQ item', 'Work', 'Claimed', 'Certified', 'Unit', 'Rate', 'Amount']],
+      body: (b.lines || []).map(l => [isNonBoq(l.boqCode) ? 'Non-BOQ' : (l.boqCode || ''), l.description, qtyF(l.claimedQty ?? l.qty), qtyF(l.qty), l.uom, m(l.rate), m(l.amount)]),
+      foot: [['', 'Gross', '', '', '', '', m(b.gross)],
+        ...[['retention', 'Less retention'], ['advance', 'Less advance recovery'], ['material', 'Less material recovery'], ['tds', 'Less TDS'], ['other', 'Less other' + (b.deductions?.otherNote ? ` (${b.deductions.otherNote})` : '')]]
+          .filter(([k]) => N(b.deductions?.[k])).map(([k, l]) => ['', l, '', '', '', '', '- ' + m(b.deductions[k])]),
+        ['', 'Net payable', '', '', '', '', m(payableOf(b))],
+        ...(s && s.paid ? [['', 'Paid', '', '', '', '', m(s.paid)], ['', 'Balance due', '', '', '', '', m(s.open)]] : [])],
       styles: { fontSize: 9, cellPadding: 2, lineColor: [203, 213, 225], lineWidth: 0.1 },
       headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }, footStyles: { fillColor: [255, 243, 234], textColor: [15, 23, 42] },
-      columnStyles: { 2: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+      columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
     });
     y = doc.lastAutoTable.finalY + 18;
     doc.setFontSize(8.5); doc.line(ml, y, ml + 60, y); doc.line(pw - ml - 60, y, pw - ml, y);
-    doc.text(`Approved by${b.approvedBy ? ': ' + b.approvedBy : ''}`, ml, y + 4); doc.text('Received by (sub contractor)', pw - ml - 60, y + 4);
+    doc.text(`Certified & approved by${b.approvedBy ? ': ' + (b.certifiedBy || b.approvedBy) : ''}`, ml, y + 4); doc.text('Received by (sub contractor)', pw - ml - 60, y + 4);
     mobileSavePDF(doc, `${b.billNo}-${gangName(b.gangId).replace(/[\\/]/g, '-')}.pdf`);
   } catch (e) { console.error('Labour bill PDF failed:', e); showToast('PDF error: ' + (e.message || e), 'error'); }
 };

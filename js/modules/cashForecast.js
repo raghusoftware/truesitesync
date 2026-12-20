@@ -26,7 +26,7 @@
  *   forecastSummary(buckets)       → lowest point + first shortfall
  */
 
-import { billSettlement } from './pieceRateCalc.js?v=1.0.0';
+import { billSettlement } from './pieceRateCalc.js?v=1.2.0';
 import { cashShare } from './billingRules.js?v=1.0.0';
 
 const N = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };

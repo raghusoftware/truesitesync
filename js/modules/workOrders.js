@@ -14,7 +14,7 @@
 import { state, saveAllData, keepOnly } from './state.js';
 import { showToast, getCurrencySymbol, getPdfCurrency, getCompanyHeaderForPDF, mobileSavePDF, amountToWordsCur } from './utils.js';
 import { openFormModal, closeFormModal, FS_INPUT, FS_LABEL } from './formHelpers.js';
-import { nbCode, isNonBoq, measureQty, rateFor } from './pieceRateCalc.js?v=1.1.0';
+import { nbCode, isNonBoq, measureQty, rateFor } from './pieceRateCalc.js?v=1.2.0';
 import { WO_STATUSES, WORK_TYPES, isLoggable, lineAmount, woTotals, nextWoNo, rateIdFor, woProgress, defaultPayment, defaultTerms, termText, paymentLines, delayLine, providesLine } from './workOrderCalc.js?v=1.0.0';
 
 const N = v => parseFloat(v) || 0;

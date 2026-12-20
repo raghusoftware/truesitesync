@@ -103,7 +103,8 @@ export function draftBillLines(logs, rates) {
 
 /** Money paid to a gang: payout expenses (not tied to the legacy measurement payout) + open advances. */
 export function gangPayments(S, gangId) {
-  const exp = (S.expenses || []).filter(e => e.gangId === gangId && e.category === GANG_PAYOUT && !e.payoutId)
+  // Mobilisation advances (ref "MOB-ADV …") are recovered through bill deductions, not by paying bills.
+  const exp = (S.expenses || []).filter(e => e.gangId === gangId && e.category === GANG_PAYOUT && !e.payoutId && !/^\s*MOB-ADV/i.test(e.ref || ''))
     .map(e => ({ amount: settledAmount(e), ref: e.ref || '', date: e.date }));
   const adv = (S.labourAdvances || []).filter(a => a.labourId === gangId && !a.settled).map(a => ({ amount: N(a.amount), ref: '', date: a.date }));
   return [...exp, ...adv];
@@ -119,7 +120,7 @@ export function billSettlement(bills, S) {
   const byGang = {};
   (bills || []).filter(b => b.status === 'approved').forEach(b => { (byGang[b.gangId] = byGang[b.gangId] || []).push(b); });
   Object.entries(byGang).forEach(([gid, list]) => {
-    const left = {}; list.forEach(b => { left[b.id] = N(b.gross); });
+    const left = {}; list.forEach(b => { left[b.id] = N(b.net ?? b.gross); });   // net after deductions
     let pool = 0;
     gangPayments(S, gid).forEach(p => {
       let a = p.amount;
@@ -129,7 +130,7 @@ export function billSettlement(bills, S) {
     });
     list.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.billNo).localeCompare(String(b.billNo))).forEach(b => {
       const t = Math.min(pool, left[b.id]); pool -= t; left[b.id] -= t;
-      const open = r2(left[b.id]), paid = r2(N(b.gross) - open);
+      const open = r2(left[b.id]), paid = r2(N(b.net ?? b.gross) - open);
       out.push({ ...b, paid, open, state: open <= 0.004 ? 'paid' : paid > 0 ? 'part' : 'unpaid' });
     });
   });

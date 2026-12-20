@@ -17,7 +17,7 @@ import { state, saveAllData } from './state.js';
 import { settledAmount } from './deductions.js';
 import { getCurrencySymbol } from './utils.js';
 import { lockedRetention } from './billingRules.js?v=1.0.0';
-import { forecastItems, bucketize, forecastSummary, wageRunRate, addDays, shortDate, VIEWS } from './cashForecast.js?v=2.0.2';
+import { forecastItems, bucketize, forecastSummary, wageRunRate, addDays, shortDate, VIEWS } from './cashForecast.js?v=2.0.3';
 
 const N = v => parseFloat(v) || 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -18,7 +18,7 @@ import { GST_STATE } from './constants.js?v=1.1.0';
 import { groupByMonth } from './pendingGroups.js?v=1.0.0';
 import { pendingMonthsHTML, mountTaxScope, autoTaxScope, syncTaxScopeFromLines } from './billPickers.js?v=1.0.1';
 import { rulesFor, applyDeductions } from './billingRules.js?v=1.0.0';
-import { openAmounts } from './cashForecast.js?v=2.0.2';
+import { openAmounts } from './cashForecast.js?v=2.0.3';
 import { txCard, txMount } from './txList.js?v=1.1.0';
 import './docExcel.js?v=1.0.0';
 

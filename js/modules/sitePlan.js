@@ -26,7 +26,7 @@
 import { state, saveAllData, keepOnly } from './state.js';
 import { showToast } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
-import { projectWos } from './workOrders.js?v=1.0.1';
+import { projectWos } from './workOrders.js?v=1.0.2';
 import { loggableLines } from './workOrderCalc.js?v=1.0.0';
 import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows, taskTree, leafPreds, leafPredLinks, linkStart, LINK_TYPES, wbsCodes, criticalPath, autoSchedule, planCalDays } from './sitePlanCalc.js?v=1.3.0';
 import { isCurrentUserAdmin, getCurrentUser } from './rbac.js';
