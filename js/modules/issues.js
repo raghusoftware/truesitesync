@@ -106,7 +106,7 @@ export function renderIssues() {
     return;
   }
   if (_area === 'delays') {
-    root.innerHTML = `${_hasSnags() ? _areaSwitch() : ''}<div id="dlRoot"></div>`;
+    root.innerHTML = `${_areaSwitch()}<div id="dlRoot"></div>`;
     window.renderDelayLog?.(document.getElementById('dlRoot'));
     return;
   }
@@ -116,12 +116,10 @@ export function renderIssues() {
   else _renderDashboard(root);
   root.insertAdjacentHTML('afterbegin', _areaSwitch());
 }
-/** Old snag records on this project — only then is the Snags switch shown, so they stay reachable. */
-const _hasSnags = () => _issues().length > 0;
 window._isOpen = function (section) { _section = section; renderIssues(); };
 
 // Two areas on this screen: snags (below) and Delays & Changes (delayLog.js).
-let _area = 'delays';   // Delays & Changes is the main area; Snags only shows when a project already has snags
+let _area = 'delays';   // Delays & Changes is the main area; the Snag list (incomplete / defective work) is the second tab
 window._isArea = a => { _area = a; renderIssues(); };
 window._isAreaNow = () => _area;
 window._isSetArea = a => { _area = a; };
@@ -129,12 +127,12 @@ window._isSetArea = a => { _area = a; };
 window._dlOpen = () => { _area = 'delays'; renderIssues(); };
 function _areaSwitch() {
   const b = (k, l) => `<button type="button" role="tab" aria-selected="${_area === k}" class="is-area${_area === k ? ' on' : ''}" onclick="window._isArea('${k}')">${l}</button>`;
-  return `<div class="is-areas" role="tablist">${b('snags', '🚩 Snags')}${b('delays', '⏱ Delays &amp; Changes')}</div>`;
+  return `<div class="is-areas" role="tablist">${b('delays', '⏱ Delays &amp; Changes')}${b('snags', '🚩 Snag list')}</div>`;
 }
 
 function _toolbar() {
   return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
-      <button onclick="_isOpenForm()" style="padding:9px 16px;background:#1e3a8a;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">+ Add Issue</button>
+      <button onclick="_isOpenForm()" style="padding:9px 16px;background:#1e3a8a;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">+ Add snag</button>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;">
         ${[['dashboard', '&#128202; Dashboard'], ['pending', '&#9203; Pending'], ['delayed', '&#9888;&#65039; Delayed'], ['solved', '&#9989; Solved']]
       .map(([k, l]) => `<button onclick="_isOpen('${k}')" style="padding:7px 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${_section === k ? '#1e3a8a' : '#e2e8f0'};background:${_section === k ? '#1e3a8a' : '#fff'};color:${_section === k ? '#fff' : '#475569'};">${l}</button>`).join('')}

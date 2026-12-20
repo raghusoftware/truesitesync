@@ -70,7 +70,7 @@ import { exportSaleInvoicePDF, printSaleInvoice, shareSaleInvoice, exportSalesLe
 import { renderPettyCash } from './modules/pettyCash.js?v=1.3.0';
 import { renderNotifications } from './modules/notifications.js?v=1.1.0';
 import { initPush } from './modules/push.js?v=1.1.0';
-import { renderIssues } from './modules/issues.js?v=1.3.26';
+import { renderIssues } from './modules/issues.js?v=1.3.27';
 import { renderExecution } from './modules/execution.js?v=1.6.131';
 import './modules/chat.js?v=1.1.1';
 import './modules/projectReport.js?v=1.3.37';
