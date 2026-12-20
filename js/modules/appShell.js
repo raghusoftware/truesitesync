@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.12';
+import * as SC from './shellCalc.js?v=1.0.13';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -320,6 +320,7 @@ export function renderWorkspace() {
       { icon: '👛', label: 'Petty Cash', view: 'pettyCashView' },
       { icon: '🌊', label: 'Cash Flow', view: 'cashFlowView' },
       { icon: '💹', label: 'Cost & Profit', view: 'costProfitView' },
+      { icon: '🧾', label: 'Accounts Desk', view: 'acctDeskView' },
     ]],
     [shop ? 'Shop' : '', [
       { icon: '📦', label: 'Stock', view: 'inventoryView', when: () => shop },

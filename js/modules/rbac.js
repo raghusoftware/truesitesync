@@ -54,6 +54,7 @@ export const ACCESS_MODULES = [
   { id: 'costCtrlView', label: 'Budget & Cost (project budget, cost codes, budget vs actual vs committed, cost to complete)', group: 'Project' },
   { id: 'budgetApproveAction', label: 'Approve Project Budgets', group: 'Project' },
   { id: 'variationsView', label: 'Variations & Claims (VO, change orders, extra items, claims, escalation, deposits)', group: 'Project' },
+  { id: 'acctDeskView', label: 'Accounts Desk (projects P&L, payables ageing, bank reconciliation, GSTR-2B match, Tally export)', group: 'Finance' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -364,6 +365,12 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions) && !r.permissions.includes('variationsView')) r.permissions.push('variationsView');
     });
     state.rbacFlags.variationsGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Accounts Desk for every role that already sees Bank & Cash.
+  if (!state.rbacFlags.acctDeskGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('accountsManagerView') && !r.permissions.includes('acctDeskView')) r.permissions.push('acctDeskView'); });
+    state.rbacFlags.acctDeskGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

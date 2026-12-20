@@ -3496,3 +3496,14 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .vo-pvrow input { min-height: 44px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 8px; width: 100%; box-sizing: border-box; }
 .vo-row { width: 100%; background: none; border: none; border-bottom: 1px solid #f1f5f9; text-align: left; cursor: pointer; }
 .vo-det .pk-tbl { width: 100%; }
+
+/* ── Accounts Desk (accountsDesk.js) ────────────────────────────────────────── */
+#adRoot .cc-tabs { display: flex; overflow-x: auto; }
+#adRoot .cc-tabs .sp-tab { white-space: nowrap; flex: 1 0 auto; padding: 0 12px; }
+#adRoot .pr-actions { margin: 6px 0; }
+.ad-bills { margin-top: 6px; font-size: 12px; }
+.ad-bills div { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 3px 0; border-top: 1px dashed #e2e8f0; }
+.ad-line .pr-actions select { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 10px; max-width: 200px; }
+.ad-line b.neg, .cc-entry b.neg { color: #b91c1c; } .ad-line b.pos { color: #15803d; }
+.ad-gst td { white-space: normal; }
+.cc-prow input { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 8px; text-align: right; width: 150px; }

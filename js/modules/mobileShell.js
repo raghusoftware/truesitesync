@@ -56,7 +56,7 @@ const _childrenOf = {
     'expensesView', 'purchaseAssetsView', 'vendorView',
   ],
   // Finance
-  financeHubView: ['partiesLedgerView', 'accountsManagerView', 'cashFlowView', 'costProfitView'],
+  financeHubView: ['partiesLedgerView', 'accountsManagerView', 'cashFlowView', 'costProfitView', 'acctDeskView'],
   // (Workspace / Master tiles that open a leaf directly come back to their tab — see parentOf)
   // System / masters
   systemHubView: ['itemsMasterView', 'masterData', 'planBillingView', 'settingsView', 'recycleBinView'],

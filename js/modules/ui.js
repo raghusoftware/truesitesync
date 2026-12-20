@@ -1483,6 +1483,7 @@ export function switchView(viewId) {
   if (viewId === 'docControlView') window.renderDocControl?.();
   if (viewId === 'costCtrlView') window.renderCostControl?.();
   if (viewId === 'variationsView') window.renderContractChanges?.();
+  if (viewId === 'acctDeskView') window.renderAccountsDesk?.();
   if (viewId === 'vendorInsightView') window.renderVendorInsight?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
@@ -1537,7 +1538,7 @@ export function switchView(viewId) {
   const _HUBS = {
     salesHubView:    { label: 'Sales',    subs: ['salesLedgerView','saleOrderView','proformaInvoiceView','deliveryChallanView','estimatesView','estimationView','saleReturnView','otherIncomeView','saleFixedAssetsView'] },
     purchaseHubView: { label: 'Purchase', subs: ['purchaseBillsView','expensesView','purchaseOrderView','purchaseReturnView','purchaseAssetsView'] },
-    financeHubView:  { label: 'Finance',  subs: ['paymentsHubView','partiesLedgerView','accountsManagerView','cashFlowView','costProfitView'] },
+    financeHubView:  { label: 'Finance',  subs: ['paymentsHubView','partiesLedgerView','accountsManagerView','cashFlowView','costProfitView','acctDeskView'] },
     systemHubView:   { label: 'System',   subs: ['itemsMasterView','masterData','planBillingView','settingsView','recycleBinView'] },
   };
   let _parentHub = null;
