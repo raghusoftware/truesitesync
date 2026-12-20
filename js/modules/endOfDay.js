@@ -105,25 +105,29 @@ function _progressTab(s) {
     : `<div class="eod-nudge"><span aria-hidden="true">🕘</span><div><b>No attendance logged for ${esc(nice(_date).toLowerCase() === 'today' ? 'today' : nice(_date))}</b><small>The labour count fills itself from attendance — nothing to type here.</small></div>
         <button type="button" class="eod-btn" onclick="window.switchView('labourView');window._openLabourSection?.('markAtt')">Tap to log attendance</button></div>`;
 
-  // 2 · BOQ measurements — grouped by item; lines from this DPR and from measurement sheets.
-  const bq = {}; boqItems().forEach(b => { bq[b.code] = b; });
+  // 2 · Today's work — one list of measurements (Nos × L × B × H). Ticked lines go to the location's
+  //     running measurement sheet → RA bill; the rest are progress only. Sheet lines measured today show too.
   const dims = l => [l.nos, l.l, l.b, l.h].filter(x => N(x)).map(x => fq(x)).join(' × ');
-  const groups = r.groups.map(g => `<details class="eod-grp"><summary>
-      <span class="eod-grp-c">${esc(g.code)}</span>
-      <span class="eod-grp-d">${esc(g.description || bq[g.code]?.description || '')}<small>${g.lines.length} line${g.lines.length === 1 ? '' : 's'}${g.lines.some(l => l.src === 'sheet') ? ' · incl. measurement sheet' : ''}</small></span>
-      <b class="eod-grp-q">${fq(g.qty)} <em>${esc(g.uom || bq[g.code]?.uom || '')}</em></b></summary>
-      <ul class="eod-list">${g.lines.map(l => `<li><div class="eod-li-main"><b>${fq(l.qty)} ${esc(l.uom || g.uom || '')}</b>${dims(l) ? ` <span class="eod-dim">${dims(l)}</span>` : ''}<small>📍 ${esc(l.location || 'General')}${l.src === 'sheet' ? ` · 📏 Sheet ${esc(l.sheetNo || '')}` : ` · ${esc(l.doneBy || 'Own labour')}`}</small></div>
-        ${l.src === 'sheet' ? '<span class="eod-pill">Measurement</span>' : lock ? '<span class="eod-pill ok">DPR</span>' : `<button type="button" class="eod-x" aria-label="Remove line" onclick="window._eodWorkDel('${l.dprId}', ${l.wi})">✕</button>`}</li>`).join('')}</ul></details>`).join('');
-  const boq = (groups ? `<div class="eod-grps">${groups}</div>` : `<div class="eod-empty"><b>No measurements yet</b><span>Anything measured today in the Measurement module shows here automatically.</span></div>`)
-    + (lock ? '' : `<button type="button" class="eod-btn wide" onclick="window._eodWorkSheet()">+ Add measurement</button>`);
-
-  // 3 · Non-BOQ work — vertical cards, photo optional.
-  const nb = r.nonBoq.map(n => `<li class="eod-nb">${n.photoPath || n.photo ? `<span class="eod-nb-ph" data-path="${esc(n.photoPath || '')}" data-b64="${n.photoPath ? '' : esc(n.photo || '')}"></span>` : '<span class="eod-nb-ph none" aria-hidden="true">🧰</span>'}
-      <div class="eod-li-main"><b>${esc(n.description || String(n.code).replace(/^NB:/, ''))}</b>${dims(n) ? ` <span class="eod-dim">${dims(n)}</span>` : ''}<small>📍 ${esc(n.location || 'General')} · ${esc(n.doneBy || 'Own labour')}</small></div>
-      <div class="eod-li-r"><b>${fq(n.qty)} ${esc(n.uom || '')}</b></div>
-      ${lock ? '' : `<button type="button" class="eod-x" aria-label="Remove" onclick="window._eodWorkDel('${n.dprId}', ${s.work.indexOf(n)})">✕</button>`}</li>`).join('');
-  const nonBoq = (nb ? `<ul class="eod-list">${nb}</ul>` : '<p class="eod-hint" style="margin:0 0 10px">Extra or out-of-scope work that is not in the BOQ — debris removal, rework, client-asked changes.</p>')
-    + (lock ? '' : `<button type="button" class="eod-btn wide ghost" onclick="window._eodNbSheet()">+ Log non-BOQ work</button>`);
+  const tasks = window.spTodayTasks?.(_date) || [];
+  const taskBy = {}; tasks.forEach(t => { taskBy[t.id] = t; });
+  const sheetLines = r.groups.flatMap(g => g.lines.filter(l => l.src === 'sheet'));
+  const lines = [...s.work.map((w, wi) => ({ ...w, wi, src: 'dpr' })), ...sheetLines];
+  const byLoc = {}; lines.forEach(l => { const k = l.location || 'General'; (byLoc[k] = byLoc[k] || []).push(l); });
+  const lineHTML = l => {
+    const nb = l.isNonBoq || String(l.code || '').indexOf('NB:') === 0, name = l.description || String(l.code).replace(/^NB:/, '');
+    const ra = l.src === 'sheet' || l.raBill !== false;
+    const pic = l.photoPath || l.photo ? `<span class="eod-nb-ph" data-path="${esc(l.photoPath || '')}" data-b64="${l.photoPath ? '' : esc(l.photo || '')}"></span>` : '';
+    return `<li class="eod-tw">${pic}<div class="eod-li-main"><b>${esc(name)}</b>${dims(l) ? ` <span class="eod-dim">${dims(l)}</span>` : ''}
+        <small>${nb ? 'Non-BOQ' : esc(l.code)}${l.src === 'sheet' ? ` · 📏 Sheet ${esc(l.sheetNo || '')}` : ` · ${esc(l.doneBy || 'Own labour')}`}${l.planActId && taskBy[l.planActId] ? ` · 🗓 ${taskBy[l.planActId].progress}% of plan` : ''}</small>
+        <span class="eod-ra ${ra ? 'on' : ''}">${ra ? '✓ RA bill' : 'Not for billing'}</span></div>
+      <div class="eod-li-r"><b>${fq(l.qty)} ${esc(l.uom || '')}</b></div>
+      ${l.src === 'sheet' || lock ? '' : `<button type="button" class="eod-x" aria-label="Remove" onclick="window._eodWorkDel('${l.dprId}', ${l.wi})">✕</button>`}</li>`;
+  };
+  const pending = tasks.filter(t => !s.work.some(w => w.planActId === t.id));
+  const today = (pending.length && !lock ? `<div class="eod-due"><span>Scheduled today</span><div>${pending.map(t => `<button type="button" class="eod-due-c" onclick="window._eodLog('t:${t.id}')"><b>${esc(t.name)}</b><small>📍 ${esc(t.location)} · ${t.progress}% done</small></button>`).join('')}</div></div>` : '')
+    + (lines.length ? Object.entries(byLoc).map(([loc, ls]) => `<div class="eod-tw-loc"><h4>📍 ${esc(loc)}</h4><ul class="eod-list">${ls.map(lineHTML).join('')}</ul></div>`).join('')
+      : `<div class="eod-empty"><b>Nothing measured yet</b><span>Log what was done today as Nos × L × B × H. Lines ticked for RA bill go to that location's measurement sheet.</span></div>`)
+    + (lock ? '' : `<button type="button" class="eod-btn wide" onclick="window._eodLog()">+ Log work</button>`);
 
   // 4 · Equipment — pulled from Equipment logs; quick insert saves to the master logs.
   const eq = r.equipment.map(m => `<li><span class="eod-eq-ic" aria-hidden="true">🚜</span><div class="eod-li-main"><b>${esc(m.name)}</b><small>${esc(m.regNo || '')}${m.logs > 1 ? `${m.regNo ? ' · ' : ''}${m.logs} logs` : ''}${m.breakdown ? ' · ⚠ breakdown' : ''}</small></div>
@@ -137,8 +141,6 @@ function _progressTab(s) {
     <label class="eod-field">Hindrances / delays<input value="${esc(d?.hindrance || '')}" placeholder="e.g. Rain stopped work 2–4 pm; RMC late" onchange="window._eodNote('hindrance', this.value)"${ro}></label>
     <label class="eod-field">General remarks<textarea rows="2" placeholder="One line for the client report" onchange="window._eodNote('workDone', this.value)"${ro}>${esc(d?.workDone || '')}</textarea></label>`;
 
-  // Planned work (sitePlan.js): Plan vs Actual for each activity scheduled on this day.
-  const plan = window.spDayStep?.(_date, lock);
   // Issues, changes & delays raised on this day (delayLog.js) — a register of its own, so it stays open after submit.
   const dls = (state.delayItems || []).filter(x => x.projectId === state.currentProjectId && x.date === _date);
   const delays = (dls.length ? `<ul class="eod-list">${dls.map(x => `<li role="button" tabindex="0" onclick="window._dlFromDay('${x.id}')" onkeydown="if(event.key==='Enter')this.click()"><div class="eod-li-main"><b>${esc(x.refNo)} · ${esc(x.title)}</b><small>${esc(x.type)} · ${esc(x.reasonCat || '')}${x.initiator ? ' · by ' + esc(x.initiator) : ''}</small></div><div class="eod-li-r"><span class="eod-tag">${esc(x.status || 'Open')}</span></div></li>`).join('')}</ul>`
@@ -147,9 +149,7 @@ function _progressTab(s) {
   let n = 0;
   const steps = [
     _step(++n, w.headcount > 0, 'Labour', w.headcount ? `${w.headcount} on site · synced from attendance` : 'Waiting for attendance', labour),
-    plan ? _step(++n, plan.count > 0 && plan.done === plan.count, 'Planned work · Plan vs Actual', plan.count ? `${plan.done} of ${plan.count} activit${plan.count === 1 ? 'y' : 'ies'} logged` : 'Nothing scheduled today', plan.body) : '',
-    _step(++n, r.groups.length > 0, 'BOQ measurements', r.groups.length ? `${r.groups.length} item${r.groups.length === 1 ? '' : 's'} measured` : 'Nothing measured yet', boq),
-    _step(++n, r.nonBoq.length > 0, 'Non-BOQ work', r.nonBoq.length ? `${r.nonBoq.length} entr${r.nonBoq.length === 1 ? 'y' : 'ies'}` : 'Optional', nonBoq),
+    _step(++n, lines.length > 0, 'Today’s work', lines.length ? `${lines.length} measurement${lines.length === 1 ? '' : 's'} · ${lines.filter(l => l.src === 'sheet' || l.raBill !== false).length} to RA bill` : tasks.length ? `${tasks.length} task${tasks.length === 1 ? '' : 's'} scheduled today` : 'Nothing logged yet', today),
     _step(++n, r.equipment.length > 0, 'Equipment', r.equipment.length ? `${r.equipment.length} machine${r.equipment.length === 1 ? '' : 's'}${r.equipHours ? ` · ${fq(r.equipHours)} h` : ''} · from Equipment logs` : 'Optional', equip),
     _step(++n, !!(d?.weather || d?.workDone || d?.hindrance), 'Site weather & remarks', d?.weather || 'Optional', notes,
       d ? `<button type="button" class="eod-link" onclick="window._exDprForm('${d.id}')">Full DPR</button>` : ''),
@@ -189,92 +189,102 @@ function _resync(d) {
   if (typeof window.mpRecordWork !== 'function') return;
   window.mpClearDpr?.(d.id);
   const byLoc = {}, oh = d.overheads || [];
-  (d.measurements || []).forEach(m => { (byLoc[m.location] = byLoc[m.location] || []).push(m); });
+  (d.measurements || []).filter(m => m.raBill !== false).forEach(m => { (byLoc[m.location] = byLoc[m.location] || []).push(m); });
   const ohLoc = (d.area || Object.keys(byLoc)[0] || 'General').trim() || 'General';
   Object.keys(byLoc).forEach(loc => window.mpRecordWork({ date: d.date, locationId: loc, locationLabel: loc, items: byLoc[loc], overheads: loc === ohLoc ? oh : [], src: 'dpr', dprId: d.id }));
   if (oh.length && !byLoc[ohLoc]) window.mpRecordWork({ date: d.date, locationId: ohLoc, locationLabel: ohLoc, items: [], overheads: oh, src: 'dpr', dprId: d.id });
 }
 window._eodNote = (k, v) => { if (_guard()) return; const d = _dayDpr(true); d[k] = d[k] === v && k === 'weather' ? '' : v; saveAllData(); _re(); };
-window._eodWorkSheet = function () {
-  if (_guard()) return;
-  const boq = boqItems();
-  if (!boq.length) { showToast('This project has no BOQ yet — add the BOQ first', 'error'); return; }
-  const locs = typeof window.mpProjectLocations === 'function' ? window.mpProjectLocations() : [];
-  _sheet('Log work', `
-    <label class="eod-field">BOQ item<select id="ewBoq" onchange="document.getElementById('ewUom').textContent=this.selectedOptions[0]?.dataset.uom||''"><option value="">— Pick the item —</option>${boq.map(b => `<option value="${esc(b.code)}" data-uom="${esc(b.uom)}">${esc(b.code)} — ${esc(b.description)}</option>`).join('')}</select></label>
-    <div class="eod-sec">Measure <span class="eod-sec-n">optional — fills the quantity</span></div>
-    <div class="eod-dims">${['Nos', 'L', 'B', 'H'].map(k => `<label>${k}<input id="ewD${k}" type="number" inputmode="decimal" min="0" step="any" oninput="window._eodDims()"></label>`).join('')}</div>
-    <div class="eod-row2">
-      <label class="eod-field">Quantity<span class="eod-qty"><input id="ewQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="this.dataset.typed=1"><em id="ewUom"></em></span></label>
-      <label class="eod-field">Location<input id="ewLoc" list="ewLocs" placeholder="e.g. Tower B, 3rd floor"><datalist id="ewLocs">${locs.map(l => `<option value="${esc(l.label)}">`).join('')}</datalist></label>
-    </div>
-    <label class="eod-field">Who executed this work?<select id="ewGang">${window.prGangOptions ? window.prGangOptions('') : '<option value="">Own labour</option>'}</select></label>
-    <p class="eod-hint">Tagging a sub contractor bills them at their work-order rate (Sub Contractor → Labour Bills).</p>`,
-    'Save work', 'window._eodWorkSave()');
-};
-window._eodWorkSave = function () {
-  const sel = document.getElementById('ewBoq'), code = sel?.value, qty = N(document.getElementById('ewQty')?.value);
-  if (!code || !(qty > 0)) { showToast('Pick the BOQ item and enter the quantity', 'error'); return; }
-  const b = boqItems().find(x => x.code === code) || {};
-  const d = _dayDpr(true);
-  if (!d.measurements) d.measurements = [];
-  const dv = k => document.getElementById('ewD' + k)?.value || '';
-  d.measurements.push({ location: (document.getElementById('ewLoc')?.value || '').trim() || 'General', code, description: b.description, uom: b.uom, rate: b.rate, qty, nos: dv('Nos'), l: dv('L'), b: dv('B'), h: dv('H'), gangId: document.getElementById('ewGang')?.value || '', isNonBoq: false });
-  _resync(d); saveAllData(); _closeSheet(); showToast(`Logged ${qty} ${b.uom || ''} of ${code}`, 'success'); _re();
-};
 window._eodWorkDel = function (dprId, i) {
   if (_guard()) return;
   const s = daySummary(state, pid(), _date), w = s.work[i]; if (!w) return;
   const d = arr('dailyProgress').find(x => x.id === dprId); if (!d) return;
   const k = (d.measurements || []).findIndex(m => m.code === w.code && N(m.qty) === N(w.qty) && (m.location || '') === (w.location || '') && (m.gangId || '') === (w.gangId || ''));
-  if (k < 0 || !confirm(`Remove ${w.code} · ${w.qty} ${w.uom || ''}?`)) return;
-  d.measurements.splice(k, 1); _resync(d); saveAllData(); _re();
+  if (k < 0 || !confirm(`Remove ${w.description || w.code} · ${w.qty} ${w.uom || ''}?`)) return;
+  d.measurements.splice(k, 1); _planSync(d, w.planActId); _resync(d); saveAllData(); _re();
 };
+/** A planned task's actual for the day = the sum of its measurement lines in today's DPR. */
+function _planSync(d, actId) {
+  if (!actId) return;
+  const q = (d.measurements || []).filter(m => m.planActId === actId).reduce((t, m) => t + N(m.qty), 0);
+  window.spRecordQty?.(actId, _date, Math.round(q * 1000) / 1000);
+}
+
+// ── Log work: one sheet for scheduled tasks, BOQ items and non-BOQ work, always measured ─────────
+let _lw = { tasks: [], boq: [] };
+window._eodLog = function (pre) {
+  if (_guard()) return;
+  const tasks = window.spTodayTasks?.(_date) || [], boq = boqItems();
+  _lw = { tasks, boq };
+  const planLocs = (state.planLocations || []).filter(l => l.projectId === pid()).map(l => l.name);
+  const mpLocs = (typeof window.mpProjectLocations === 'function' ? window.mpProjectLocations() : []).map(l => l.label);
+  const locs = [...new Set([...planLocs, ...mpLocs].filter(Boolean))];
+  _sheet('Log work', `
+    <label class="eod-field">Work<select id="lwWork" onchange="window._eodLwPick()">
+      <option value="">— What was done? —</option>
+      ${tasks.length ? `<optgroup label="Scheduled today">${tasks.map(t => `<option value="t:${esc(t.id)}">${esc(t.name)} · ${esc(t.location)}</option>`).join('')}</optgroup>` : ''}
+      ${boq.length ? `<optgroup label="BOQ items">${boq.map(b => `<option value="b:${esc(b.code)}">${esc(b.code)} — ${esc(String(b.description).slice(0, 80))}</option>`).join('')}</optgroup>` : ''}
+      <optgroup label="Other"><option value="n:">Non-BOQ / extra work…</option></optgroup></select></label>
+    <label class="eod-field" id="lwDescF" hidden>Describe the work<input id="lwDesc" placeholder="e.g. Debris removal, rework of plaster" autocomplete="off"></label>
+    <div class="eod-sec">Measurement</div>
+    <div class="eod-dims">${['Nos', 'L', 'B', 'H'].map(k => `<label>${k}<input id="lwD${k}" type="number" inputmode="decimal" min="0" step="any" enterkeyhint="next" oninput="window._eodDims('lw')"></label>`).join('')}</div>
+    <div class="eod-row2">
+      <label class="eod-field">Quantity<span class="eod-qty"><input id="lwQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="this.dataset.typed=1"><em id="lwUomT"></em></span></label>
+      <label class="eod-field" id="lwUomF" hidden>Unit<input id="lwUom" list="lwUoms" placeholder="Nos"><datalist id="lwUoms">${UOMS.map(u => `<option value="${u}">`).join('')}</datalist></label>
+      <label class="eod-field">Location<input id="lwLoc" list="lwLocs" placeholder="e.g. Block A · Ground floor"><datalist id="lwLocs">${locs.map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    </div>
+    <label class="eod-field">Done by<select id="lwGang">${window.prGangOptions ? window.prGangOptions('') : '<option value="">Own labour</option>'}</select></label>
+    <label class="eod-tick"><input type="checkbox" id="lwRa" checked onchange="window._eodLwRaNote()"><span><b>Add to RA bill</b><small id="lwRaN">Goes to this location’s measurement sheet and is billed in the next RA bill.</small></span></label>
+    ${_photoField(1)}`, 'Save', 'window._eodLwSave()');
+  const sel = document.getElementById('lwWork');
+  if (pre && sel) { sel.value = pre; window._eodLwPick(); setTimeout(() => document.getElementById('lwDNos')?.focus(), 60); }
+};
+window._eodLwPick = function () {
+  const v = document.getElementById('lwWork')?.value || '', kind = v.slice(0, 2), id = v.slice(2);
+  const t = kind === 't:' ? _lw.tasks.find(x => x.id === id) : null, b = kind === 'b:' ? _lw.boq.find(x => x.code === id) : t?.boqCode ? _lw.boq.find(x => x.code === t.boqCode) : null;
+  const nb = kind === 'n:' || (t && !t.boqCode);
+  document.getElementById('lwDescF').hidden = kind !== 'n:';
+  document.getElementById('lwUomF').hidden = !nb;
+  const unit = b?.uom || t?.unit || '';
+  document.getElementById('lwUomT').textContent = nb ? '' : unit;
+  if (nb && t && !document.getElementById('lwUom').value) document.getElementById('lwUom').value = unit;
+  if (t) { document.getElementById('lwLoc').value = t.location || document.getElementById('lwLoc').value; const g = document.getElementById('lwGang'); if (g && t.gangId) g.value = t.gangId; }
+  document.getElementById('lwRa').checked = !nb;   // BOQ work is billed; non-BOQ only if you tick it
+  window._eodLwRaNote();
+  if (kind === 'n:') setTimeout(() => document.getElementById('lwDesc')?.focus(), 30);
+};
+window._eodLwRaNote = function () {
+  const on = document.getElementById('lwRa')?.checked, el = document.getElementById('lwRaN'); if (!el) return;
+  el.textContent = on ? 'Goes to this location’s measurement sheet and is billed in the next RA bill.' : 'Progress only — kept in the daily report, not billed to the client.';
+};
+window._eodLwSave = function () {
+  const v = document.getElementById('lwWork')?.value || '', kind = v.slice(0, 2), id = v.slice(2);
+  const qty = N(document.getElementById('lwQty')?.value), val = k => (document.getElementById(k)?.value || '').trim();
+  if (!kind) { showToast('Pick what was done', 'error'); return; }
+  if (!(qty > 0)) { showToast('Enter the measurement (Nos × L × B × H) or the quantity', 'error'); document.getElementById('lwDNos')?.focus(); return; }
+  if (_photos.some(p => p.uploading)) { showToast('Photo still uploading — one moment', 'info'); return; }
+  const t = kind === 't:' ? _lw.tasks.find(x => x.id === id) : null;
+  const b = kind === 'b:' ? _lw.boq.find(x => x.code === id) : t?.boqCode ? _lw.boq.find(x => x.code === t.boqCode) : null;
+  let code, description, uom, rate = 0, isNonBoq = false;
+  if (b) { code = b.code; description = b.description; uom = b.uom; rate = b.rate; }
+  else if (t) { code = t.code; description = t.name; uom = val('lwUom') || t.unit; isNonBoq = true; }
+  else { description = val('lwDesc').replace(/\s+/g, ' '); if (!description) { showToast('Describe the non-BOQ work', 'error'); return; } code = 'NB:' + description; uom = val('lwUom'); isNonBoq = true; }
+  const d = _dayDpr(true); if (!d.measurements) d.measurements = [];
+  const ph = _photos[0], dv = k => document.getElementById('lwD' + k)?.value || '';
+  d.measurements.push({ location: val('lwLoc') || t?.location || 'General', code, description, uom, rate, qty, nos: dv('Nos'), l: dv('L'), b: dv('B'), h: dv('H'),
+    gangId: document.getElementById('lwGang')?.value || '', isNonBoq, raBill: !!document.getElementById('lwRa')?.checked, ...(t ? { planActId: t.id } : {}),
+    ...(ph?.path ? { photoPath: ph.path } : ph?.b64 ? { photo: ph.b64 } : {}) });
+  _planSync(d, t?.id); _resync(d); saveAllData(); _closeSheet();
+  showToast(`Logged ${fq(qty)} ${uom || ''} — ${description}${document.getElementById('lwRa') && d.measurements[d.measurements.length - 1].raBill ? ' · to RA bill' : ''}`, 'success'); _re();
+};
+window._eodWorkSheet = () => window._eodLog();
+window._eodNbSheet = () => window._eodLog('n:');
 
 /** Quantity = Nos × L × B × H of whatever is filled, unless the quantity was typed by hand. */
 window._eodDims = function (pre = 'ew') {
   const q = document.getElementById(pre + 'Qty'); if (!q || q.dataset.typed) return;
   const v = ['Nos', 'L', 'B', 'H'].map(k => N(document.getElementById(pre + 'D' + k)?.value)).filter(x => x > 0);
   q.value = v.length ? String(Math.round(v.reduce((a, b) => a * b, 1) * 1000) / 1000) : '';
-};
-
-// Non-BOQ work → a DPR line flagged isNonBoq (same shape the DPR form writes), photo optional.
-window._eodNbSheet = function () {
-  if (_guard()) return;
-  const locs = typeof window.mpProjectLocations === 'function' ? window.mpProjectLocations() : [];
-  // Non-BOQ lines already on a sub contractor's work order — picking one keeps the wording (and the rate) matched.
-  const woNb = [...new Map((state.workItemRates || []).filter(r => r.projectId === pid() && r.status !== 'closed' && String(r.boqCode || '').indexOf('NB:') === 0)
-    .map(r => [String(r.boqCode).toLowerCase(), r])).values()];
-  _sheet('Log non-BOQ work', `
-    <label class="eod-field">What was done?<input id="nbDesc" list="nbWo" placeholder="e.g. Debris removal from Tower B" autocomplete="off" oninput="window._eodNbPick(this.value)">
-      <datalist id="nbWo">${woNb.map(r => `<option value="${esc(r.workCategory || r.boqCode.slice(3))}" data-u="${esc(r.uom || '')}">`).join('')}</datalist></label>
-    <div class="eod-sec">Unit</div>
-    <div class="eod-chips" id="nbUoms">${UOMS.map((u, i) => `<button type="button" class="eod-chip${i === 0 ? ' on' : ''}" data-u="${u}" onclick="document.querySelectorAll('#nbUoms .eod-chip').forEach(b=>b.classList.toggle('on',b===this))">${u}</button>`).join('')}</div>
-    <div class="eod-sec">Measure <span class="eod-sec-n">optional — fills the quantity</span></div>
-    <div class="eod-dims">${['Nos', 'L', 'B', 'H'].map(k => `<label>${k}<input id="nbD${k}" type="number" inputmode="decimal" min="0" step="any" oninput="window._eodDims('nb')"></label>`).join('')}</div>
-    <div class="eod-row2">
-      <label class="eod-field">Quantity<span class="eod-qty"><input id="nbQty" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="this.dataset.typed=1"></span></label>
-      <label class="eod-field">Location<input id="nbLoc" list="nbLocs" placeholder="Optional"><datalist id="nbLocs">${locs.map(l => `<option value="${esc(l.label)}">`).join('')}</datalist></label>
-    </div>
-    <label class="eod-field">Who did it?<select id="nbGang">${window.prGangOptions ? window.prGangOptions('') : '<option value="">Own labour</option>'}</select></label>
-    <p class="eod-hint">Tagged to a sub contractor, it goes to Sub Contractor → Labour Bills → Unbilled Work (From Field).</p>
-    ${_photoField(1)}`, 'Save non-BOQ work', 'window._eodNbSave()');
-  setTimeout(() => document.getElementById('nbDesc')?.focus(), 50);
-};
-/** Picking a work-order line's wording selects its unit too. */
-window._eodNbPick = function (v) {
-  const o = [...(document.getElementById('nbWo')?.options || [])].find(x => x.value.toLowerCase() === String(v).trim().toLowerCase());
-  if (o?.dataset.u) document.querySelectorAll('#nbUoms .eod-chip').forEach(b => b.classList.toggle('on', b.dataset.u === o.dataset.u));
-};
-window._eodNbSave = function () {
-  const desc = (document.getElementById('nbDesc')?.value || '').trim().replace(/\s+/g, ' '), qty = N(document.getElementById('nbQty')?.value);
-  const uom = document.querySelector('#nbUoms .eod-chip.on')?.dataset.u || '';
-  if (!desc || !(qty > 0)) { showToast('Describe the work and enter the quantity', 'error'); return; }
-  if (_photos.some(p => p.uploading)) { showToast('Photo still uploading — one moment', 'info'); return; }
-  const d = _dayDpr(true); if (!d.measurements) d.measurements = [];
-  const ph = _photos[0], dv = k => document.getElementById('nbD' + k)?.value || '';
-  d.measurements.push({ location: (document.getElementById('nbLoc')?.value || '').trim() || 'General', code: 'NB:' + desc, description: desc, uom, rate: 0, qty, nos: dv('Nos'), l: dv('L'), b: dv('B'), h: dv('H'), gangId: document.getElementById('nbGang')?.value || '', isNonBoq: true, ...(ph?.path ? { photoPath: ph.path } : ph?.b64 ? { photo: ph.b64 } : {}) });
-  _resync(d); saveAllData(); _closeSheet(); showToast(`Logged ${qty} ${uom} — ${desc}`, 'success'); _re();
 };
 
 // Equipment usage → saved to the master Equipment logs (meter + service due), so every module sees it.
@@ -330,7 +340,7 @@ window._eodSwipeStart = function (ev) {
 window._eodSubmit = function (swiped) {
   if (_guard()) return;
   const s = daySummary(state, pid(), _date), r = s.report;
-  const gaps = [!s.workforce.headcount && 'no attendance', !r.groups.length && !r.nonBoq.length && 'no work measured'].filter(Boolean);
+  const gaps = [!s.workforce.headcount && 'no attendance', !s.work.length && !r.sheetLines.length && 'no work measured'].filter(Boolean);
   if (gaps.length && !confirm(`Submit with ${gaps.join(' and ')}?`)) { _re(); return; }
   if (!swiped && !gaps.length && !confirm(`Submit the daily report for ${nice(_date)}? It will be locked.`)) return;
   const d = _dayDpr(true), u = (() => { try { return getCurrentUser() || {}; } catch { return {}; } })(), w = s.workforce;

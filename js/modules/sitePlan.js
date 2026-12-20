@@ -580,22 +580,26 @@ export function dayActivities(date) {
   const logged = new Set(arr('planActuals').filter(x => x.projectId === pid() && x.date === date).map(x => x.activityId));
   return acts().filter(a => activeOn(a, date) || logged.has(a.id));
 }
-/** The Daily Report step: { count, done, body } or null when the project has no plan. */
-window.spDayStep = function (date, locked) {
-  if (!locs().length) return null;
-  const list = dayActivities(date);
-  const done = list.filter(a => arr('planActuals').some(x => x.activityId === a.id && x.date === date)).length;
-  const byLoc = {}; list.forEach(a => { (byLoc[a.locationId] = byLoc[a.locationId] || []).push(a); });
-  const body = list.length ? Object.entries(byLoc).map(([lid, as]) => `<div class="sp-day-loc"><h4>📍 ${esc(locById(lid)?.name || '—')}</h4><ul class="eod-list">${as.map(a => {
-      const pva = planVsActual(a, arr('planActuals'), date, hpd());
-      const t = arr('planActuals').find(x => x.activityId === a.id && x.date === date);
-      return `<li class="sp-day-row" role="button" tabindex="0" onclick="window._spActual('${a.id}','${date}')" onkeydown="if(event.key==='Enter')this.click()">
-        <div class="eod-li-main"><b>${esc(a.name)}</b><small>${esc(a.trade || '')} · ${t ? `today ${fq(t.qty)} ${esc(a.unit || '')}` : 'nothing logged today'}${a.assignee?.kind === 'sub' ? ' · ' + esc(gangName(a.assignee.gangId)) : ''}${t?.needsWo ? ' · ⚠ no Work Order' : ''}</small>
-          <div class="sp-prog sm"><i style="width:${pva.progress}%"></i></div></div>
-        <div class="eod-li-r"><span class="sp-badge ${BADGE[pva.status]}">${pva.status}</span><small>${pva.progress}%</small></div></li>`;
-    }).join('')}</ul></div>`).join('')
-    : '<p class="eod-hint" style="margin:0 0 10px">No planned activity runs on this day. Schedule activities in Scheduling.</p>';
-  return { count: list.length, done, body: body + `<button type="button" class="eod-btn wide ghost" onclick="window.switchView('scheduleBuilderView')">Open Scheduling</button>`, locked };
+/** Daily Report → "Today's work": tasks scheduled on this day (schedulable ones only), for the work picker. */
+window.spTodayTasks = function (date) {
+  const tr = _tree();
+  return dayActivities(date).filter(a => tr.isLeaf(a.id)).map(a => {
+    const pva = planVsActual(a, arr('planActuals'), date, hpd()), wl = woLineOf(a);
+    return { id: a.id, name: a.name, unit: a.unit || '', qty: N(a.qty), boqCode: a.boqCode || '', code: a.boqCode || wl?.line.code || 'NB:' + a.name,
+      location: locById(a.locationId)?.name || '', gangId: a.assignee?.kind === 'sub' ? a.assignee.gangId || '' : '', progress: pva.progress, status: pva.status };
+  });
+};
+/** Daily Report measurement lines → this task's actual quantity for the day (one record per task per day).
+ *  The sub contractor's Daily Log comes from the DPR line itself, so an older plan-synced log is removed. */
+window.spRecordQty = function (actId, date, qty) {
+  const a = actById(actId); if (!a) return;
+  const list = arr('planActuals');
+  let t = list.find(x => x.activityId === actId && x.date === date);
+  if (!t && !(N(qty) > 0)) return;
+  if (!t) { t = { id: uid('pa'), projectId: pid(), locationId: a.locationId, activityId: actId, date, labour: [], machinery: [], materials: [] }; window.stampCreate?.(t); list.push(t); }
+  if (t.prLogId) { window.prSyncPlanActual?.({ ...t, qty: 0 }, { ...a, assignee: { kind: 'sub' } }, ''); t.prLogId = ''; t.needsWo = false; }
+  t.qty = N(qty); t.fromDpr = true; t.updatedAt = new Date().toISOString();
+  if (!t.qty && !t.hours && !(t.labour || []).length && !(t.machinery || []).length && !(t.materials || []).length && !t.note) keepOnly('planActuals', x => x.id !== t.id);
 };
 
 /** Log an issue, change or delay for this activity (delayLog.js), project / location / activity filled in. */

@@ -2136,6 +2136,22 @@ button.eod-crew { width: 100%; display: flex; align-items: center; gap: 14px; mi
 .eod-sec-n { text-transform: none; letter-spacing: 0; font-weight: 600; color: #94a3b8; }
 .eod-nb-ph { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; background: #f1f5f9; display: grid; place-items: center; font-size: 20px; }
 .eod-nb-ph img { width: 100%; height: 100%; object-fit: cover; }
+.eod-tw-loc + .eod-tw-loc { margin-top: 8px; }
+.eod-tw-loc h4 { margin: 0 0 2px; font-size: 12px; font-weight: 800; color: var(--mute); text-transform: uppercase; letter-spacing: .4px; }
+.eod-tw .eod-li-main { min-width: 0; }
+.eod-ra { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; background: #f1f5f9; color: #64748b; }
+.eod-ra.on { background: #dcfce7; color: #166534; }
+.eod-due { margin-bottom: 10px; }
+.eod-due > span { display: block; font-size: 12px; font-weight: 800; color: var(--mute); margin-bottom: 6px; }
+.eod-due > div { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.eod-due > div::-webkit-scrollbar { display: none; }
+button.eod-due-c { flex: 0 0 auto; max-width: 240px; min-height: 52px; text-align: left; border: 1px solid #fed7aa; border-left: 4px solid #ea580c; border-radius: 12px; background: #fff7ed; padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.eod-due-c b { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eod-due-c small { font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.eod-tick { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid #dbe1e8; border-radius: 14px; cursor: pointer; }
+.eod-tick input { width: 22px; height: 22px; margin-top: 1px; flex: none; accent-color: #16a34a; }
+.eod-tick b { display: block; font-size: 14px; color: var(--ink); } .eod-tick small { font-size: 12.5px; color: var(--mute); }
+.eod-field[hidden] { display: none; }
 .eod-eq-ic { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; background: #fef3c7; display: grid; place-items: center; font-size: 20px; }
 .eod-swipe { --p: 0; position: relative; height: 62px; border-radius: 999px; background: linear-gradient(90deg, rgba(5,150,105,calc(.12 + var(--p) * .6)), #f1f5f9); border: 1px solid #d1fae5; display: flex; align-items: center; justify-content: center; margin-top: 4px; user-select: none; touch-action: pan-y; }
 .eod-swipe-t { font-size: 15px; font-weight: 800; color: #047857; opacity: calc(1 - var(--p)); }

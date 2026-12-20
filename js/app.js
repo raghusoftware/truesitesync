@@ -71,7 +71,7 @@ import { renderPettyCash } from './modules/pettyCash.js?v=1.3.0';
 import { renderNotifications } from './modules/notifications.js?v=1.1.0';
 import { initPush } from './modules/push.js?v=1.1.0';
 import { renderIssues } from './modules/issues.js?v=1.3.26';
-import { renderExecution } from './modules/execution.js?v=1.6.130';
+import { renderExecution } from './modules/execution.js?v=1.6.131';
 import './modules/chat.js?v=1.1.1';
 import './modules/projectReport.js?v=1.3.37';
 import './modules/financeReports.js?v=1.3.41';
@@ -99,7 +99,7 @@ import { createNewEstimate, closeEstimateEditor, addEstimateRow, saveEstimate, r
 import './modules/estimateFlow.js?v=1.0.4';
 import './modules/estimation.js?v=1.0.6';
 import './modules/executionEngine.js?v=1.6.92';
-import './modules/scheduleBuilder.js?v=1.6.95';
+import './modules/scheduleBuilder.js?v=1.6.96';
 import { renderClientHub, openClientModal, saveClient, renderClientTable, editClient, deleteClient } from './modules/clientHub.js?v=1.6.61';
 import { loadCompanyProfile, saveCompanyProfile, handleLogoUpload, removeCompanyLogo, updateProfilePreview } from './modules/companyProfile.js';
 import { openItemModal, renderItemMasterTable, editItem, renderRawMaterialTable, editRawMaterial, deleteRawMaterial } from './modules/masterData.js';
