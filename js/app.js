@@ -62,7 +62,7 @@ import {
   generateLabourSalary, downloadMusterCard,
   openLabourPaymentModal, saveLabourPayment,
   toggleSidebarDropdown,
-} from './modules/ui.js?v=1.7.64';
+} from './modules/ui.js?v=1.7.65';
 import { exportAbstractPDF, exportDetailedAbstractPDF, exportDetailedAbstractExcel, exportRABillExcel } from './modules/abstractExports.js?v=1.6.75';
 import { exportSimpleMeasurementPdf, exportDetailedMeasurementPdf, exportToExcel, exportDetailedMeasurementExcel } from './modules/measurementExports.js?v=1.8.3';
 import { exportInvoicePDF, exportEstimatePDF } from './modules/invoiceExports.js?v=1.6.29';
@@ -71,7 +71,7 @@ import { renderPettyCash } from './modules/pettyCash.js?v=1.3.0';
 import { renderNotifications } from './modules/notifications.js?v=1.1.0';
 import { initPush } from './modules/push.js?v=1.1.0';
 import { renderIssues } from './modules/issues.js?v=1.3.27';
-import { renderExecution } from './modules/execution.js?v=1.6.131';
+import { renderExecution } from './modules/execution.js?v=1.6.132';
 import './modules/chat.js?v=1.1.1';
 import './modules/projectReport.js?v=1.3.37';
 import './modules/financeReports.js?v=1.3.41';
@@ -83,11 +83,12 @@ import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
 import './modules/labourHome.js?v=1.0.6';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.31';
+import './modules/appShell.js?v=1.0.32';
 import './modules/staffAttendance.js?v=1.0.1';
 import './modules/procurement.js?v=1.0.1';
 import './modules/receiving.js?v=1.0.0';
 import './modules/vendorInsight.js?v=1.0.0';
+import './modules/inspections.js?v=1.0.0';
 import './modules/wps.js?v=1.0.2';
 import './modules/ipc.js?v=1.0.2';
 import './modules/guarantees.js?v=1.0.3';
@@ -102,7 +103,7 @@ import { createNewEstimate, closeEstimateEditor, addEstimateRow, saveEstimate, r
 import './modules/estimateFlow.js?v=1.0.4';
 import './modules/estimation.js?v=1.0.6';
 import './modules/executionEngine.js?v=1.6.92';
-import './modules/scheduleBuilder.js?v=1.6.99';
+import './modules/scheduleBuilder.js?v=1.6.100';
 import { renderClientHub, openClientModal, saveClient, renderClientTable, editClient, deleteClient } from './modules/clientHub.js?v=1.6.61';
 import { loadCompanyProfile, saveCompanyProfile, handleLogoUpload, removeCompanyLogo, updateProfilePreview } from './modules/companyProfile.js';
 import { openItemModal, renderItemMasterTable, editItem, renderRawMaterialTable, editRawMaterial, deleteRawMaterial } from './modules/masterData.js';
@@ -133,7 +134,7 @@ import {
   _ensureRbacUser,
   renderUsersRolesPanel, openUserForm, saveUser, deleteUser, closeUserForm,
   togglePermission, toggleGroupPermissions
-} from './modules/rbac.js?v=1.6.96';
+} from './modules/rbac.js?v=1.6.97';
 import {
   THEMES, getThemeList, getActiveThemeId, setActiveTheme, renderWithTheme,
   getPrintSettings as getPrintSettingsTheme, getMargins, fmtINR, numWords

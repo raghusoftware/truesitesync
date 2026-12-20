@@ -167,9 +167,9 @@ function _planCard(a) {
   return `<article class="sp-card"><div class="sp-card-t"><b>${esc(a.name)}</b><span class="sp-badge ${BADGE[pva.status]}">${pva.status}</span>
       <small>📍 ${esc(l?.name || '—')} · ${esc(a.trade || '')} · 👷 ${esc(userName(s.engineerId) || '—')}</small>
       <small>🗓 ${nice(s.start)} → ${nice(s.finish)} · ${durationLabel(s.days, s.hours)}</small></div>
-    <div class="sp-chips">${_who(a)}${_allocChips(a)}</div>
+    <div class="sp-chips">${_who(a)}${_allocChips(a)}${_holdChip(a)}</div>
     <div class="sp-prog" aria-label="${pva.progress}% done"><i style="width:${pva.progress}%"></i></div><small class="sp-prog-t">${pva.progress}% · ${fq(pva.rows[0].actual)} of ${fq(a.qty)} ${esc(a.unit || '')}</small>
-    <div class="sp-card-a"><button type="button" class="sp-btn" onclick="window._spActual('${a.id}','${today()}')">Log today</button><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${a.id}')">👷 Allocate</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">Reschedule</button></div></article>`;
+    <div class="sp-card-a"><button type="button" class="sp-btn" onclick="window._spActual('${a.id}','${today()}')">Log today</button><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${a.id}')">👷 Allocate</button><button type="button" class="sp-btn ghost" onclick="window._inRequest?.('${a.id}'); window._inTab?.('ins')">🔍 Inspection</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">Reschedule</button></div></article>`;
 }
 
 // ── Planning: locations ─────────────────────────────────────────────────────
@@ -825,4 +825,10 @@ function _resView() {
     ${cl.length ? `<div class="sp-card">${cl.map(c => `<div class="pk-row"><span>${c.kind === 'workers' ? '👷 ' + esc(wName(c.id)) : '🚜 ' + esc(mName(c.id))}<small>${esc(tName(c.a))} ↔ ${esc(tName(c.b))} · ${nice(c.from)} → ${nice(c.to)}</small></span><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${ids.has(c.a) ? c.a : c.b}')">Fix</button></div>`).join('')}</div>` : '<p class="sp-note ok">✓ No worker or machine is booked on two tasks at once.</p>'}
     <h3 class="pk-h">Scheduled without workers${unalloc.length ? ` (${unalloc.length})` : ''}</h3>
     ${unalloc.length ? `<div class="sp-card">${unalloc.map(a => `<div class="pk-row"><span>${esc(a.name)}<small>${nice(a.schedule.start)} → ${nice(a.schedule.finish)} · ${(a.labour || []).filter(l => N(l.count)).map(l => `${fq(l.count)} ${esc(l.type)}`).join(', ')}</small></span><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${a.id}')">Allocate</button></div>`).join('')}</div>` : '<p class="sp-note ok">✓ Every scheduled task with labour has workers allocated.</p>'}`;
+}
+
+/** Hold point chip (inspections.js). */
+function _holdChip(a) {
+  const h = window.inTaskHold?.(a.id); if (!h || h.state === 'none') return '';
+  return h.blocked ? `<span class="sp-chip warn">⛔ On hold · ${esc(h.last.refNo)} ${h.state === 'rejected' ? 'rejected' : 'awaiting'}</span>` : `<span class="sp-chip">✓ ${esc(h.last.refNo)} passed</span>`;
 }

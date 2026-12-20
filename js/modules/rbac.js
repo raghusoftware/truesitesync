@@ -46,6 +46,8 @@ export const ACCESS_MODULES = [
   { id: 'receivingView', label: 'Receiving & Returns (inspection, returns to vendor)', group: 'Purchase' },
   { id: 'vendorInsightView', label: 'Rates & Suppliers (bill matching, rate history, scores)', group: 'Purchase' },
   { id: 'purchaseReturnView', label: 'Purchase Returns', group: 'Purchase' },
+  { id: 'inspectView', label: 'Inspections & Checklists (quality, safety, hold points)', group: 'Project' },
+  { id: 'inspectApproveAction', label: 'Approve / Reject Inspections', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -310,6 +312,16 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions) && !r.permissions.includes('vendorInsightView')) r.permissions.push('vendorInsightView');
     });
     state.rbacFlags.vendorInsightGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Inspections & Checklists for site roles; PMs may also approve inspections.
+  if (!state.rbacFlags.inspectGrantV1) {
+    const grant = { 'Project Manager': ['inspectView', 'inspectApproveAction'], 'Site Supervisor': ['inspectView'], Engineer: ['inspectView'], 'QA/QC Engineer': ['inspectView', 'inspectApproveAction'], 'Safety Officer': ['inspectView'] };
+    Object.entries(grant).forEach(([rn, ids]) => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
+    });
+    state.rbacFlags.inspectGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

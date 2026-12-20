@@ -20,7 +20,7 @@ import { checkPunch, deviceId, distanceM, DEFAULT_RADIUS_M } from './attendanceG
 
 // ── option lists ───────────────────────────────────────────
 import { POUR_ELEMENTS, GRADES, QUALITY_TYPES, SAFETY_TYPES, SEVERITIES, POUR_CHECKS } from './endOfDayCalc.js?v=1.1.0';
-import { renderEndOfDay } from './endOfDay.js?v=1.3.4';
+import { renderEndOfDay } from './endOfDay.js?v=1.3.5';
 
 // ── helpers ────────────────────────────────────────────────
 function _pid() { return state.currentProjectId || null; }

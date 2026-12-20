@@ -3286,3 +3286,28 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .pk-bar span small { color: #94a3b8; margin-left: 4px; }
 .pk-bar i { height: 10px; border-radius: 0 4px 4px 0; background: #f97316; display: block; }
 .pk-bar b { text-align: right; }
+
+/* ── Inspections & checklists (inspections.js) ── */
+.in-safe { gap: 8px; display: flex; flex-direction: column; }
+.in-dots { display: flex; gap: 6px; }
+.in-dots i { flex: 1; text-align: center; font-style: normal; font-size: 11px; font-weight: 700; color: #94a3b8; border-radius: 8px; padding: 6px 0; background: #f1f5f9; }
+.in-dots i.y { background: #dcfce7; color: #166534; } .in-dots i.f { background: #fee2e2; color: #991b1b; }
+.in-items { display: flex; flex-direction: column; gap: 8px; }
+.in-it { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.in-it.fail { border-color: #fca5a5; background: #fef2f2; }
+.in-it p { margin: 0; font-size: 14px; color: #0f172a; font-weight: 600; }
+.in-it p em { color: #dc2626; font-style: normal; } .in-it p small { color: #64748b; font-weight: 400; }
+.in-rs { display: grid; grid-template-columns: repeat(3, 1fr) 52px; gap: 6px; }
+.in-r { min-height: 44px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; font-weight: 700; color: #334155; }
+.in-r.ok.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+.in-r.fail.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+.in-r.na.on { background: #64748b; border-color: #64748b; color: #fff; }
+.in-ph { display: flex; align-items: center; justify-content: center; min-height: 44px; cursor: pointer; }
+.in-note { min-height: 44px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0 10px; font-size: 16px; }
+.in-img { max-width: 100%; border-radius: 10px; }
+.in-ans { font-size: 13px; } .in-ans.ok { color: #166534; } .in-ans.fail { color: #b91c1c; } .in-ans.na { color: #64748b; }
+.in-ti { display: grid; grid-template-columns: 1fr auto auto 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.in-ti > input { min-height: 44px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0 8px; font-size: 16px; min-width: 0; }
+.in-ti label { font-size: 12px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+@media (max-width: 560px) { .in-ti { grid-template-columns: 1fr 1fr 44px; } .in-ti > input { grid-column: 1 / -1; } }
+#insRoot .pr-actions { display: flex; flex-wrap: wrap; gap: 6px; } #insRoot .pr-actions .sp-btn { flex: 1 1 auto; width: auto; min-height: 44px; }

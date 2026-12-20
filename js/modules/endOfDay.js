@@ -124,7 +124,7 @@ function _progressTab(s) {
       ${l.src === 'sheet' || lock ? '' : `<button type="button" class="eod-x" aria-label="Remove" onclick="window._eodWorkDel('${l.dprId}', ${l.wi})">✕</button>`}</li>`;
   };
   const pending = tasks.filter(t => !s.work.some(w => w.planActId === t.id));
-  const today = (pending.length && !lock ? `<div class="eod-due"><span>Scheduled today</span><div>${pending.map(t => `<button type="button" class="eod-due-c" onclick="window._eodLog('t:${t.id}')"><b>${esc(t.name)}</b><small>📍 ${esc(t.location)} · ${t.progress}% done</small></button>`).join('')}</div></div>` : '')
+  const today = (pending.length && !lock ? `<div class="eod-due"><span>Scheduled today</span><div>${pending.map(t => `<button type="button" class="eod-due-c" onclick="window._eodLog('t:${t.id}')"><b>${esc(t.name)}</b><small>📍 ${esc(t.location)} · ${t.progress}% done${window.inTaskHold?.(t.id)?.blocked ? ' · ⛔ On hold' : ''}</small></button>`).join('')}</div></div>` : '')
     + (lines.length ? Object.entries(byLoc).map(([loc, ls]) => `<div class="eod-tw-loc"><h4>📍 ${esc(loc)}</h4><ul class="eod-list">${ls.map(lineHTML).join('')}</ul></div>`).join('')
       : `<div class="eod-empty"><b>Nothing measured yet</b><span>Log what was done today as Nos × L × B × H. Lines ticked for RA bill go to that location's measurement sheet.</span></div>`)
     + (lock ? '' : `<button type="button" class="eod-btn wide" onclick="window._eodLog()">+ Log work</button>`);
@@ -264,6 +264,8 @@ window._eodLwSave = function () {
   if (!(qty > 0)) { showToast('Enter the measurement (Nos × L × B × H) or the quantity', 'error'); document.getElementById('lwDNos')?.focus(); return; }
   if (_photos.some(p => p.uploading)) { showToast('Photo still uploading — one moment', 'info'); return; }
   const t = kind === 't:' ? _lw.tasks.find(x => x.id === id) : null;
+  const hold = t ? window.inTaskHold?.(t.id) : null;
+  if (hold?.blocked && !confirm(`${t.name} is on hold — inspection ${hold.last.refNo} is ${hold.last.status === 'Rejected' ? 'rejected' : 'not approved yet'}. Log work anyway?`)) return;
   const b = kind === 'b:' ? _lw.boq.find(x => x.code === id) : t?.boqCode ? _lw.boq.find(x => x.code === t.boqCode) : null;
   let code, description, uom, rate = 0, isNonBoq = false;
   if (b) { code = b.code; description = b.description; uom = b.uom; rate = b.rate; }

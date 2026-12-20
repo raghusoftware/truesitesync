@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.6';
+import * as SC from './shellCalc.js?v=1.0.7';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -371,6 +371,7 @@ const PROJECT_TILES = [
   // Concrete pour cards and QC / safety — their own screens of the End-of-Day hub (endOfDay.js).
   { icon: '🧱', label: 'Concrete', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('pour'); } },
   { icon: '🦺', label: 'Quality & Safety', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('qs'); } },
+  { icon: '✅', label: 'Inspections', view: 'inspectView', count: (pid) => (state.inspections || []).filter(i => i.projectId === pid && i.status === 'Requested' && !i.deleted).length },
   // Inside a project the project's own store is used — no store picker (see ui.js _invLockedStore).
   { icon: '📦', label: 'Manage Materials', view: 'inventoryView', run: () => { window._invOpenFrom?.('project'); go('inventoryView'); } },
   // Site asks for materials; buyers take it through RFQ, comparison and approval to a PO (procurement.js).
