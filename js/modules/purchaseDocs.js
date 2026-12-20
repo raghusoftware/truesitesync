@@ -11,6 +11,8 @@ import { state, saveAllData } from './state.js';
 import { showToast, getCurrencySymbol, getCompanyHeaderForPDF, getPdfCurrency, mobileSavePDF } from './utils.js';
 import { _openFullScreenForm, _populateVendorSelect, closeFullScreenForm } from './formHelpers.js';
 import { txCard, txMount } from './txList.js?v=1.1.0';
+import { poCardInfo, poDueCounts } from './poControl.js?v=1.0.0';
+import { scheduleOf, poLabel } from './poControlCalc.js?v=1.0.0';
 
 export function openPurchaseOrderForm(editId) {
   _populateVendorSelect('poOrdFormVendor');
@@ -147,24 +149,27 @@ export function exportPurchaseOrderPDF(id) {
   doc.setFontSize(14); doc.setTextColor(0);
   doc.text('PURCHASE ORDER', 105, y + 5, null, null, 'center');
   doc.setFontSize(10); doc.setFont('helvetica', 'normal');
-  doc.text(`PO No: ${po.poNo || ''}`, 14, y + 15); doc.text(`Date: ${po.date || ''}`, 14, y + 20);
+  doc.text(`PO No: ${poLabel(po)}`, 14, y + 15); doc.text(`Date: ${po.date || ''}`, 14, y + 20);
+  if (po.revNo) doc.text(`Amended: ${String(po.revisions?.[po.revisions.length - 1]?.date || '').slice(0, 10)}`, 140, y + 20);
   doc.text(`Vendor: ${v?.name || '—'}`, 14, y + 28);
   if (po.deliveryDate) doc.text(`Delivery: ${po.deliveryDate}`, 140, y + 15);
   if (po.address) doc.text(`Deliver to: ${po.address}`, 14, y + 33, { maxWidth: 180 });
   const rows = (po.items || []).map((it, i) => {
     const rm = (state.rawMaterials || []).find(r => r.id === it.rawMatId);
-    return [i + 1, rm?.name || it.rawMatId, `${it.qty || 0} ${rm?.unit || ''}`.trim(), n2(it.rate), n2(it.amount ?? (it.qty || 0) * (it.rate || 0))];
+    const sch = scheduleOf(po, it).filter(l => l.date);
+    const when = sch.length > 1 ? '\nDelivery: ' + sch.map(l => `${l.qty} on ${l.date}`).join(', ') : '';
+    return [i + 1, (rm?.name || it.rawMatId) + when, `${it.qty || 0} ${rm?.unit || ''}`.trim(), n2(it.rate), n2(it.amount ?? (it.qty || 0) * (it.rate || 0))];
   });
   doc.autoTable({
     startY: y + 40, head: [['#', 'Material', 'Qty', `Rate (${sym})`, `Amount (${sym})`]], body: rows, theme: 'grid',
     headStyles: { fillColor: [37, 99, 235], fontSize: 9 }, styles: { fontSize: 9, cellPadding: 2.5, overflow: 'linebreak' },
-    columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 82 }, 2: { halign: 'right', cellWidth: 30 }, 3: { halign: 'right', cellWidth: 28 }, 4: { halign: 'right', cellWidth: 30 } }
+    columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 81 }, 2: { halign: 'right', cellWidth: 30 }, 3: { halign: 'right', cellWidth: 28 }, 4: { halign: 'right', cellWidth: 30 } }
   });
   let tY = doc.lastAutoTable.finalY + 10;
   doc.setFontSize(12); doc.setFont('helvetica', 'bold');
   doc.text(`Total: ${sym} ${n2(po.totalAmount)}`, 14, tY);
   if (po.terms) { tY += 12; doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.text('Terms:', 14, tY); doc.setFont('helvetica', 'normal'); doc.text(po.terms, 14, tY + 6, { maxWidth: 180 }); }
-  mobileSavePDF(doc, `${po.poNo || 'PurchaseOrder'}.pdf`);
+  mobileSavePDF(doc, `${poLabel(po).replace(/\s+/g, '-') || 'PurchaseOrder'}.pdf`);
 }
 window.exportPurchaseOrderPDF = exportPurchaseOrderPDF;
 
@@ -223,21 +228,30 @@ export function renderPurchaseOrders() {
   const cur = getCurrencySymbol(), money = v => cur + (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
   const cards = filtered.map(o => {
     const v = state.vendors.find(x => x.id === o.vendorId);
-    const f = _fmap.get(o.id);
-    return txCard({ id: o.id, no: o.poNo || 'PO', date: o.date, party: v?.name || 'Unknown supplier',
-      sub: `Delivered ${f.pct}%${o.paymentStatus ? ' · ' + o.paymentStatus : ''}`,
+    const f = _fmap.get(o.id), ci = poCardInfo(o);
+    const late = ci.overdue && !['closed', 'cancelled', 'received'].includes(ci.status.key) ? ` · <b class="poc-late-t">⚠ ${ci.overdue} overdue (${ci.daysLate}d)</b>` : '';
+    return txCard({ id: o.id, no: ci.label || 'PO', date: o.date, party: v?.name || 'Unknown supplier',
+      sub: `Delivered ${f.pct}%${o.paymentStatus ? ' · ' + o.paymentStatus : ''}${ci.pendingAmend ? ' · Amendment waiting' : ''}${late}`,
       extra: `<span class="txl-bar${f.status === 'Completed' ? ' done' : ''}"><i style="width:${Math.max(0, Math.min(100, f.pct))}%"></i></span>`,
-      amount: money(o.totalAmount), badge: f.status === 'Partial' ? 'Partial' : f.status,
+      amount: money(o.totalAmount), badge: ci.status.label,
       tap: `window._poMenu('${o.id}')`, menu: `window._poMenu('${o.id}')` });
   }).join('');
   txMount(tbody, cards, { empty: orders.length ? 'No purchase orders match your filters' : 'No purchase orders yet',
-    summary: `<span>${filtered.length} order${filtered.length === 1 ? '' : 's'} · ${pending} open</span><span>Value <b>${money(filtered.reduce((t, o) => t + (o.totalAmount || 0), 0))}</b></span>` });
+    summary: `<span>${filtered.length} order${filtered.length === 1 ? '' : 's'} · ${pending} open</span><span>Value <b>${money(filtered.reduce((t, o) => t + (o.totalAmount || 0), 0))}</b></span>${_dueBtn()}` });
+}
+function _dueBtn() {
+  const d = poDueCounts();
+  if (!d.overduePos && !d.dueSoon) return '';
+  return `<button type="button" class="poc-due-btn${d.overduePos ? ' late' : ''}" onclick="window._pcDue()">${d.overduePos ? `⚠ ${d.overduePos} PO${d.overduePos === 1 ? '' : 's'} overdue` : ''}${d.overduePos && d.dueSoon ? ' · ' : ''}${d.dueSoon ? `${d.dueSoon} due this week` : ''}</button>`;
 }
 window._poMenu = function (id) {
   const o = (state.purchaseOrders || []).find(x => x.id === id); if (!o) return;
-  window.shellSheet?.(o.poNo || 'Purchase order', [
+  const draft = o.stage === 'draft', open = !['closed', 'cancelled'].includes(o.stage);
+  window.shellSheet?.(poLabel(o) || 'Purchase order', [
+    { icon: '🧭', title: 'Manage PO', desc: 'Status, delivery schedule, revisions', run: () => window._pcManage?.(id) },
     { icon: '📊', title: 'Track delivery', desc: 'Ordered vs received, linked GRNs & bills', run: () => window.viewPurchaseOrderReport?.(id) },
-    { icon: '✏️', title: 'Edit', run: () => window.openPurchaseOrderForm?.(id) },
+    ...(draft ? [{ icon: '✏️', title: 'Edit', run: () => window.openPurchaseOrderForm?.(id) }]
+      : open && !o.pendingAmendment ? [{ icon: '📝', title: 'Amend PO', desc: `Creates Rev ${(Number(o.revNo) || 0) + 1} with a reason`, run: () => window._pcAmend?.(id) }] : []),
     { icon: '📄', title: 'PDF', run: () => window.exportPurchaseOrderPDF?.(id) },
     { icon: '🗑', title: 'Delete', danger: true, run: () => window.deletePurchaseOrder?.(id) },
   ]);

@@ -83,7 +83,7 @@ export function renderProcurement() {
   const tab = (k, label, n) => `<button type="button" role="tab" aria-selected="${_tab === k}" class="sp-tab${_tab === k ? ' on' : ''}" onclick="window._pqTab('${k}')">${label}${n ? `<span>${n}</span>` : ''}</button>`;
   const body = _mrId ? _mrView(mrById(_mrId)) : _rfqId ? _rfqView(rfqById(_rfqId)) : _tab === 'rfqs' ? _rfqList() : _tab === 'approvals' ? _approvalList() : _mrList();
   root.innerHTML = `<div class="sp pr">
-    <div class="sp-tabs" role="tablist">${tab('requests', 'Requests', mrs().filter(m => m.status === 'submitted').length)}${canBuy() ? tab('rfqs', 'RFQs', rfqs().filter(r => ['sent', 'quoted'].includes(r.status)).length) : ''}${canApprove() ? tab('approvals', 'Approvals', pendingApproval().length) : ''}</div>
+    <div class="sp-tabs" role="tablist">${tab('requests', 'Requests', mrs().filter(m => m.status === 'submitted').length)}${canBuy() ? tab('rfqs', 'RFQs', rfqs().filter(r => ['sent', 'quoted'].includes(r.status)).length) : ''}${canApprove() ? tab('approvals', 'Approvals', pendingApproval().length + arr('purchaseOrders').filter(p => p.pendingAmendment).length) : ''}</div>
     ${body}</div>`;
 }
 window.renderProcurement = renderProcurement;
@@ -229,6 +229,7 @@ function _rfqList() {
 }
 function _approvalList() {
   const list = pendingApproval();
+  const amends = arr('purchaseOrders').filter(p => p.pendingAmendment && (!_scope || p.projectId === _scope || !p.projectId));
   return `<header class="sp-head"><div><h2>Purchase approvals</h2><small>${_scopeLine()}</small></div></header>
     ${list.length ? `<div class="sp-list">${list.map(r => {
       const s = awardSummary(r), n = nonL1Items(r).length;
@@ -236,7 +237,10 @@ function _approvalList() {
         <span class="sp-badge bad">Pending approval</span>
         <small>${esc(projName(r.projectId))} · ${s.vendors.map(v => esc(vName(v.vendorId))).join(', ')} · sent by ${esc(r.submittedBy || '—')}</small>
         ${n ? `<small><b class="pr-late">${n} item${n === 1 ? '' : 's'} not to the lowest supplier</b></small>` : ''}</div></button>`;
-    }).join('')}</div>` : '<div class="sp-empty"><b>Nothing waiting for approval</b><span>RFQs sent for approval show up here.</span></div>'}`;
+    }).join('')}</div>` : ''}
+    ${amends.length ? `<h3 class="pr-sec">PO amendments</h3><div class="sp-list">${amends.map(p => `<button type="button" class="sp-card pr-card" onclick="window._pcManage('${p.id}')"><div class="sp-card-t"><b>${esc(p.poNo || 'PO')} · ${money(p.totalAmount)} → ${money(p.pendingAmendment.totalAmount)}</b>
+        <span class="sp-badge bad">Amendment</span><small>${esc(vName(p.vendorId))} · by ${esc(p.pendingAmendment.by || '—')} · ${esc(p.pendingAmendment.reason || '')}</small></div></button>`).join('')}</div>` : ''}
+    ${!list.length && !amends.length ? '<div class="sp-empty"><b>Nothing waiting for approval</b><span>RFQs and PO amendments sent for approval show up here.</span></div>' : ''}`;
 }
 
 /** New RFQ from open material requests of one project (preselects `mrId`). */

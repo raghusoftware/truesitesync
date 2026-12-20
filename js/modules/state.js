@@ -919,6 +919,7 @@ function _renderForKeys(keys) {
     meetings: ['renderIssues'],
     materialRequests: ['_prRefresh', 'renderProjectHome'],
     rfqs: ['_prRefresh'],
+    purchaseOrders: ['renderPurchaseOrders', '_prRefresh'],
     toolRegister: ['renderToolsModule'],
     toolIssues: ['renderToolsModule'],
     currencySettings: ['hideRestrictedSidebar'],

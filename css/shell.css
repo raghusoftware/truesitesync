@@ -3161,3 +3161,33 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
   .pr-qrow .pr-qn { grid-column: 1 / -1; }
   .pr-actions .sp-btn { flex: 1 1 100%; }
 }
+
+/* PO control (poControl.js) */
+.poc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.poc-top b { font-size: 1.05rem; }
+.poc-top small { color: #64748b; width: 100%; }
+.poc-sec { border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 4px; }
+.poc-sec h3, .poc-h { font-size: .9rem; font-weight: 800; margin: 0 0 6px; color: #0f172a; }
+.poc-late, .poc-late-t { color: #b91c1c; }
+.poc-item { display: block; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.poc-item-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.poc-item-h span { color: #64748b; font-size: .82rem; }
+.poc-line { display: grid; grid-template-columns: 1fr auto auto; white-space: nowrap; gap: 8px; align-items: center; padding: 4px 0; font-size: .85rem; border-top: 1px dashed #e2e8f0; margin-top: 4px; }
+.poc-pend { background: #fff7ed; border-radius: 10px; padding: 10px; border: 1px solid #fed7aa; }
+.poc-pend ul, .poc-rev ul { margin: 4px 0 0 18px; padding: 0; font-size: .85rem; list-style: disc; }
+.poc-rev { padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+.poc-rev b { display: block; font-size: .85rem; }
+.poc-rev small { color: #475569; }
+.poc-hist { font-size: .8rem; color: #475569; padding: 2px 0; }
+.poc-srow, .poc-arow { display: grid; grid-template-columns: 1fr 1fr 44px; gap: 8px; align-items: end; margin-bottom: 6px; }
+.poc-arow { grid-template-columns: 2fr 1fr 1fr 44px; }
+.poc-sitem legend { font-weight: 700; font-size: .85rem; }
+.poc-due { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 10px; min-height: 44px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; margin-bottom: 6px; }
+.poc-due-t { display: flex; flex-direction: column; min-width: 0; }
+.poc-due-t small { color: #64748b; }
+.poc-due-btn { border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 999px; padding: 4px 12px; font-size: .8rem; font-weight: 700; min-height: 32px; }
+.poc-due-btn.late { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+@media (max-width: 560px) {
+  .poc-arow { grid-template-columns: 1fr 1fr 44px; }
+  .poc-arow .poc-am { grid-column: 1 / -1; }
+}
