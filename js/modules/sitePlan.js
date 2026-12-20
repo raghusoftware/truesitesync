@@ -32,6 +32,7 @@ import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, durati
 import { isCurrentUserAdmin, getCurrentUser } from './rbac.js';
 import { planCoreInit, lookaheadView, milestonesView, calendarLine } from './planCore.js?v=1.0.0';
 import { makeCal } from './workCalendar.js?v=1.0.0';
+import { clashes, clashesOf, allocCheck, resourceDays } from './resourceCalc.js?v=1.0.0';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -125,10 +126,10 @@ function _schedView() {
   if (_f.eng) planned = planned.filter(a => a.schedule.engineerId === _f.eng);
   planned.sort((a, b) => a.schedule.start.localeCompare(b.schedule.start));
   const nL = locs().length;
-  const tab = (k, label, n) => `<button type="button" role="tab" aria-selected="${_tab === k}" class="sp-tab${_tab === k ? ' on' : ''}" onclick="window._spTab('${k}')">${label}<span>${n}</span></button>`;
+  const tab = (k, label, n) => `<button type="button" role="tab" aria-selected="${_tab === k}" class="sp-tab${_tab === k ? ' on' : ''}" onclick="window._spTab('${k}')">${label}${n != null ? `<span>${n}</span>` : ''}</button>`;
   const opt = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
   const engs = [...new Set(all.filter(isScheduled).map(a => a.schedule.engineerId).filter(Boolean))];
-  const body = _tab === 'plan'
+  const body = _tab === 'res' ? _resView() : _tab === 'plan'
     ? `<div class="sp-filters">
         <select aria-label="Filter by location" onchange="window._spFilter('loc',this.value)"><option value="">All locations</option>${opt(locs().map(l => [l.id, l.name]), _f.loc)}</select>
         <select aria-label="Filter by trade" onchange="window._spFilter('trade',this.value)"><option value="">All trades</option>${opt(trades().map(t => [t, t]), _f.trade)}</select>
@@ -141,7 +142,7 @@ function _schedView() {
           <button type="button" class="sp-btn" onclick="window._spGo('locs')">Open Planning</button></div>`);
   return `<header class="sp-head"><div><h2>Scheduling</h2><small>${esc(proj().name || '')}</small></div>
       <button type="button" class="sp-btn ghost" onclick="window._spGo('locs')">🗓 Planning <b>${nL}</b></button></header>
-    <div class="sp-tabs" role="tablist">${tab('pending', 'Pending for Scheduling', pending.length)}${tab('plan', 'Plan', all.length - pending.length)}</div>
+    <div class="sp-tabs pk-tabs3" role="tablist">${tab('pending', 'Pending', pending.length)}${tab('plan', 'Plan', all.length - pending.length)}${tab('res', 'Resources', _clashCount() || null)}</div>
     ${body}
     <p class="sp-hpd">Working hours per day <input type="number" inputmode="decimal" min="1" max="24" value="${hpd()}" onchange="window._spHpd(this.value)" aria-label="Working hours per day"> — used to turn hours into days.</p>
     ${calendarLine()}
@@ -166,9 +167,9 @@ function _planCard(a) {
   return `<article class="sp-card"><div class="sp-card-t"><b>${esc(a.name)}</b><span class="sp-badge ${BADGE[pva.status]}">${pva.status}</span>
       <small>📍 ${esc(l?.name || '—')} · ${esc(a.trade || '')} · 👷 ${esc(userName(s.engineerId) || '—')}</small>
       <small>🗓 ${nice(s.start)} → ${nice(s.finish)} · ${durationLabel(s.days, s.hours)}</small></div>
-    <div class="sp-chips">${_who(a)}</div>
+    <div class="sp-chips">${_who(a)}${_allocChips(a)}</div>
     <div class="sp-prog" aria-label="${pva.progress}% done"><i style="width:${pva.progress}%"></i></div><small class="sp-prog-t">${pva.progress}% · ${fq(pva.rows[0].actual)} of ${fq(a.qty)} ${esc(a.unit || '')}</small>
-    <div class="sp-card-a"><button type="button" class="sp-btn" onclick="window._spActual('${a.id}','${today()}')">Log today</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">Reschedule</button></div></article>`;
+    <div class="sp-card-a"><button type="button" class="sp-btn" onclick="window._spActual('${a.id}','${today()}')">Log today</button><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${a.id}')">👷 Allocate</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">Reschedule</button></div></article>`;
 }
 
 // ── Planning: locations ─────────────────────────────────────────────────────
@@ -716,3 +717,72 @@ window.spSetActualQty = function (actualId, qty) {
   const t = arr('planActuals').find(x => x.id === actualId); if (!t) return false;
   t.qty = N(qty); t.updatedAt = new Date().toISOString(); return true;
 };
+
+// ── Resources: named workers / machines on scheduled tasks ───────────────────
+const allTasks = () => arr('planActivities').filter(t => t.schedule?.start);            // every project: a worker can't be in two places
+const workers = () => (state.labourMaster || []).filter(w => w.projectId === pid() && (!w.status || w.status === 'Active'));
+const machines = () => (state.equipmentList || []).filter(e => !e.projectId || e.projectId === pid());
+const wName = id => (state.labourMaster || []).find(w => w.id === id)?.name || 'Worker';
+const mName = id => { const e = (state.equipmentList || []).find(x => x.id === id); return e ? `${e.name}${e.regNo ? ' · ' + e.regNo : ''}` : 'Machine'; };
+const _clashCount = () => { const ids = new Set(acts().map(a => a.id)); return clashes(allTasks()).filter(c => ids.has(c.a) || ids.has(c.b)).length; };
+function _allocChips(a) {
+  const w = (a.alloc?.workers || []).length, m = (a.alloc?.machines || []).length;
+  const cl = clashesOf(a.id, clashes(allTasks())).length;
+  const need = (a.labour || []).reduce((t, l) => t + N(l.count), 0);
+  return (w || m ? `<span class="sp-chip">👷 ${w}${need ? '/' + need : ''}${m ? ` · 🚜 ${m}` : ''}</span>` : need ? '<span class="sp-chip warn">Labour not allocated</span>' : '') + (cl ? `<span class="sp-chip warn">⚠ ${cl} clash${cl === 1 ? '' : 'es'}</span>` : '');
+}
+let _al = null;
+window._spAlloc = function (id) {
+  const a = actById(id); if (!a?.schedule) return;
+  _al = { id, workers: [...(a.alloc?.workers || [])], machines: [...(a.alloc?.machines || [])] };
+  const needT = new Set((a.labour || []).map(l => String(l.type || '').trim().toLowerCase()));
+  const ws = workers().sort((x, y) => (needT.has(String(y.trade || '').toLowerCase()) - needT.has(String(x.trade || '').toLowerCase())) || String(x.trade).localeCompare(String(y.trade)) || String(x.name).localeCompare(String(y.name)));
+  const ms = machines();
+  openFormModal('Allocate workers & machines', `<div class="sp-form">
+    <p class="sp-note"><b>${esc(a.name)}</b> · ${nice(a.schedule.start)} → ${nice(a.schedule.finish)}${(a.labour || []).length ? `<br>Planned: ${a.labour.filter(l => l.type).map(l => `${fq(l.count)} ${esc(l.type)}`).join(', ')}` : ''}</p>
+    <div id="spAlWarn"></div>
+    <div class="sp-f"><span>Workers (${ws.length} on this project)</span><div class="pk-chks">${ws.map(w => `<label class="pk-chk"><input type="checkbox" data-k="workers" value="${w.id}" ${_al.workers.includes(w.id) ? 'checked' : ''} onchange="window._spAlTick(this)"> ${esc(w.name)} <small>${esc(w.trade || '')}</small></label>`).join('') || '<p class="sp-note">No active workers on this project — add them in Labour Master.</p>'}</div></div>
+    <div class="sp-f"><span>Machines</span><div class="pk-chks">${ms.map(e => `<label class="pk-chk"><input type="checkbox" data-k="machines" value="${e.id}" ${_al.machines.includes(e.id) ? 'checked' : ''} onchange="window._spAlTick(this)"> ${esc(e.name)} <small>${esc(e.regNo || '')}${/REPAIR/i.test(e.status || '') ? ' · under repair' : ''}</small></label>`).join('') || '<p class="sp-note">No machines registered — add them in Equipment.</p>'}</div></div></div>`,
+  { grid: 1, width: 520, onSave: 'window._spAlSave()' });
+  _spAlWarn();
+};
+window._spAlTick = el => { const k = el.dataset.k; _al[k] = el.checked ? [...new Set([..._al[k], el.value])] : _al[k].filter(x => x !== el.value); _spAlWarn(); };
+function _alCheck() {
+  return allocCheck(actById(_al.id), _al, { tasks: allTasks(), labourMaster: state.labourMaster || [], equipment: state.equipmentList || [] });
+}
+function _spAlWarn() {
+  const el = document.getElementById('spAlWarn'); if (!el || !_al) return;
+  const r = _alCheck();
+  const pn = id => (state.projects || []).find(p => p.id === id)?.name || '';
+  el.innerHTML = [
+    ...r.busy.map(b => `<p class="sp-warn">⚠ ${esc(b.kind === 'workers' ? wName(b.id) : mName(b.id))} is on <b>${esc(b.taskName)}</b>${b.projectId !== pid() ? ` (${esc(pn(b.projectId))})` : ''} ${nice(b.from)} → ${nice(b.to)}</p>`),
+    ...r.down.map(id => `<p class="sp-warn">🔧 ${esc(mName(id))} is under repair</p>`),
+    ...r.short.map(x => `<p class="sp-note">${esc(x.type)}: ${x.have} of ${x.need} allocated</p>`),
+  ].join('') || '<p class="sp-note ok">✓ No clashes</p>';
+}
+window._spAlSave = function () {
+  const a = actById(_al.id); if (!a) return;
+  const r = _alCheck();
+  if (r.down.length) { showToast(`${mName(r.down[0])} is under repair — untick it`, 'error'); return; }
+  if (r.busy.length && !confirm(`${r.busy.length} clash${r.busy.length === 1 ? '' : 'es'}: the same worker or machine is on another task in these dates. Save anyway?`)) return;
+  a.alloc = { workers: _al.workers, machines: _al.machines, updatedAt: new Date().toISOString() };
+  saveAllData(); closeFormModal(); showToast('Allocation saved'); _re();
+};
+
+function _resView() {
+  const from = today(), R = resourceDays(acts().filter(a => a.schedule?.start), { from, days: 14, cal: cal(), labourMaster: state.labourMaster || [], projectId: pid() });
+  const ids = new Set(acts().map(a => a.id));
+  const cl = clashes(allTasks()).filter(c => ids.has(c.a) || ids.has(c.b));
+  const tName = id => actById(id)?.name || 'Task';
+  const unalloc = _leaves(acts()).filter(a => a.schedule?.start && a.schedule.finish >= from && (a.labour || []).some(l => N(l.count)) && !(a.alloc?.workers || []).length);
+  const grid = R.trades.length ? `<div class="pk-tbl-wrap"><table class="pk-tbl sp-res"><thead><tr><th>Trade<br><small>on hand</small></th>${R.days.map(d => `<th class="${d.off ? 'off' : ''}">${new Date(d.date + 'T12:00:00').getDate()}</th>`).join('')}</tr></thead>
+    <tbody>${R.trades.map(t => `<tr><th>${esc(t.name)}<br><small>${t.available}</small></th>${R.days.map(d => { const v = d.trades[t.key]; return d.off ? '<td class="off"></td>' : !v ? '<td></td>' : `<td class="${v.over ? 'over' : v.unalloc ? 'part' : 'okc'}" title="need ${v.need} · allocated ${v.allocated} · on hand ${v.available}">${v.need}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="sp-note">Number = workers needed that day. <span class="sp-key over">red</span> more than on hand · <span class="sp-key part">amber</span> not all allocated · <span class="sp-key okc">green</span> allocated.</p>` : '<div class="sp-empty"><b>No labour planned in the next 14 days</b><span>Add labour to tasks in Planning and schedule them.</span></div>';
+  const short = R.trades.filter(t => t.overDays);
+  return `${short.length ? `<p class="sp-warn">⚠ Short of ${short.map(t => `<b>${esc(t.name)}</b> on ${t.overDays} day${t.overDays === 1 ? '' : 's'} (need ${t.peak}, have ${t.available})`).join(' · ')}</p>` : ''}
+    <h3 class="pk-h">Labour by day · next 14 days</h3>${grid}
+    <h3 class="pk-h">Clashes${cl.length ? ` (${cl.length})` : ''}</h3>
+    ${cl.length ? `<div class="sp-card">${cl.map(c => `<div class="pk-row"><span>${c.kind === 'workers' ? '👷 ' + esc(wName(c.id)) : '🚜 ' + esc(mName(c.id))}<small>${esc(tName(c.a))} ↔ ${esc(tName(c.b))} · ${nice(c.from)} → ${nice(c.to)}</small></span><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${ids.has(c.a) ? c.a : c.b}')">Fix</button></div>`).join('')}</div>` : '<p class="sp-note ok">✓ No worker or machine is booked on two tasks at once.</p>'}
+    <h3 class="pk-h">Scheduled without workers${unalloc.length ? ` (${unalloc.length})` : ''}</h3>
+    ${unalloc.length ? `<div class="sp-card">${unalloc.map(a => `<div class="pk-row"><span>${esc(a.name)}<small>${nice(a.schedule.start)} → ${nice(a.schedule.finish)} · ${(a.labour || []).filter(l => N(l.count)).map(l => `${fq(l.count)} ${esc(l.type)}`).join(', ')}</small></span><button type="button" class="sp-btn ghost" onclick="window._spAlloc('${a.id}')">Allocate</button></div>`).join('')}</div>` : '<p class="sp-note ok">✓ Every scheduled task with labour has workers allocated.</p>'}`;
+}
