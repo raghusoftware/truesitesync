@@ -10,7 +10,8 @@
  * ═══════════════════════════════════════════════════════════
  */
 
-import { state, saveAllData } from './state.js';
+import { state, saveAllData, saveKey } from './state.js';
+import { newBbsId, bbsRowHasData, bbsCalcRow, bbsFromSaved, bbsToSaved, pickBbs, bbsTotals } from './bbsDraft.js?v=1.0.0';
 import { keepOnly } from './state.js';
 import { showToast, getCurrencySymbol } from './utils.js';
 import { BBS_UNIT_WEIGHTS } from './constants.js';
@@ -475,6 +476,7 @@ export function createNewSheet() {
     }
   }
 
+  _bbsFlush();
   state.currentSheetId = null;
   document.getElementById('sheetClientSelect').value = '';
   document.getElementById('sheetNum').value = '';
@@ -485,8 +487,7 @@ export function createNewSheet() {
   document.getElementById('btnGenerateAbstract')?.classList.add('hide');
   document.getElementById('exportControls')?.classList.add('hide');
   document.getElementById('bbsSection')?.classList.remove('hide');
-  document.getElementById('bbsTableBody').innerHTML = '';
-  addBBSRow(3);
+  _startBBSForNewSheet();
   document.getElementById('attachmentsSection')?.classList.remove('hide');
   _customColumns = [];
   _colHeaderLabels = { ..._DEF_COL_LABELS };
@@ -511,10 +512,10 @@ export function confirmCloseSheet() {
     const desc = r.querySelector('.desc-input')?.value || '';
     return code || desc;
   });
-  const hasBBS = document.querySelectorAll('#bbsTableBody tr').length > 0 &&
-    Array.from(document.querySelectorAll('#bbsTableBody tr')).some(tr => {
-      return (tr.querySelector('.bbs-mark')?.value || '') || (tr.querySelector('.bbs-dia')?.value || '');
-    });
+  _bbsFlush();
+  const isNew = !state.currentSheetId;
+  // A saved sheet's BBS saves itself; only a new sheet's bars are still at risk here.
+  const hasBBS = isNew && _bbs.some(bbsRowHasData);
 
   if (!hasEntries && !hasBBS) {
     window.switchView('measurementListView');
@@ -525,6 +526,8 @@ export function confirmCloseSheet() {
   if (choice) {
     saveEntries();
     showToast('Sheet saved', 'success');
+  } else if (isNew) {
+    _bbsSetDraft('new', null); _bbs = [];
   }
   window.switchView('measurementListView');
 }
@@ -693,6 +696,7 @@ function _buildRowHTML(hasBOQ, e) {
   return `<td class="p-1 border relative" data-label="Code">
       <input type="text" class="table-input code-input font-mono uppercase font-bold text-blue-700" autocomplete="off" placeholder="${hasBOQ ? 'Type code...' : 'Code'}" value="${v.code || ''}" oninput="onMeasureItemInput(this)">
       <input type="hidden" class="boq-index-input" value="${v.boqIndex ?? ''}">
+      <input type="hidden" class="item-id-input" value="${v.itemId || ''}">
     </td>
     <td class="p-1 border" data-label="Description">
       <input type="text" class="table-input desc-input font-semibold text-slate-700" placeholder="${hasBOQ ? 'Type description...' : 'Item description'}" value="${v.description || ''}" autocomplete="off" oninput="onMeasureDescInput(this)">
@@ -838,7 +842,10 @@ export function saveEntries() {
   if (!projId && !cId) return showToast('Please open a project first', 'error');
   const sNum = document.getElementById('sheetNum').value.trim() || _generateSheetNumber(cId, projId);
   const entries = _collectEntries();
-  if (entries.length === 0) return showToast('Sheet is empty', 'error');
+  _bbsPending = false; clearTimeout(_bbsTimer);
+  const bbsRows = _readBBSData();
+  // Steel alone is a valid sheet (BBS first, measurements later).
+  if (entries.length === 0 && !bbsRows.length) return showToast('Sheet is empty', 'error');
 
   const _prev = state.currentSheetId ? state.sheets.find(s => s.id === state.currentSheetId) : null;
   let isBilled = false; let linkedAbstract = null;
@@ -869,7 +876,8 @@ export function saveEntries() {
     columnLabels: (JSON.stringify(_colHeaderLabels) !== JSON.stringify(_DEF_COL_LABELS)) ? { ..._colHeaderLabels } : undefined,
     updatedAt: new Date().toISOString(), isBilled, linkedAbstract,
     createdBy, createdById, reviewedBy, reviewedAt, status,
-    locked, verifiedBy, verifiedAt
+    locked, verifiedBy, verifiedAt,
+    bbs: bbsRows, bbsUpdatedAt: Date.now()
   };
   const _isNewSheet = !state.currentSheetId;
   if (!state.currentSheetId) { state.sheets.push(data); state.currentSheetId = data.id; }
@@ -887,15 +895,17 @@ export function saveEntries() {
   // Recipe-based inventory auto-consume (shared with the DPR / Record-Work path).
   const autoConsumptionCount = rebuildSheetConsumption(data);
   // Save BBS data if present
-  const bbsRows = _readBBSData();
+  if (!state.bbsData) state.bbsData = {};
   if (bbsRows.length) state.bbsData[data.id] = bbsRows;
   else delete state.bbsData[data.id];
+  _bbsSetDraft('new', null); _bbsSetDraft(data.id, null);
+  _bbsStatus(bbsRows.length ? (navigator.onLine === false ? 'offline' : 'saved') : '');
 
   // Save BBS linked item reference on the sheet
   data.bbsLinkedItem = document.getElementById('bbsLinkedItem')?.value || '';
 
   // Warn if BBS has data but no linked item
-  if (bbsRows.length && !data.bbsLinkedItem) {
+  if (bbsRows.some(r => !r.item) && !data.bbsLinkedItem) {
     showToast('⚠ BBS has steel data but no BOQ item is linked! Link an item and Post to sheet.', 'warning');
   }
 
@@ -988,6 +998,7 @@ window._unlockSheet = function () {
 export function loadSheet(id) {
   const s = state.sheets.find(x => x.id === id);
   if (!s) return;
+  _bbsFlush();
   state.currentSheetId = s.id;
   measResetUndo();
 
@@ -1015,14 +1026,13 @@ export function loadSheet(id) {
     tbody.appendChild(tr);
   });
   _ensureMinRows(5);
+  // BBS first (with its linked item), so Group View's item panels see the bars.
+  const bbsLinkSel = document.getElementById('bbsLinkedItem');
+  if (bbsLinkSel) bbsLinkSel.value = s.bbsLinkedItem || '';
+  _loadBBSData(s.id);
   // Build the grouped view from the same entries (toggle-able), but open Classic.
   renderGroupedEntry(s.entries || []);
   setEntryMode('classic');
-  // Load BBS and attachments
-  _loadBBSData(s.id);
-  // Restore BBS linked item
-  const bbsLinkSel = document.getElementById('bbsLinkedItem');
-  if (bbsLinkSel && s.bbsLinkedItem) bbsLinkSel.value = s.bbsLinkedItem;
   _renderAttachmentsList(s.id);
   if (state.sheetAttachments[s.id]?.length) document.getElementById('attachmentsSection')?.classList.remove('hide');
   else document.getElementById('attachmentsSection')?.classList.add('hide');
@@ -1197,76 +1207,134 @@ export function toggleBBSSection() {
   if (!sec) return;
   const isHidden = sec.classList.contains('hide');
   sec.classList.toggle('hide');
-  if (isHidden && !document.getElementById('bbsTableBody').rows.length) addBBSRow(3);
+  if (isHidden) { if (!_bbs.length) addBBSRow(3); else _renderBbsTable(); }
+  else _bbsFlush();
 }
 
-// One blank BBS row's HTML (optionally pre-filled with data for copy/restore).
+// ── BBS model ────────────────────────────────────────────────────────────────
+// One list of bar rows with stable ids (bbsDraft.js). The Classic BBS table and every Group
+// View item's BBS panel edit this same list; nothing is read back from the DOM at save time.
+// Every change saves itself (debounced) to the sheet record + bbsData, or — for a sheet not
+// saved yet — to a draft on this phone, and flushes on blur, collapse, view switch and when
+// the app goes to the background.
+let _bbs = [];
+let _bbsPending = false, _bbsTimer = null, _bbsState = '';
+const BBS_DRAFTS = 'mes_bbs_drafts';
+const BBS_DIAS = ['8', '10', '12', '16', '20', '25', '28', '32'];
+const _bbsCanEdit = () => { const s = state.currentSheetId && (state.sheets || []).find(x => x.id === state.currentSheetId); return !(s && s.locked && typeof window.canBillToAbstract === 'function' && !window.canBillToAbstract()); };
+function _bbsDrafts() { try { return JSON.parse(localStorage.getItem(BBS_DRAFTS) || '{}') || {}; } catch { return {}; } }
+function _bbsSetDraft(key, rows, ts) {
+  const d = _bbsDrafts();
+  if (rows) d[key] = { rows, ts: ts || Date.now() }; else delete d[key];
+  const old = Date.now() - 30 * 864e5;
+  Object.keys(d).forEach(k => { if ((d[k]?.ts || 0) < old) delete d[k]; });
+  try { localStorage.setItem(BBS_DRAFTS, JSON.stringify(d)); } catch {}
+}
+const _bbsRow = id => _bbs.find(r => r.id === id);
+/** Rows to store: every row with something typed (a bar with no mark/dia yet is kept). */
+function _readBBSData() { return _bbs.filter(bbsRowHasData).map(bbsToSaved); }
+
+function _bbsStatus(st) {
+  _bbsState = st;
+  const txt = { saving: 'Saving…', saved: 'Saved', offline: 'Offline · saved on this phone', draft: 'Kept on this phone · Save the sheet to add it' }[st] || '';
+  document.querySelectorAll('.bbs-save-state').forEach(el => { el.textContent = txt; el.dataset.st = st || ''; });
+}
+function _bbsChanged() {
+  _bbsPending = true; _bbsStatus('saving');
+  clearTimeout(_bbsTimer); _bbsTimer = setTimeout(_bbsFlush, 600);
+}
+/** Write pending BBS changes now. */
+function _bbsFlush() {
+  clearTimeout(_bbsTimer); _bbsTimer = null;
+  if (!_bbsPending) return;
+  _bbsPending = false;
+  if (!_bbsCanEdit()) return;
+  const rows = _readBBSData(), ts = Date.now();
+  const s = state.currentSheetId && (state.sheets || []).find(x => x.id === state.currentSheetId);
+  if (s) {
+    s.bbs = rows; s.bbsUpdatedAt = ts;
+    if (!state.bbsData) state.bbsData = {};
+    if (rows.length) state.bbsData[s.id] = rows; else delete state.bbsData[s.id];
+    _bbsSetDraft(s.id, null);
+    saveKey('sheets'); saveKey('bbsData');
+    _bbsStatus(navigator.onLine === false ? 'offline' : 'saved');
+  } else {
+    // Sheet not saved yet (or briefly missing during a cloud refresh): keep it on this phone.
+    _bbsSetDraft(state.currentSheetId || 'new', rows.length ? rows : null, ts);
+    _bbsStatus(state.currentSheetId ? 'offline' : 'draft');
+  }
+}
+if (typeof window !== 'undefined') {
+  window._bbsFlush = _bbsFlush;
+  // Capture on window runs before the sync layer's own hide handler, so the change is queued in time.
+  window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _bbsFlush(); }, true);
+  window.addEventListener('pagehide', _bbsFlush, true);
+  window.addEventListener('online', () => { if (_bbsState === 'offline' && state.currentSheetId) _bbsStatus('saved'); });
+  document.addEventListener('focusout', e => { if (e.target?.closest?.('#bbsTableBody, .g-bbs')) _bbsFlush(); });
+  // Classic BBS table: every keystroke goes into the model by row id.
+  const syncTr = e => { const tr = e.target?.closest?.('#bbsTableBody tr[data-id]'); if (!tr) return; const r = _bbsRow(tr.dataset.id); if (!r) return; Object.assign(r, _bbsReadRow(tr)); _bbsChanged(); _gBbsRefreshAll(); };
+  document.addEventListener('input', syncTr); document.addEventListener('change', syncTr);
+}
+
+// One BBS row's HTML (Classic table).
 function _bbsRowHTML(n, d) {
   d = d || {};
   const v = x => (x === undefined || x === null) ? '' : String(x).replace(/"/g, '&quot;');
-  const diaOpts = ['8','10','12','16','20','25','28','32']
-    .map(o => `<option value="${o}" ${String(d.dia) === o ? 'selected' : ''}>${o}</option>`).join('');
+  const diaOpts = BBS_DIAS.map(o => `<option value="${o}" ${String(d.dia) === o ? 'selected' : ''}>${o}</option>`).join('');
+  const num = (cls, val, step) => `<td class="p-1 border"><input type="number" inputmode="decimal" enterkeyhint="next" class="table-input ${cls} text-center"${step ? ' step="0.01"' : ''} value="${v(val)}" oninput="calcBBSRow(this)"></td>`;
   return `<td class="p-1 border text-center text-xs text-slate-400 font-bold bbs-sn">${n}</td>
-      <td class="p-1 border"><input type="text" class="table-input bbs-mark" placeholder="" value="${v(d.mark)}"></td>
+      <td class="p-1 border"><input type="text" class="table-input bbs-mark" enterkeyhint="next" placeholder="" value="${v(d.mark)}"></td>
       <td class="p-1 border"><select class="table-input bbs-dia" onchange="calcBBSRow(this)" style="padding:0.35rem;min-width:50px;text-align:center;font-weight:700;">
         <option value="">--</option>${diaOpts}</select></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-nobar text-center" value="${v(d.nobar)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-no text-center" value="${v(d.no)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border bg-slate-50"><input type="text" class="table-input bbs-totbar text-center font-bold" readonly></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-a text-center" step="0.01" value="${v(d.a)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-b text-center" step="0.01" value="${v(d.b)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-c text-center" step="0.01" value="${v(d.c)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-d text-center" step="0.01" value="${v(d.d)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border"><input type="number" class="table-input bbs-hook text-center" step="0.01" value="${v(d.hook)}" oninput="calcBBSRow(this)"></td>
-      <td class="p-1 border bg-purple-50"><input type="text" class="table-input bbs-cutlen text-center font-bold text-purple-700" readonly></td>
-      <td class="p-1 border bg-purple-50"><input type="text" class="table-input bbs-totlen text-center font-bold text-purple-700" readonly></td>
-      <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d8 text-center text-xs" readonly></td>
-      <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d10 text-center text-xs" readonly></td>
-      <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d12 text-center text-xs" readonly></td>
-      <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d16 text-center text-xs" readonly></td>
-      <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d20 text-center text-xs" readonly></td>
-      <td class="p-1 border text-center" style="white-space:nowrap"><button onclick="window._bbsCopyRow(this)" title="Copy this bar below" class="text-indigo-400 hover:bg-indigo-50 p-1 rounded font-bold">⧉</button><button onclick="this.closest('tr').remove(); window._renumberBBS(); window._calcBBSTotals();" title="Delete bar" class="text-red-400 hover:bg-red-50 p-1 rounded font-bold">✕</button></td>`;
+      ${num('bbs-nobar', d.nobar)}${num('bbs-no', d.no)}
+      <td class="p-1 border bg-slate-50"><input type="text" class="table-input bbs-totbar text-center font-bold" readonly tabindex="-1"></td>
+      ${num('bbs-a', d.a, 1)}${num('bbs-b', d.b, 1)}${num('bbs-c', d.c, 1)}${num('bbs-d', d.d, 1)}${num('bbs-hook', d.hook, 1)}
+      <td class="p-1 border bg-purple-50"><input type="text" class="table-input bbs-cutlen text-center font-bold text-purple-700" readonly tabindex="-1"></td>
+      <td class="p-1 border bg-purple-50"><input type="text" class="table-input bbs-totlen text-center font-bold text-purple-700" readonly tabindex="-1"></td>
+      ${[8, 10, 12, 16, 20].map(x => `<td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d${x} text-center text-xs" readonly tabindex="-1"></td>`).join('')}
+      <td class="p-1 border text-center" style="white-space:nowrap"><button onclick="window._bbsCopyRow(this)" title="Copy this bar below" class="text-indigo-400 hover:bg-indigo-50 p-1 rounded font-bold">⧉</button><button onclick="window._bbsDelRow(this)" title="Delete bar" class="text-red-400 hover:bg-red-50 p-1 rounded font-bold">✕</button></td>`;
 }
 
-export function addBBSRow(count = 1) {
-  const tbody = document.getElementById('bbsTableBody');
-  const sn = tbody.rows.length;
-  for (let i = 0; i < count; i++) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = _bbsRowHTML(sn + i + 1, {});
-    tbody.appendChild(tr);
-  }
-}
-
-// Read one BBS row's values.
-function _bbsReadRow(tr) {
-  return {
-    mark: tr.querySelector('.bbs-mark')?.value || '',
-    dia: tr.querySelector('.bbs-dia')?.value || '',
-    nobar: tr.querySelector('.bbs-nobar')?.value || '',
-    no: tr.querySelector('.bbs-no')?.value || '',
-    a: tr.querySelector('.bbs-a')?.value || '',
-    b: tr.querySelector('.bbs-b')?.value || '',
-    c: tr.querySelector('.bbs-c')?.value || '',
-    d: tr.querySelector('.bbs-d')?.value || '',
-    hook: tr.querySelector('.bbs-hook')?.value || '',
-  };
-}
-
-/** Copy a BBS bar row right below itself, carrying its values. */
-window._bbsCopyRow = function (btn) {
-  const tr = btn.closest('tr');
-  if (!tr) return;
-  const data = _bbsReadRow(tr);
-  const row = document.createElement('tr');
-  row.innerHTML = _bbsRowHTML('', data);
-  tr.after(row);
-  _renumberBBS();
-  // Recompute the new row's derived columns + the schedule totals.
-  const diaSel = row.querySelector('.bbs-dia');
-  if (diaSel) calcBBSRow(diaSel);
+/** Paint the Classic table from the model (derived columns + totals). */
+function _renderBbsTable() {
+  const tbody = document.getElementById('bbsTableBody'); if (!tbody) return;
+  tbody.innerHTML = _bbs.map((r, i) => `<tr data-id="${r.id}">${_bbsRowHTML(i + 1, r)}</tr>`).join('');
+  tbody.querySelectorAll('tr').forEach(tr => _bbsPaintRow(tr));
   _calcBBSTotals();
-  row.querySelector('.bbs-mark')?.focus();
+}
+
+export function addBBSRow(count = 1, item = '') {
+  for (let i = 0; i < count; i++) _bbs.push({ id: newBbsId(), item, mark: '', dia: '', nobar: '', no: '', a: '', b: '', c: '', d: '', hook: '' });
+  _renderBbsTable();
+}
+
+// Read one Classic BBS row's inputs.
+function _bbsReadRow(tr) {
+  const g = c => tr.querySelector(c)?.value || '';
+  return { mark: g('.bbs-mark'), dia: g('.bbs-dia'), nobar: g('.bbs-nobar'), no: g('.bbs-no'), a: g('.bbs-a'), b: g('.bbs-b'), c: g('.bbs-c'), d: g('.bbs-d'), hook: g('.bbs-hook') };
+}
+
+/** Copy a BBS bar right below itself (same item), carrying its values. */
+function _bbsCopy(id) {
+  const i = _bbs.findIndex(r => r.id === id); if (i < 0) return null;
+  const copy = { ..._bbs[i], id: newBbsId() };
+  _bbs.splice(i + 1, 0, copy);
+  _bbsChanged(); return copy;
+}
+function _bbsDelete(id) {
+  const r = _bbsRow(id); if (!r) return false;
+  if (bbsRowHasData(r) && !confirm('Delete this bar?')) return false;
+  _bbs = _bbs.filter(x => x.id !== id);
+  _bbsChanged(); return true;
+}
+window._bbsCopyRow = function (btn) {
+  const id = btn.closest('tr')?.dataset.id; const c = id && _bbsCopy(id); if (!c) return;
+  _renderBbsTable(); _gBbsRefreshAll();
+  document.querySelector(`#bbsTableBody tr[data-id="${c.id}"] .bbs-mark`)?.focus();
+};
+window._bbsDelRow = function (btn) {
+  const id = btn.closest('tr')?.dataset.id; if (!id || !_bbsDelete(id)) return;
+  _renderBbsTable(); _gBbsRefreshAll();
 };
 window._renumberBBS = _renumberBBS;
 window._calcBBSTotals = _calcBBSTotals;
@@ -1280,37 +1348,26 @@ function _renumberBBS() {
 
 const BBS_DIA_COLS = [8, 10, 12, 16, 20];
 
-export function calcBBSRow(el) {
-  const tr = el.closest('tr');
-  const dia = parseInt(tr.querySelector('.bbs-dia')?.value) || 0;
-  const noBar = parseInt(tr.querySelector('.bbs-nobar')?.value) || 0;
-  const no = parseInt(tr.querySelector('.bbs-no')?.value) || 0;
-  const totalBars = noBar * no;
-  const a = parseFloat(tr.querySelector('.bbs-a')?.value) || 0;
-  const b = parseFloat(tr.querySelector('.bbs-b')?.value) || 0;
-  const c = parseFloat(tr.querySelector('.bbs-c')?.value) || 0;
-  const d = parseFloat(tr.querySelector('.bbs-d')?.value) || 0;
-  const hook = parseFloat(tr.querySelector('.bbs-hook')?.value) || 0;
-  const cutLen = a + b + c + d + hook;
-  const totalLen = totalBars * cutLen;
-
-  tr.querySelector('.bbs-totbar').value = totalBars || '';
-  tr.querySelector('.bbs-cutlen').value = cutLen ? cutLen.toFixed(2) : '';
-  tr.querySelector('.bbs-totlen').value = totalLen ? totalLen.toFixed(2) : '';
-
-  // Clear all dia columns then fill matching one
+/** Derived cells of one Classic row (no save — the model listener does that). */
+function _bbsPaintRow(tr) {
+  const c = bbsCalcRow(_bbsReadRow(tr)), dia = parseInt(tr.querySelector('.bbs-dia')?.value) || 0;
+  tr.querySelector('.bbs-totbar').value = c.totalBars || '';
+  tr.querySelector('.bbs-cutlen').value = c.cutLen ? c.cutLen.toFixed(2) : '';
+  tr.querySelector('.bbs-totlen').value = c.totalLen ? c.totalLen.toFixed(2) : '';
   BBS_DIA_COLS.forEach(dd => { tr.querySelector('.bbs-d' + dd).value = ''; });
-  if (dia && totalLen && BBS_DIA_COLS.includes(dia)) {
-    tr.querySelector('.bbs-d' + dia).value = totalLen.toFixed(2);
-  }
+  if (dia && c.totalLen && BBS_DIA_COLS.includes(dia)) tr.querySelector('.bbs-d' + dia).value = c.totalLen.toFixed(2);
+}
+export function calcBBSRow(el) {
+  const tr = el.closest('tr'); if (!tr) return;
+  _bbsPaintRow(tr);
   _calcBBSTotals();
 }
 
 function _calcBBSTotals() {
   const diaTotals = {}; BBS_DIA_COLS.forEach(d => diaTotals[d] = 0);
-  document.querySelectorAll('#bbsTableBody tr').forEach(tr => {
-    BBS_DIA_COLS.forEach(d => { diaTotals[d] += parseFloat(tr.querySelector('.bbs-d' + d)?.value) || 0; });
-  });
+  // Every row in the model counts (Group View rows too), not just what the table shows.
+  let otherKg = 0;
+  _bbs.forEach(r => { const c = bbsCalcRow(r), d = parseInt(r.dia) || 0; if (BBS_DIA_COLS.includes(d)) diaTotals[d] += c.totalLen; else if (d) otherKg += c.totalLen * (BBS_UNIT_WEIGHTS[d] || 0); });
   // Total RM per dia
   BBS_DIA_COLS.forEach(d => {
     const el = document.getElementById('bbsRM' + d);
@@ -1322,7 +1379,7 @@ function _calcBBSTotals() {
     if (el) el.textContent = BBS_UNIT_WEIGHTS[d] ? BBS_UNIT_WEIGHTS[d].toFixed(3) : '-';
   });
   // Total KG per dia
-  let grandKG = 0;
+  let grandKG = otherKg;
   BBS_DIA_COLS.forEach(d => {
     const wt = diaTotals[d] * (BBS_UNIT_WEIGHTS[d] || 0);
     grandKG += wt;
@@ -1401,67 +1458,143 @@ export function postBBSToSheet(unit) {
   if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
 }
 
-function _readBBSData() {
-  const rows = [];
-  document.querySelectorAll('#bbsTableBody tr').forEach(tr => {
-    const mark = tr.querySelector('.bbs-mark')?.value || '';
-    const dia = tr.querySelector('.bbs-dia')?.value || '';
-    if (mark || dia) rows.push({
-      mark, dia,
-      noBar: parseInt(tr.querySelector('.bbs-nobar')?.value) || 0,
-      no: parseInt(tr.querySelector('.bbs-no')?.value) || 0,
-      totalBars: parseInt(tr.querySelector('.bbs-totbar')?.value) || 0,
-      a: parseFloat(tr.querySelector('.bbs-a')?.value) || 0,
-      b: parseFloat(tr.querySelector('.bbs-b')?.value) || 0,
-      c: parseFloat(tr.querySelector('.bbs-c')?.value) || 0,
-      d: parseFloat(tr.querySelector('.bbs-d')?.value) || 0,
-      hook: parseFloat(tr.querySelector('.bbs-hook')?.value) || 0,
-      cutLen: parseFloat(tr.querySelector('.bbs-cutlen')?.value) || 0,
-      totalLen: parseFloat(tr.querySelector('.bbs-totlen')?.value) || 0
-    });
-  });
-  return rows;
+/** Open a sheet's BBS: newest of this phone's draft / the sheet record / older bbsData copy. */
+function _loadBBSData(sheetId) {
+  const sec = document.getElementById('bbsSection');
+  const s = (state.sheets || []).find(x => x.id === sheetId);
+  const pick = pickBbs({ sheet: s, legacy: (state.bbsData || {})[sheetId], draft: _bbsDrafts()[sheetId] });
+  _bbs = pick.rows.map(bbsFromSaved);
+  _bbsPending = false; clearTimeout(_bbsTimer);
+  if (pick.source === 'draft') { _bbsPending = true; _bbsFlush(); showToast('Restored BBS bars that had not reached the sheet yet', 'info'); }
+  else _bbsStatus(_bbs.length ? 'saved' : '');
+  _renderBbsTable();
+  if (_bbs.length) sec?.classList.remove('hide'); else sec?.classList.add('hide');
+}
+/** New sheet: start empty, or bring back bars typed into an unsaved sheet before the app closed. */
+function _startBBSForNewSheet() {
+  const d = _bbsDrafts().new;
+  _bbs = d && Array.isArray(d.rows) && d.rows.length ? d.rows.map(bbsFromSaved) : [];
+  _bbsPending = false; clearTimeout(_bbsTimer);
+  if (_bbs.length) { _bbsStatus('draft'); showToast(`Restored ${_bbs.length} BBS bar${_bbs.length === 1 ? '' : 's'} from your unsaved sheet`, 'info'); }
+  else { _bbsStatus(''); for (let i = 0; i < 3; i++) _bbs.push({ id: newBbsId(), item: '', mark: '', dia: '', nobar: '', no: '', a: '', b: '', c: '', d: '', hook: '' }); }
+  _renderBbsTable();
 }
 
-function _loadBBSData(sheetId) {
-  const tbody = document.getElementById('bbsTableBody');
-  const sec = document.getElementById('bbsSection');
-  tbody.innerHTML = '';
-  const data = state.bbsData[sheetId];
-  if (data && data.length) {
-    sec?.classList.remove('hide');
-    data.forEach((b, i) => {
-      const tr = document.createElement('tr');
-      const dia = b.dia || '';
-      const totalBars = b.totalBars || ((b.noBar || 0) * (b.no || 0));
-      const cutLen = b.cutLen || ((b.a||0)+(b.b||0)+(b.c||0)+(b.d||0)+(b.hook||0));
-      const totalLen = b.totalLen || (totalBars * cutLen);
-      tr.innerHTML = `<td class="p-1 border text-center text-xs text-slate-400 font-bold bbs-sn">${i + 1}</td>
-        <td class="p-1 border"><input type="text" class="table-input bbs-mark" value="${b.mark || ''}"></td>
-        <td class="p-1 border"><select class="table-input bbs-dia" onchange="calcBBSRow(this)" style="padding:0.35rem;min-width:50px;text-align:center;font-weight:700;">
-          <option value="">--</option>${[8,10,12,16,20,25,28,32].map(d => `<option value="${d}" ${d == dia ? 'selected' : ''}>${d}</option>`).join('')}</select></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-nobar text-center" value="${b.noBar || b.nos || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-no text-center" value="${b.no || b.sets || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border bg-slate-50"><input type="text" class="table-input bbs-totbar text-center font-bold" value="${totalBars || ''}" readonly></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-a text-center" step="0.01" value="${b.a || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-b text-center" step="0.01" value="${b.b || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-c text-center" step="0.01" value="${b.c || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-d text-center" step="0.01" value="${b.d || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border"><input type="number" class="table-input bbs-hook text-center" step="0.01" value="${b.hook || ''}" oninput="calcBBSRow(this)"></td>
-        <td class="p-1 border bg-purple-50"><input type="text" class="table-input bbs-cutlen text-center font-bold text-purple-700" value="${cutLen ? cutLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border bg-purple-50"><input type="text" class="table-input bbs-totlen text-center font-bold text-purple-700" value="${totalLen ? totalLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d8 text-center text-xs" value="${dia == 8 && totalLen ? totalLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d10 text-center text-xs" value="${dia == 10 && totalLen ? totalLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d12 text-center text-xs" value="${dia == 12 && totalLen ? totalLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d16 text-center text-xs" value="${dia == 16 && totalLen ? totalLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border bg-yellow-50"><input type="text" class="table-input bbs-d20 text-center text-xs" value="${dia == 20 && totalLen ? totalLen.toFixed(2) : ''}" readonly></td>
-        <td class="p-1 border text-center" style="white-space:nowrap"><button onclick="window._bbsCopyRow(this)" title="Copy this bar below" class="text-indigo-400 hover:bg-indigo-50 p-1 rounded font-bold">⧉</button><button onclick="this.closest('tr').remove(); window._renumberBBS(); window._calcBBSTotals();" title="Delete bar" class="text-red-400 hover:bg-red-50 p-1 rounded font-bold">✕</button></td>`;
-      tbody.appendChild(tr);
-    });
-    _calcBBSTotals();
-  } else {
-    sec?.classList.add('hide');
-  }
+// ── Group View: BBS inside each item ─────────────────────────────────────────
+const _gItemId = card => card?.dataset.gid || '';
+const _gOpenBbs = new Set();   // items whose BBS panel is open — survives a view switch / re-render
+const _gLinked = () => document.getElementById('bbsLinkedItem')?.value || '';
+/**
+ * Bars shown under one item: those bound to it. Bars not bound to any item on screen (older
+ * sheet-level BBS, or a draft typed before the app restarted) show under the "Link BOQ Item"
+ * card — or the only card — and are bound to it once that panel is opened.
+ */
+function _gRowsFor(card) {
+  const cards = [...document.querySelectorAll('#groupedEntryContainer .g-item')];
+  const ids = new Set(cards.map(_gItemId)), mine = _gItemId(card), linked = _gLinked();
+  const home = (linked && cards.find(c => String(c.querySelector('.g-boq')?.value ?? '') === String(linked))) || (cards.length === 1 ? cards[0] : null);
+  return _bbs.filter(r => (r.item && ids.has(r.item)) ? r.item === mine : (home === card && bbsRowHasData(r)));
+}
+const _kgm = d => BBS_UNIT_WEIGHTS[d] || 0;
+function _gBbsSummary(card) {
+  const rows = _gRowsFor(card).filter(bbsRowHasData), t = bbsTotals(rows, _kgm);
+  const el = card.querySelector('.g-bbs-sum');
+  if (el) el.textContent = rows.length ? `${rows.length} bar${rows.length === 1 ? '' : 's'} · ${t.kg.toLocaleString('en-IN')} kg` : 'Add bars';
+}
+function _gBbsRowHTML(r, i) {
+  const c = bbsCalcRow(r), kg = c.totalLen * _kgm(parseInt(r.dia) || 0);
+  const v = x => String(x ?? '').replace(/"/g, '&quot;');
+  const f = (k, lbl, mode = 'decimal') => `<label class="gb-f"><span>${lbl}</span><input data-f="${k}" type="number" inputmode="${mode}" enterkeyhint="next" step="any" value="${v(r[k])}"></label>`;
+  return `<div class="gb-row" data-id="${r.id}">
+    <div class="gb-top"><span class="gb-sn">${i + 1}</span>
+      <input data-f="mark" class="gb-mark" type="text" enterkeyhint="next" placeholder="Bar mark / description" value="${v(r.mark)}">
+      <button type="button" class="gb-ic" aria-label="Copy bar" onclick="window._gBbsCopy(this)">⧉</button>
+      <button type="button" class="gb-ic del" aria-label="Delete bar" onclick="window._gBbsDel(this)">✕</button></div>
+    <div class="gb-grid">
+      <label class="gb-f"><span>Dia (mm)</span><select data-f="dia"><option value="">—</option>${BBS_DIAS.map(o => `<option ${String(r.dia) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      ${f('nobar', 'No of bar', 'numeric')}${f('no', 'No.', 'numeric')}${f('a', 'A (m)')}${f('b', 'B (m)')}${f('c', 'C (m)')}${f('d', 'D (m)')}${f('hook', 'Hook (m)')}
+    </div>
+    <div class="gb-calc">${c.totalBars ? `<span>${c.totalBars} bars</span>` : ''}${c.cutLen ? `<span>Cut ${c.cutLen.toFixed(2)} m</span>` : ''}${c.totalLen ? `<span>Length ${c.totalLen.toFixed(2)} m</span>` : ''}${kg ? `<b>${kg.toFixed(2)} kg</b>` : ''}</div>
+  </div>`;
+}
+function _gBbsRender(card) {
+  const box = card.querySelector('.g-bbs'); if (!box) return;
+  const rows = _gRowsFor(card), mine = _gItemId(card);
+  const adopt = rows.filter(r => r.item !== mine);
+  if (adopt.length) { adopt.forEach(r => { r.item = mine; }); if (adopt.some(bbsRowHasData)) _bbsChanged(); }
+  const t = bbsTotals(rows.filter(bbsRowHasData), _kgm);
+  box.innerHTML = `<div class="gb-head"><b>Steel (BBS) for this item</b><span class="bbs-save-state" data-st="${_bbsState}"></span></div>
+    <div class="gb-rows">${rows.map(_gBbsRowHTML).join('') || '<p class="gb-empty">No bars yet.</p>'}</div>
+    <div class="gb-foot"><button type="button" class="gb-add" onclick="window._gBbsAdd(this)">+ Add bar</button>
+      <span class="gb-tot">${t.bars} bars · ${t.len.toFixed(2)} m · <b>${t.kg.toFixed(2)} kg</b></span></div>`;
+  _bbsStatus(_bbsState);
+  _gBbsSummary(card);
+}
+/** Refresh summaries (and open panels' totals) after the model changed elsewhere. */
+function _gBbsRefreshAll(except) {
+  document.querySelectorAll('#groupedEntryContainer .g-item').forEach(card => {
+    _gBbsSummary(card);
+    if (card !== except && card.classList.contains('bbs-open') && !card.querySelector('.g-bbs')?.contains(document.activeElement)) _gBbsRender(card);
+  });
+}
+window._gBbsToggle = function (btn) {
+  const card = btn.closest('.g-item'); if (!card) return;
+  const open = !card.classList.contains('bbs-open');
+  card.classList.toggle('bbs-open', open);
+  if (open) _gOpenBbs.add(_gItemId(card)); else _gOpenBbs.delete(_gItemId(card));
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) { if (!_gRowsFor(card).length) _bbs.push({ id: newBbsId(), item: _gItemId(card), mark: '', dia: '', nobar: '', no: '', a: '', b: '', c: '', d: '', hook: '' }); _gBbsRender(card); }
+  else _bbsFlush();
+};
+window._gBbsAdd = function (btn) {
+  const card = btn.closest('.g-item'); if (!card) return;
+  const r = { id: newBbsId(), item: _gItemId(card), mark: '', dia: '', nobar: '', no: '', a: '', b: '', c: '', d: '', hook: '' };
+  // New bar goes after this item's last bar, so the Classic table keeps items together.
+  const mine = _gRowsFor(card); const last = mine.length ? _bbs.indexOf(mine[mine.length - 1]) : -1;
+  _bbs.splice(last >= 0 ? last + 1 : _bbs.length, 0, r);
+  _gBbsRender(card); _renderBbsTable();
+  card.querySelector(`.gb-row[data-id="${r.id}"] [data-f="mark"]`)?.focus();
+};
+window._gBbsCopy = function (btn) {
+  const card = btn.closest('.g-item'), id = btn.closest('.gb-row')?.dataset.id; const c = id && _bbsCopy(id); if (!c) return;
+  _gBbsRender(card); _renderBbsTable();
+  card.querySelector(`.gb-row[data-id="${c.id}"] [data-f="a"]`)?.focus();
+};
+window._gBbsDel = function (btn) {
+  const card = btn.closest('.g-item'), id = btn.closest('.gb-row')?.dataset.id;
+  if (!id || !_bbsDelete(id)) return;
+  _gBbsRender(card); _renderBbsTable();
+};
+if (typeof window !== 'undefined') {
+  const onGb = e => {
+    const inp = e.target?.closest?.('.g-bbs [data-f]'); if (!inp) return;
+    const rowEl = inp.closest('.gb-row'), r = rowEl && _bbsRow(rowEl.dataset.id); if (!r) return;
+    r[inp.dataset.f] = inp.value;
+    const card = inp.closest('.g-item');
+    const c = bbsCalcRow(r), kg = c.totalLen * _kgm(parseInt(r.dia) || 0);
+    const calc = rowEl.querySelector('.gb-calc');
+    if (calc) calc.innerHTML = `${c.totalBars ? `<span>${c.totalBars} bars</span>` : ''}${c.cutLen ? `<span>Cut ${c.cutLen.toFixed(2)} m</span>` : ''}${c.totalLen ? `<span>Length ${c.totalLen.toFixed(2)} m</span>` : ''}${kg ? `<b>${kg.toFixed(2)} kg</b>` : ''}`;
+    const t = bbsTotals(_gRowsFor(card).filter(bbsRowHasData), _kgm);
+    const tot = card.querySelector('.gb-tot'); if (tot) tot.innerHTML = `${t.bars} bars · ${t.len.toFixed(2)} m · <b>${t.kg.toFixed(2)} kg</b>`;
+    _gBbsSummary(card);
+    _bbsChanged();
+    // Keep the Classic table in step (it is shown below both views).
+    const tr = document.querySelector(`#bbsTableBody tr[data-id="${r.id}"]`);
+    if (tr) { const el = tr.querySelector('.bbs-' + (inp.dataset.f === 'nobar' ? 'nobar' : inp.dataset.f)); if (el) { el.value = inp.value; _bbsPaintRow(tr); _calcBBSTotals(); } }
+  };
+  document.addEventListener('input', onGb); document.addEventListener('change', onGb);
+  document.addEventListener('change', e => { if (e.target?.id === 'bbsLinkedItem') _gBbsRefreshAll(); });
+  // Enter moves to the next field; on a bar's last field it starts the next bar.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const inp = e.target?.closest?.('.g-bbs [data-f]');
+    if (!inp) return;
+    e.preventDefault();
+    const row = inp.closest('.gb-row'), fields = [...row.querySelectorAll('[data-f]')], i = fields.indexOf(inp);
+    if (i < fields.length - 1) { fields[i + 1].focus(); return; }
+    const nextRow = row.nextElementSibling?.querySelector('[data-f="mark"]');
+    if (nextRow) nextRow.focus(); else window._gBbsAdd(inp.closest('.g-item').querySelector('.gb-add'));
+  });
 }
 
 // ==========================================
@@ -1584,6 +1717,7 @@ export function setEntryMode(mode) {
 }
 
 export function toggleEntryMode() {
+  _bbsFlush();
   const entries = _collectEntries();           // read whatever mode is active now
   const target = _entryMode === 'grouped' ? 'classic' : 'grouped';
   setEntryMode(target);
@@ -1599,7 +1733,13 @@ function _collectEntries() {
 /** Classic flat-table reader (was inline in saveEntries) */
 function _classicCollectEntries() {
   const out = [];
-  Array.from(document.getElementById('entryTableBody').rows).forEach(r => {
+  // Stable item id per measurement item (BBS bars are bound to it). Rows typed in Classic
+  // without one join the first row of the same BOQ item / code+description.
+  const rows = Array.from(document.getElementById('entryTableBody').rows);
+  const keyOf = r => { const bi = r.querySelector('.boq-index-input')?.value ?? ''; return bi !== '' ? 'b:' + bi : 'c:' + (r.querySelector('.code-input')?.value || '') + '|' + (r.querySelector('.desc-input')?.value || ''); };
+  const idByKey = {};
+  rows.forEach(r => { const id = r.querySelector('.item-id-input')?.value; if (id && !idByKey[keyOf(r)]) idByKey[keyOf(r)] = id; });
+  rows.forEach(r => {
     const code = r.querySelector('.code-input')?.value || '';
     const desc = r.querySelector('.desc-input')?.value || '';
     if (code || desc) {
@@ -1611,6 +1751,10 @@ function _classicCollectEntries() {
         qty: _roundMeasQty(r.querySelector('.qty-input')?.value),
         remarks: r.querySelector('.remarks-input')?.value || ''
       };
+      const idEl = r.querySelector('.item-id-input');
+      let itemId = idEl?.value || '';
+      if (!itemId) { const k = keyOf(r); itemId = idByKey[k] || (idByKey[k] = _newItemId()); if (idEl) idEl.value = itemId; }
+      entry.itemId = itemId;
       const customData = {};
       r.querySelectorAll('.custom-col-input, .custom-dim-input').forEach(inp => { customData[inp.dataset.colId] = inp.value || ''; });
       if (Object.keys(customData).length) entry.customData = customData;
@@ -1621,6 +1765,8 @@ function _classicCollectEntries() {
 }
 
 /** Rebuild the classic table rows from a flat entries[] */
+function _newItemId() { return 'mi_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
 function _renderClassicEntries(entries) {
   const tbody = document.getElementById('entryTableBody');
   if (!tbody) return;
@@ -1671,16 +1817,28 @@ function _groupedItemTotal(card) {
 
 function _gLineHTML(d) {
   d = d || {};
-  return `<tr class="g-line msg-line">
-    <td><input type="text" class="g-label msg-in msg-text-in" placeholder="Description / location" value="${(d.remarks || '').replace(/"/g,'&quot;')}"></td>
-    <td><input type="number" class="g-nos msg-in msg-num-in" placeholder="—" value="${d.nos || ''}" oninput="calcGroupedLine(this)"></td>
-    <td><input type="number" class="g-l msg-in msg-num-in" placeholder="—" value="${d.l || ''}" oninput="calcGroupedLine(this)"></td>
-    <td><input type="number" class="g-b msg-in msg-num-in" placeholder="—" value="${d.b || ''}" oninput="calcGroupedLine(this)"></td>
-    <td><input type="number" class="g-h msg-in msg-num-in" placeholder="—" value="${d.h || ''}" oninput="calcGroupedLine(this)" onkeydown="window._gLineKey(event,this)"></td>
-    <td><input type="number" step="any" class="g-qty msg-qty" value="${_fmtMeasQty(d.qty)}" oninput="window._gQtyEdit(this)" title="Auto from L×B×H — or type directly for kg / MT / nos / bags"></td>
+  // Extra Classic-only fields (custom columns, coefficient) ride along so a trip through
+  // Group View never drops them.
+  const extra = (d.customData || d.coef) ? JSON.stringify({ customData: d.customData, coef: d.coef }).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+  const num = (cls, val, lbl, more = '') => `<td data-label="${lbl}"><input type="number" inputmode="decimal" enterkeyhint="next" step="any" class="${cls} msg-in msg-num-in" placeholder="—" value="${val || ''}" oninput="calcGroupedLine(this)"${more}></td>`;
+  return `<tr class="g-line msg-line"${extra ? ` data-extra="${extra}"` : ''}>
+    <td data-label="Particulars" class="msg-td-desc"><input type="text" class="g-label msg-in msg-text-in" enterkeyhint="next" placeholder="Description / location" value="${(d.remarks || '').replace(/"/g,'&quot;')}"></td>
+    ${num('g-nos', d.nos, 'Nos')}${num('g-l', d.l, 'Length')}${num('g-b', d.b, 'Breadth')}${num('g-h', d.h, 'Height', ' onkeydown="window._gLineKey(event,this)"')}
+    <td data-label="Quantity" class="msg-td-qty"><input type="number" inputmode="decimal" enterkeyhint="done" step="any" class="g-qty msg-qty" value="${_fmtMeasQty(d.qty)}" oninput="window._gQtyEdit(this)" title="Auto from L×B×H — or type directly for kg / MT / nos / bags"></td>
     <td class="msg-line-actions"><input type="checkbox" class="g-sel" title="Select line (to copy several at once)" onchange="window._gSelChanged(this)"><button onclick="window._gCopyLinePrompt(this)" title="Copy this line (or all ticked lines) to another item" class="msg-linebtn send">⤷</button><button onclick="duplicateGroupedLine(this)" title="Copy line below" class="msg-linebtn dup">⧉</button><button onclick="removeGroupedLine(this)" title="Delete line" class="msg-linebtn del">🗑</button></td>
   </tr>`;
 }
+
+// Enter / Next on a line's Particulars, Nos, L or B moves to the next field (phone keyboards).
+if (typeof window !== 'undefined') document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const el = e.target?.closest?.('.g-line .g-label, .g-line .g-nos, .g-line .g-l, .g-line .g-b');
+  if (!el) return;
+  e.preventDefault();
+  const order = ['.g-label', '.g-nos', '.g-l', '.g-b', '.g-h'], tr = el.closest('tr');
+  const i = order.findIndex(c => el.matches(c));
+  tr.querySelector(order[i + 1])?.focus();
+});
 
 /** Enter on the last cell adds a fresh line and jumps to it (Excel-style) */
 window._gLineKey = function (e, el) {
@@ -1743,6 +1901,7 @@ export function addGroupedItem(data) {
   const hasBOQ = (_allSheetBoqItems || []).length > 0;
   const card = document.createElement('div');
   card.className = 'g-item msg-item';
+  card.dataset.gid = data.itemId || _newItemId();
   const colClr = (c, n) => `<button onclick="clearColumn(this,'${c}')" title="Clear ${n} column" class="msg-colclear">✕</button>`;
   card.innerHTML = `
     <div class="msg-head">
@@ -1783,13 +1942,17 @@ export function addGroupedItem(data) {
         </div>
       </div>
       <div class="g-total msg-total"><span class="msg-total-lbl">Item total</span><span class="msg-total-val">0.000</span><span class="msg-total-uom"></span></div>
-    </div>`;
+    </div>
+    <button type="button" class="g-bbs-btn" aria-expanded="false" onclick="window._gBbsToggle(this)"><span>🔩 Steel (BBS)</span><span class="g-bbs-sum">Add bars</span><span class="g-bbs-chev">▾</span></button>
+    <div class="g-bbs"></div>`;
   list.appendChild(card);
   const linesTb = card.querySelector('.g-lines');
   const lines = data.lines && data.lines.length ? data.lines : [{}];
   lines.forEach(ln => linesTb.insertAdjacentHTML('beforeend', _gLineHTML(ln)));
   _groupedItemTotal(card);
   _renumberGroupedItems();
+  _gBbsSummary(card);
+  if (_gOpenBbs.has(card.dataset.gid)) { card.classList.add('bbs-open'); card.querySelector('.g-bbs-btn')?.setAttribute('aria-expanded', 'true'); _gBbsRender(card); }
 }
 
 export function addGroupedLine(btn) {
@@ -1855,8 +2018,11 @@ export function clearAllLines(btn) {
 }
 
 export function removeGroupedItem(btn) {
-  if (!confirm('Remove this item and all its measurement lines?')) return;
-  btn.closest('.g-item')?.remove();
+  const card = btn.closest('.g-item');
+  const bars = card ? _bbs.filter(r => r.item && r.item === _gItemId(card) && bbsRowHasData(r)).length : 0;
+  if (!confirm(`Remove this item and all its measurement lines${bars ? ` and ${bars} steel bar${bars === 1 ? '' : 's'}` : ''}?`)) return;
+  if (card) { const gid = _gItemId(card); const before = _bbs.length; _bbs = _bbs.filter(r => !(r.item && r.item === gid)); if (_bbs.length !== before) { _bbsChanged(); _renderBbsTable(); } }
+  card?.remove();
   _renumberGroupedItems();
 }
 
@@ -1872,6 +2038,7 @@ export function duplicateGroupedLine(btn) {
     h: tr.querySelector('.g-h')?.value || '',
     qty: tr.querySelector('.g-qty')?.value || ''
   };
+  if (tr.dataset.extra) { try { Object.assign(d, JSON.parse(tr.dataset.extra)); } catch {} }
   tr.insertAdjacentHTML('afterend', _gLineHTML(d));
   _groupedItemTotal(tr.closest('.g-item'));
   // focus the new line's Height field (the value engineers usually change)
@@ -2059,9 +2226,10 @@ export function renderGroupedEntry(entries) {
   const groups = [];
   const byKey = {};
   (entries || []).forEach(e => {
-    const key = (e.boqIndex !== '' && e.boqIndex != null ? 'b:' + e.boqIndex : '') || ('c:' + (e.code || '') + '|' + (e.description || ''));
-    if (!byKey[key]) { byKey[key] = { code: e.code, description: e.description, uom: e.uom, boqIndex: e.boqIndex, lines: [] }; groups.push(byKey[key]); }
-    byKey[key].lines.push({ remarks: e.remarks, nos: e.nos, l: e.l, b: e.b, h: e.h, coef: e.coef, qty: e.qty });
+    // Group by the stable item id when there is one (two cards on the same BOQ item stay two).
+    const key = e.itemId ? 'i:' + e.itemId : ((e.boqIndex !== '' && e.boqIndex != null ? 'b:' + e.boqIndex : '') || ('c:' + (e.code || '') + '|' + (e.description || '')));
+    if (!byKey[key]) { byKey[key] = { itemId: e.itemId, code: e.code, description: e.description, uom: e.uom, boqIndex: e.boqIndex, lines: [] }; groups.push(byKey[key]); }
+    byKey[key].lines.push({ remarks: e.remarks, nos: e.nos, l: e.l, b: e.b, h: e.h, coef: e.coef, qty: e.qty, customData: e.customData });
   });
   if (!groups.length) { addGroupedItem(); return; }
   groups.forEach(g => addGroupedItem(g));
@@ -2075,6 +2243,7 @@ function _groupedCollectEntries() {
     const desc = card.querySelector('.g-desc')?.value || '';
     const uom = card.querySelector('.g-uom')?.value || '';
     const boqIndex = card.querySelector('.g-boq')?.value ?? '';
+    const itemId = _gItemId(card);
     if (!code && !desc) return;
     card.querySelectorAll('.g-line').forEach(tr => {
       const nos = tr.querySelector('.g-nos')?.value || '';
@@ -2087,7 +2256,9 @@ function _groupedCollectEntries() {
       // Keep the line if it has dimensions, a label, OR a directly-typed quantity
       // (weight/count units like kg, MT, nos, bags) — previously these were dropped.
       if (nos || l || b || h || label || qtyField) {
-        out.push({ code, description: desc, uom, boqIndex, nos, l, b, h, qty: _roundMeasQty(qty), remarks: label });
+        const e = { code, description: desc, uom, boqIndex, itemId, nos, l, b, h, qty: _roundMeasQty(qty), remarks: label };
+        if (tr.dataset.extra) { try { const x = JSON.parse(tr.dataset.extra); if (x.customData) e.customData = x.customData; if (x.coef) e.coef = x.coef; } catch {} }
+        out.push(e);
       }
     });
   });

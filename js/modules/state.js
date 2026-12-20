@@ -1,6 +1,7 @@
 import * as syncMod from '../database/sync.js';
 import { syncPush, syncReplace, syncRecordDeletions, syncPullAll, syncPushAll, registerStorageKeys, getLocalKeyTs, setLocalKeyTs, markSyncReady, seedSyncBaseline, hasPendingPush } from '../database/sync.js';
 import { idbSet, idbGet, idbClear, idbKeys } from '../database/idbCache.js';
+import { guardSheetsBbs, mergeBbsData } from './bbsDraft.js?v=1.0.0';
 
 const STORAGE_KEYS = {
   clients: 'mes_clients',
@@ -510,7 +511,22 @@ const _partial = new Set();          // keys held under a restriction (may lack 
 /** fn(key, rows, rawCustodians?) → the rows this device may hold, or null for all of them. */
 export function setRecordScope(fn) { _scopeFn = typeof fn === 'function' ? fn : null; }
 export const isKeyPartial = key => _partial.has(key);
-function _scoped(key, data, rawCustodians) {
+// Incoming cloud/realtime copy of a key, as this device should take it: scoped (petty cash)
+// and, for measurement BBS, never older than the bars already saved on this phone.
+function _scoped(key, data, rawCustodians) { return _bbsGuard(key, _scopeOnly(key, data, rawCustodians)); }
+let _bbsHealT = null;
+function _bbsGuard(key, data) {
+  try {
+    if (key === 'sheets') {
+      const r = guardSheetsBbs(data, state.sheets);
+      if (r.kept) { clearTimeout(_bbsHealT); _bbsHealT = setTimeout(() => { try { syncPush('sheets', state.sheets); } catch {} }, 1500); }
+      return r.data;
+    }
+    if (key === 'bbsData' && data && typeof data === 'object' && !Array.isArray(data)) return mergeBbsData(data, state.bbsData, state.sheets);
+  } catch (e) { console.warn('[bbs guard]', e); }
+  return data;
+}
+function _scopeOnly(key, data, rawCustodians) {
   if (!_scopeFn || !SCOPED_KEYS.includes(key) || !Array.isArray(data)) return data;
   let out = null;
   try { out = _scopeFn(key, data, rawCustodians); } catch (e) { console.warn('[scope]', key, e); }
