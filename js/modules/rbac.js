@@ -44,6 +44,7 @@ export const ACCESS_MODULES = [
   { id: 'procurementView', label: 'Material Requests & RFQs', group: 'Purchase' },
   { id: 'procurementApproveAction', label: 'Approve Purchases', group: 'Purchase' },
   { id: 'receivingView', label: 'Receiving & Returns (inspection, returns to vendor)', group: 'Purchase' },
+  { id: 'vendorInsightView', label: 'Rates & Suppliers (bill matching, rate history, scores)', group: 'Purchase' },
   { id: 'purchaseReturnView', label: 'Purchase Returns', group: 'Purchase' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
@@ -114,10 +115,10 @@ const DEFAULT_ROLES = {
     'projectDashboard', 'reportsView',
     'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'estimatesView', 'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView',
     'purchaseBillsView', 'purchaseOrderView', 'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView',
-    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView', 'procurementView', 'receivingView',
+    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView', 'procurementView', 'receivingView', 'vendorInsightView',
   ]},
   'Project Manager': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView', 'procurementView', 'procurementApproveAction', 'receivingView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView', 'procurementView', 'procurementApproveAction', 'receivingView', 'vendorInsightView',
   ]},
   'Site Supervisor': { permissions: [
     'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView', 'procurementView', 'receivingView',
@@ -301,6 +302,14 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions) && !r.permissions.includes('receivingView')) r.permissions.push('receivingView');
     });
     state.rbacFlags.receivingGrantV1 = true;
+    _rolesChanged = true;
+  }
+  if (!state.rbacFlags.vendorInsightGrantV1) {
+    ['Project Manager', 'Accountant'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('vendorInsightView')) r.permissions.push('vendorInsightView');
+    });
+    state.rbacFlags.vendorInsightGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

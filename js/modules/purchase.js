@@ -17,6 +17,7 @@ import { groupByMonth } from './pendingGroups.js?v=1.0.0';
 import { pendingMonthsHTML, mountTaxScope, autoTaxScope, syncTaxScopeFromLines } from './billPickers.js?v=1.0.1';
 import { txCard, txMount } from './txList.js?v=1.1.0';
 import './docExcel.js?v=1.0.0';
+import { billMatch } from './vendorInsightCalc.js?v=1.0.0';
 
 /** Display a stored ISO date (yyyy-mm-dd) as dd/mm/yyyy. */
 function _purFmtDate(iso) {
@@ -88,7 +89,7 @@ export function renderPurchaseLedger() {
     if (isOverdue) kpiOverdue += b.outstanding;
     return txCard({
       id: b.id, no: b.billNo || 'Bill', date: b.date, party: v?.name || 'Unknown supplier',
-      sub: [site?.name, b.dueDate ? (isOverdue ? 'Overdue since ' : 'Due ') + _lxDate(b.dueDate) : ''].filter(Boolean).join(' · '),
+      sub: [site?.name, b.dueDate ? (isOverdue ? 'Overdue since ' : 'Due ') + _lxDate(b.dueDate) : '', b.match?.status === 'mismatch' ? `⚠ Doesn't match ${b.match.poNo || 'PO'}` : b.match?.status === 'matched' ? `✓ Matched ${b.match.poNo || ''}`.trim() : ''].filter(Boolean).join(' · '),
       amount: sym + nf(b.totalAmount), badge: isOverdue ? 'Overdue' : b.status,
       amountSub: b.outstanding > 0 && b.status !== 'Unpaid' ? `${sym}${nf(b.outstanding)} due` : '',
       tap: `window._pbMenu('${b.id}')`, menu: `window._pbMenu('${b.id}')`,
@@ -115,6 +116,7 @@ window._pbMenu = function (id) {
   window.shellSheet?.(b.billNo || 'Purchase bill', [
     { icon: '👁', title: 'View', run: () => window.viewPurchaseBill?.(id) },
     { icon: '✏️', title: 'Edit', run: () => window.openPurchaseFormPanel?.(id) },
+    { icon: '🔍', title: 'Check against PO & receipts', desc: 'Three-way match: rate and quantity', run: () => window._viBill?.(id) },
     { icon: '📄', title: 'Share PDF', run: () => window.savePurchaseBillPDF?.(id) },
     { icon: '📊', title: 'Excel', run: () => window.exportPurchaseBillExcel?.(id) },
     { icon: '⧉', title: 'Duplicate', desc: 'A new bill with the same lines, dated today', run: () => window._pbDuplicate(id) },
@@ -692,6 +694,21 @@ export function savePanelPurchaseBill() {
   } else {
     window.stampCreate(rec);
   }
+  // Three-way match (PO ↔ goods receipts ↔ this bill): warn before saving, keep the result on the bill.
+  try {
+    const mName = id => (state.rawMaterials || []).find(r => r.id === id)?.name || id;
+    const m = billMatch(rec, { pos: state.purchaseOrders || [], grns: state.grnRecords || [], bills: state.vendorMaterials || [], name: mName });
+    if (m.status === 'mismatch') {
+      const same = existing?.match?.override && JSON.stringify(existing.match.issues) === JSON.stringify(m.issues);
+      if (!same) {
+        const note = prompt(`This bill doesn't match ${m.poNo || 'the PO'} / goods receipts:\n\n• ${m.issues.slice(0, 6).join('\n• ')}${m.issues.length > 6 ? `\n• …and ${m.issues.length - 6} more` : ''}\n\nTo save anyway, give a reason (e.g. rate revised by phone, balance coming tomorrow):`);
+        if (note == null) return;
+        if (!note.trim()) return showToast('Give a reason to save a bill that does not match', 'warning');
+        m.override = { by: rec.updatedBy || rec.createdBy || '', note: note.trim(), at: new Date().toISOString() };
+      } else m.override = existing.match.override;
+    }
+    rec.match = { status: m.status, issues: m.issues, poNo: m.poNo, checkedAt: new Date().toISOString(), ...(m.override ? { override: m.override } : {}) };
+  } catch (e) { console.warn('bill match', e); }
   if (!state.vendorMaterials) state.vendorMaterials = [];
   if (!state.grnRecords) state.grnRecords = [];
   if (existing) {

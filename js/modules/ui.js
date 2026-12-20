@@ -1477,6 +1477,7 @@ export function switchView(viewId) {
   if (viewId === 'staffAttView') window.renderStaffAttendance?.();
   if (viewId === 'procurementView') window.renderProcurement?.();
   if (viewId === 'receivingView') window.renderReceiving?.();
+  if (viewId === 'vendorInsightView') window.renderVendorInsight?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
   if (viewId === 'executionView') { if (!window.__navBack) window._eodReset?.(); if (typeof window.renderExecution === 'function') window.renderExecution(); }
