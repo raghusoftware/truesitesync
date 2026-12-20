@@ -118,7 +118,12 @@ const STORAGE_KEYS = {
   execChanges: 'mes_exec_changes',         // append-only change/audit log (with reasons)
   execActuals: 'mes_exec_actuals',         // Stage-3 daily actual-execution records
   execAssignments: 'mes_exec_assignments', // daily worker → activity labour assignments
-  scheduleLocations: 'mes_schedule_locations' // drag-drop location-wise task schedule
+  scheduleLocations: 'mes_schedule_locations', // drag-drop location-wise task schedule
+  // Location-based planning (sitePlan.js): locations with a date window, their activities
+  // (plan + schedule), and daily actuals logged from the Daily Report.
+  planLocations: 'mes_plan_locations',
+  planActivities: 'mes_plan_activities',
+  planActuals: 'mes_plan_actuals'
 };
 
 // Register keys so sync engine can map state key → localStorage key
@@ -322,6 +327,9 @@ export const state = {
   execActuals: load(STORAGE_KEYS.execActuals, []),
   execAssignments: load(STORAGE_KEYS.execAssignments, []),
   scheduleLocations: load(STORAGE_KEYS.scheduleLocations, []),
+  planLocations: load(STORAGE_KEYS.planLocations, []),
+  planActivities: load(STORAGE_KEYS.planActivities, []),
+  planActuals: load(STORAGE_KEYS.planActuals, []),
 
   currentProjectId: null,
   currentSheetId: null,
@@ -875,6 +883,9 @@ function _renderForKeys(keys) {
     execActuals: ['renderExecEngine'],
     execAssignments: ['renderExecEngine'],
     scheduleLocations: ['renderScheduleBuilder'],
+    planLocations: ['renderScheduleBuilder'],
+    planActivities: ['renderScheduleBuilder'],
+    planActuals: ['renderScheduleBuilder'],
     toolRegister: ['renderToolsModule'],
     toolIssues: ['renderToolsModule'],
     currencySettings: ['hideRestrictedSidebar'],

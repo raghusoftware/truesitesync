@@ -655,6 +655,7 @@ export function closeSection() {
   // Receivable / Payable drill-down list → back to the party list
   if (v === 'partiesLedgerView' && window._partyDrillOpen?.()) { window._partyDrill(null); return true; }
   if (v === 'calcView' && window._calcIsOpen?.()) { window._calcClose?.(); return true; }
+  if (v === 'scheduleBuilderView' && window._spBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
 }

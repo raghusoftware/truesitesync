@@ -216,10 +216,11 @@ function _logsView() {
     const r = rById[m.rateId];
     return `<div class="prw-row">
       <div class="prw-main"><b>${esc(gangName(m.gangId))}</b> · ${isNonBoq(m.boqCode) ? 'Non-BOQ' : esc(m.boqCode || r?.boqCode || '')} ${esc(r?.workCategory || m.description || (isNonBoq(m.boqCode) ? m.boqCode.slice(3) : ''))}
-        <small>${woNo(m) ? esc(woNo(m)) + ' · ' : ''}${m.src === 'dpr' ? `From ${esc(dprNo(m.dprId))}` : 'Entered here'}${m.location ? ' · ' + esc(m.location) : ''}${_dims(m)}${r ? '' : ' · <em class="warn">no rate for this sub contractor — add a work order</em>'}</small></div>
+        <small>${woNo(m) ? esc(woNo(m)) + ' · ' : ''}${m.src === 'dpr' ? `From ${esc(dprNo(m.dprId))}` : m.src === 'plan' ? '🔗 From Daily Report · Plan' : 'Entered here'}${m.location ? ' · ' + esc(m.location) : ''}${_dims(m)}${r ? '' : ' · <em class="warn">no rate for this sub contractor — add a work order</em>'}</small></div>
       <div class="prw-num"><b>${qtyF(measureQty(m))} ${esc(r?.uom || m.uom || '')}</b><small>${r ? money(measureQty(m) * N(r.rate)) : '—'}</small></div>
       <span class="prw-chip ${m.billId ? 'ok' : m.paid ? 'ok' : ''}">${m.billId ? esc(billNo(m.billId)) : m.paid ? 'Paid' : 'Unbilled'}</span>
-      ${!m.billId && !m.paid && m.src !== 'dpr' ? `<button type="button" class="prw-icon" aria-label="Delete" onclick="window._prDelLog('${m.id}')">✕</button>` : ''}
+      ${!m.billId && !m.paid && m.src === 'plan' ? `<button type="button" class="prw-icon" aria-label="Edit quantity" onclick="window._prPlanEdit('${m.id}')">✎</button>` : ''}
+      ${!m.billId && !m.paid && m.src !== 'dpr' && m.src !== 'plan' ? `<button type="button" class="prw-icon" aria-label="Delete" onclick="window._prDelLog('${m.id}')">✕</button>` : ''}
     </div>`;
   }).join('')}</div>`).join('');
   return `<div class="prw-bar"><p>Work done against Work Order items. Most come from the Daily Progress Report ("Done by" on each measurement row).</p>
@@ -295,6 +296,36 @@ window.prSyncDprLogs = function (dprId, date, rows) {
   keepOnly('workMeasurements', x => !(x.dprId === dprId && x.src === 'dpr' && !x.billId && !keep.has(x.id)));
   if (unpriced) showToast(`${unpriced} row${unpriced === 1 ? '' : 's'} tagged to a sub contractor with no rate for that item — add it to a Work Order from Sub Contractor → Labour Bills → Unbilled Work (From Field)`, 'warning');
   if (locked) showToast(`${locked} row${locked === 1 ? ' is' : 's are'} already on a labour bill — the bill keeps the original quantity`, 'warning');
+};
+/**
+ * Planning hook (sitePlan.js): keep ONE Daily Log entry per plan actual, keyed by the actual's id
+ * (planActualId — the shared link). qty 0 removes the unbilled entry; a billed entry is never changed.
+ * @returns {{ logId?: string, status: 'ok'|'removed'|'no-wo'|'billed' }}
+ */
+window.prSyncPlanActual = function (actual, act, location) {
+  const list = arr('workMeasurements');
+  let m = list.find(x => x.planActualId === actual.id) || (actual.prLogId && list.find(x => x.id === actual.prLogId));
+  if (m && m.billId) return { logId: m.id, status: 'billed' };
+  const as = act?.assignee || {};
+  const hit = as.gangId && as.woLineId ? loggableLines(projectWos(), as.gangId, pid()).find(x => x.line.id === as.woLineId) : null;
+  if (!(N(actual.qty) > 0) || !hit) {
+    if (m) keepOnly('workMeasurements', x => x.id !== m.id);
+    return { status: N(actual.qty) > 0 ? 'no-wo' : 'removed' };
+  }
+  if (!m) { m = window.stampCreate({ id: 'meas_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), src: 'plan', planActualId: actual.id, approved: false, projectId: pid() }); list.push(m); }
+  Object.assign(m, { date: actual.date, gangId: as.gangId, boqCode: hit.line.code, woId: hit.wo.id, woLineId: hit.line.id, rateId: rateIdFor(hit.line.id),
+    quantity: N(actual.qty), location: location || m.location || '', description: act.name || '', uom: hit.line.unit || '' });
+  return { logId: m.id, status: 'ok' };
+};
+/** Edit the quantity of a planning-synced log here; the Daily Report actual follows. */
+window._prPlanEdit = function (id) {
+  const m = arr('workMeasurements').find(x => x.id === id); if (!m || m.billId) return;
+  const v = prompt('Quantity done' + (m.uom ? ` (${m.uom})` : ''), String(N(m.quantity)));
+  if (v === null) return;
+  const q = N(v); if (!(q > 0)) { showToast('Enter a quantity above 0 — to remove it, clear it in the Daily Report', 'error'); return; }
+  m.quantity = q;
+  if (m.planActualId) window.spSetActualQty?.(m.planActualId, q);
+  saveAllData(); rerender(); window.renderExecution?.();
 };
 /** Options for the DPR "Done by" picker. */
 window.prGangOptions = (cur) => `<option value="">Own labour / not tagged</option>` + gangs().map(g => `<option value="${g.id}" ${g.id === cur ? 'selected' : ''}>${esc(g.name)}</option>`).join('');

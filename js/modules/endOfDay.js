@@ -137,12 +137,16 @@ function _progressTab(s) {
     <label class="eod-field">Hindrances / delays<input value="${esc(d?.hindrance || '')}" placeholder="e.g. Rain stopped work 2–4 pm; RMC late" onchange="window._eodNote('hindrance', this.value)"${ro}></label>
     <label class="eod-field">General remarks<textarea rows="2" placeholder="One line for the client report" onchange="window._eodNote('workDone', this.value)"${ro}>${esc(d?.workDone || '')}</textarea></label>`;
 
+  // Planned work (sitePlan.js): Plan vs Actual for each activity scheduled on this day.
+  const plan = window.spDayStep?.(_date, lock);
+  let n = 0;
   const steps = [
-    _step(1, w.headcount > 0, 'Labour', w.headcount ? `${w.headcount} on site · synced from attendance` : 'Waiting for attendance', labour),
-    _step(2, r.groups.length > 0, 'BOQ measurements', r.groups.length ? `${r.groups.length} item${r.groups.length === 1 ? '' : 's'} measured` : 'Nothing measured yet', boq),
-    _step(3, r.nonBoq.length > 0, 'Non-BOQ work', r.nonBoq.length ? `${r.nonBoq.length} entr${r.nonBoq.length === 1 ? 'y' : 'ies'}` : 'Optional', nonBoq),
-    _step(4, r.equipment.length > 0, 'Equipment', r.equipment.length ? `${r.equipment.length} machine${r.equipment.length === 1 ? '' : 's'}${r.equipHours ? ` · ${fq(r.equipHours)} h` : ''} · from Equipment logs` : 'Optional', equip),
-    _step(5, !!(d?.weather || d?.workDone || d?.hindrance), 'Site weather & remarks', d?.weather || 'Optional', notes,
+    _step(++n, w.headcount > 0, 'Labour', w.headcount ? `${w.headcount} on site · synced from attendance` : 'Waiting for attendance', labour),
+    plan ? _step(++n, plan.count > 0 && plan.done === plan.count, 'Planned work · Plan vs Actual', plan.count ? `${plan.done} of ${plan.count} activit${plan.count === 1 ? 'y' : 'ies'} logged` : 'Nothing scheduled today', plan.body) : '',
+    _step(++n, r.groups.length > 0, 'BOQ measurements', r.groups.length ? `${r.groups.length} item${r.groups.length === 1 ? '' : 's'} measured` : 'Nothing measured yet', boq),
+    _step(++n, r.nonBoq.length > 0, 'Non-BOQ work', r.nonBoq.length ? `${r.nonBoq.length} entr${r.nonBoq.length === 1 ? 'y' : 'ies'}` : 'Optional', nonBoq),
+    _step(++n, r.equipment.length > 0, 'Equipment', r.equipment.length ? `${r.equipment.length} machine${r.equipment.length === 1 ? '' : 's'}${r.equipHours ? ` · ${fq(r.equipHours)} h` : ''} · from Equipment logs` : 'Optional', equip),
+    _step(++n, !!(d?.weather || d?.workDone || d?.hindrance), 'Site weather & remarks', d?.weather || 'Optional', notes,
       d ? `<button type="button" class="eod-link" onclick="window._exDprForm('${d.id}')">Full DPR</button>` : ''),
   ].join('');
 

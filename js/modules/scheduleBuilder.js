@@ -18,6 +18,7 @@ import { showToast, getCompanyHeaderForPDF, mobileSavePDF } from './utils.js';
 // Same versioned URL as js/app.js imports, so this shares that one fresh module
 // instance (an unversioned URL can be served stale from the browser cache).
 import { seedBaselineFromSchedule, TRADES } from './executionEngine.js?v=1.6.91';
+import { renderSitePlan } from './sitePlan.js?v=1.0.0';
 
 /* ── standard task library (used when a project has no BOQ, and always available) ── */
 const STD_TASKS = [
@@ -148,11 +149,13 @@ function _sbFinish(a) { const s = (a.schedule && a.schedule.plannedStart) || '';
 
 /** Scheduling has two tabs: the location-wise drag-and-drop board (default)
  *  and the activity timeline of Planning activities. */
-let _sbMode = 'locations';   // 'locations' | 'timeline'
+// 'siteplan' = the location-based Pending / Plan flow (sitePlan.js); the two earlier planners
+// stay reachable for projects that already used them.
+let _sbMode = 'siteplan';   // 'siteplan' | 'locations' | 'timeline'
 window._sbSetMode = function (m) { _sbMode = m; renderScheduleBuilder(); };
 function _modeTabs() {
   const tab = (key, label) => `<button onclick="window._sbSetMode('${key}')" style="padding:7px 14px;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid ${_sbMode === key ? '#0ea5e9' : '#e2e8f0'};background:${_sbMode === key ? '#0ea5e9' : '#fff'};color:${_sbMode === key ? '#fff' : '#475569'};">${label}</button>`;
-  return `<div class="sb-modes" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">${tab('locations', '📍 Location Planner')}${tab('timeline', '📅 Activity Timeline')}</div>`;
+  return `<div class="sb-modes" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">${tab('siteplan', '← Scheduling')}${tab('locations', '📍 Location Planner')}${tab('timeline', '📅 Activity Timeline')}</div>`;
 }
 
 export function renderScheduleBuilder() {
@@ -161,6 +164,7 @@ export function renderScheduleBuilder() {
   if (!host) return;
   const p = proj();
   if (!p) { host.innerHTML = `<div class="sb-empty"><div style="font-size:34px">🗓️</div><p class="font-bold text-slate-700">Select a project first</p></div>`; return; }
+  if (_sbMode === 'siteplan') return renderSitePlan(host);
   if (_sbMode === 'locations') return _renderLocations(host, p);
   const list = _sbActs();
   const projStart = p.startDate || '';
