@@ -3311,3 +3311,10 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .in-ti label { font-size: 12px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 @media (max-width: 560px) { .in-ti { grid-template-columns: 1fr 1fr 44px; } .in-ti > input { grid-column: 1 / -1; } }
 #insRoot .pr-actions { display: flex; flex-wrap: wrap; gap: 6px; } #insRoot .pr-actions .sp-btn { flex: 1 1 auto; width: auto; min-height: 44px; }
+/* ── Instructions & Actions (siteActions.js) ── */
+.sa-late { border-left: 4px solid #dc2626; }
+.sa-pri { color: #b91c1c; }
+.sa-pt { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.sa-pt legend { font-size: 12px; font-weight: 800; color: #475569; padding: 0 4px; }
+.sa-pt input { min-height: 44px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0 10px; font-size: 16px; min-width: 0; width: 100%; }
+#saRoot .pr-actions { display: flex; flex-wrap: wrap; gap: 6px; } #saRoot .pr-actions .sp-btn { flex: 1 1 auto; width: auto; min-height: 44px; }

@@ -48,6 +48,7 @@ export const ACCESS_MODULES = [
   { id: 'purchaseReturnView', label: 'Purchase Returns', group: 'Purchase' },
   { id: 'inspectView', label: 'Inspections & Checklists (quality, safety, hold points)', group: 'Project' },
   { id: 'inspectApproveAction', label: 'Approve / Reject Inspections', group: 'Project' },
+  { id: 'siteActionsView', label: 'Instructions & Actions (site instructions, minutes, action tracker)', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -322,6 +323,12 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
     });
     state.rbacFlags.inspectGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Instructions & Actions — every site / office role receives and acknowledges instructions.
+  if (!state.rbacFlags.siteActionsGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('siteActionsView')) r.permissions.push('siteActionsView'); });
+    state.rbacFlags.siteActionsGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A
