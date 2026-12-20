@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.4';
+import * as SC from './shellCalc.js?v=1.0.5';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -303,6 +303,7 @@ export function renderWorkspace() {
     ['Purchase', [
       // Material Request → RFQ → quotes → comparative statement → approval → PO (procurement.js)
       { icon: '📨', label: 'Requests & RFQs', view: 'procurementView', when: () => !shop, run: () => window._prOpen?.('') },
+      { icon: '📥', label: 'Receiving & Returns', view: 'receivingView', when: () => !shop, run: () => window._rvOpen?.('') },
       { icon: '🛒', label: 'Purchase Bills', view: 'purchaseBillsView' },
       // Business-level store management: every store, with a store picker in each form.
       { icon: '🏬', label: 'Central Store', view: 'inventoryView', when: () => !shop, run: () => window._openCentralStore?.() },
@@ -373,6 +374,7 @@ const PROJECT_TILES = [
   { icon: '📦', label: 'Manage Materials', view: 'inventoryView', run: () => { window._invOpenFrom?.('project'); go('inventoryView'); } },
   // Site asks for materials; buyers take it through RFQ, comparison and approval to a PO (procurement.js).
   { icon: '📨', label: 'Material Request', view: 'procurementView', run: () => window._prOpen?.(state.currentProjectId), count: (pid) => (state.materialRequests || []).filter(m => m.projectId === pid && m.status === 'submitted').length },
+  { icon: '📥', label: 'Receiving', view: 'receivingView', run: () => window._rvOpen?.(state.currentProjectId), count: (pid) => (state.grnRecords || []).filter(g => g.projectId === pid && g.qcStatus === 'Pending Inspection').length },
   { icon: '🚜', label: 'Equipment Usage', view: 'equipmentView' },
   { icon: '💸', label: 'Payments', view: 'paymentsHubView' },
   // Issue, Change & Delay register + meetings (delayLog.js) — the Issues screen's second area.

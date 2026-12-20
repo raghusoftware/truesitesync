@@ -43,6 +43,7 @@ export const ACCESS_MODULES = [
   // Purchasing (procurement.js): raise material requests; RFQs / quotes need Purchase Orders too.
   { id: 'procurementView', label: 'Material Requests & RFQs', group: 'Purchase' },
   { id: 'procurementApproveAction', label: 'Approve Purchases', group: 'Purchase' },
+  { id: 'receivingView', label: 'Receiving & Returns (inspection, returns to vendor)', group: 'Purchase' },
   { id: 'purchaseReturnView', label: 'Purchase Returns', group: 'Purchase' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
@@ -113,16 +114,16 @@ const DEFAULT_ROLES = {
     'projectDashboard', 'reportsView',
     'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'estimatesView', 'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView',
     'purchaseBillsView', 'purchaseOrderView', 'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView',
-    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView', 'procurementView',
+    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView', 'procurementView', 'receivingView',
   ]},
   'Project Manager': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView', 'procurementView', 'procurementApproveAction',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView', 'procurementView', 'procurementApproveAction', 'receivingView',
   ]},
   'Site Supervisor': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView', 'procurementView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView', 'procurementView', 'receivingView',
   ]},
   Engineer: { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView', 'procurementView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView', 'procurementView', 'receivingView',
   ]},
 };
 
@@ -291,6 +292,15 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
     });
     state.rbacFlags.procurementGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Receiving & Returns for the roles that already handle purchases or site stores.
+  if (!state.rbacFlags.receivingGrantV1) {
+    ['Project Manager', 'Site Supervisor', 'Engineer', 'Accountant', 'Storekeeper', 'Store Keeper'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('receivingView')) r.permissions.push('receivingView');
+    });
+    state.rbacFlags.receivingGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

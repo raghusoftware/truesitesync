@@ -21,7 +21,7 @@ import { getCurrentUser, isCurrentUserAdmin, hasAccess } from './rbac.js';
 import {
   STAGES, stageOf, displayStatus, nextStages, scheduleOf, scheduleErrors, deliveryStatus, deliveriesDue,
   amendmentErrors, needsApproval, applyAmendment, poLabel, receivedByMat, isOpenPo,
-} from './poControlCalc.js?v=1.0.0';
+} from './poControlCalc.js?v=1.0.1';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

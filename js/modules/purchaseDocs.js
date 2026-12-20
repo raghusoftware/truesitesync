@@ -11,8 +11,8 @@ import { state, saveAllData } from './state.js';
 import { showToast, getCurrencySymbol, getCompanyHeaderForPDF, getPdfCurrency, mobileSavePDF } from './utils.js';
 import { _openFullScreenForm, _populateVendorSelect, closeFullScreenForm } from './formHelpers.js';
 import { txCard, txMount } from './txList.js?v=1.1.0';
-import { poCardInfo, poDueCounts } from './poControl.js?v=1.0.0';
-import { scheduleOf, poLabel } from './poControlCalc.js?v=1.0.0';
+import { poCardInfo, poDueCounts } from './poControl.js?v=1.0.1';
+import { scheduleOf, poLabel } from './poControlCalc.js?v=1.0.1';
 
 export function openPurchaseOrderForm(editId) {
   _populateVendorSelect('poOrdFormVendor');
@@ -183,7 +183,7 @@ window.exportPurchaseOrderPDF = exportPurchaseOrderPDF;
 export function poFulfillment(po) {
   const grns = (state.grnRecords || []).filter(g => g.poId === po.id);
   const recvByMat = {};
-  grns.forEach(g => { recvByMat[g.matId] = (recvByMat[g.matId] || 0) + (Number(g.qty) || 0); });
+  grns.forEach(g => { recvByMat[g.matId] = (recvByMat[g.matId] || 0) + Math.max(0, (Number(g.qty) || 0) - (Number(g.rejectedQty) || 0) - (Number(g.returnedGoodQty) || 0)); });
   let orderedTotal = 0, receivedClamped = 0;
   const items = (po.items || []).map(it => {
     const rm = (state.rawMaterials || []).find(r => r.id === it.rawMatId);
@@ -437,6 +437,8 @@ window._prMenu = function (id) {
 };
 
 export function deletePurchaseReturn(id) {
+  const rt = (state.purchaseReturns || []).find(r => r.id === id);
+  if (rt?.rtv && rt.status !== 'Cancelled') { window._rvCancel?.(id); return; }   // return to vendor: reverse its stock + GRN qty
   if (!confirm('Delete this Purchase Return?')) return;
   window.recycleDelete && window.recycleDelete('purchaseReturns', id, 'Purchase Return');
   saveAllData(); renderPurchaseReturns(); showToast('Purchase Return Deleted', 'error');

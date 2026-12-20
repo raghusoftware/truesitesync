@@ -21,7 +21,7 @@ export const isOpenPo = po => !['closed', 'cancelled'].includes(stageOf(po));
 /** Received quantity per material on a PO (from its goods receipts). */
 export function receivedByMat(po, grns) {
   const out = {};
-  (grns || []).filter(g => g && g.poId === po.id).forEach(g => { out[g.matId] = r3((out[g.matId] || 0) + N(g.qty)); });
+  (grns || []).filter(g => g && g.poId === po.id).forEach(g => { out[g.matId] = r3((out[g.matId] || 0) + N(g.qty) - N(g.rejectedQty) - N(g.returnedGoodQty)); });
   return out;
 }
 

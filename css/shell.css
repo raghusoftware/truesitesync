@@ -3191,3 +3191,10 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
   .poc-arow { grid-template-columns: 1fr 1fr 44px; }
   .poc-arow .poc-am { grid-column: 1 / -1; }
 }
+
+/* Receiving & Returns (receiving.js) */
+.rv-line { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.rv-line-h { display: flex; flex-direction: column; margin-bottom: 4px; }
+.rv-line-h small { color: #64748b; }
+.rv-chk { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: .9rem; }
+.rv-chk input { width: 20px; height: 20px; }

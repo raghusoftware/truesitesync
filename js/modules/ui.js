@@ -1476,6 +1476,7 @@ export function switchView(viewId) {
   if (viewId === 'pettyCashView') { if (typeof window.renderPettyCash === 'function') window.renderPettyCash(); }
   if (viewId === 'staffAttView') window.renderStaffAttendance?.();
   if (viewId === 'procurementView') window.renderProcurement?.();
+  if (viewId === 'receivingView') window.renderReceiving?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
   if (viewId === 'executionView') { if (!window.__navBack) window._eodReset?.(); if (typeof window.renderExecution === 'function') window.renderExecution(); }
@@ -2815,7 +2816,7 @@ function _renderGrnList() {
   wrap.innerHTML = `
     <div class="px-3 py-1.5 text-[11px] text-slate-500 bg-slate-50 border-b">${rows.length} ${active ? 'matching' : 'recent'} GRN${rows.length === 1 ? '' : 's'}${active ? ` &middot; total qty ${totalQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}</div>
     <div class="overflow-x-auto"><table class="w-full text-xs"><thead class="bg-slate-50"><tr><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">GRN No</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Date</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Supplier</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Material</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Qty</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">QC</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">Bill</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">📷</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Edit</th></tr></thead><tbody>
-    ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Approve</button>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2 font-mono text-blue-700">${g.grnNo||'—'}</td><td class="px-3 py-2">${_grnFmtDate(g.date)}</td><td class="px-3 py-2">${sup?.name||'—'}${g.poNo?` <span class="text-[9px] text-indigo-500 font-bold bg-indigo-50 px-1 py-0.5 rounded" title="Purchase Order">${g.poNo}</span>`:''}</td><td class="px-3 py-2 font-bold">${m?.name||g.category||'—'}</td><td class="px-3 py-2 text-right font-bold">${_grnDispQty(g,m)}${g.expectedQty&&g.qty<g.expectedQty?` <span class="text-rose-500 text-[9px]">(short ${(g.expectedQty-g.qty).toFixed(0)})</span>`:''}</td><td class="px-3 py-2 text-center">${qc}</td><td class="px-3 py-2 text-center">${bill}</td><td class="px-3 py-2 text-center">${g.challanPhoto?`<button onclick="_grnViewPhoto('${g.id}')" class="text-blue-500 hover:underline">view</button>`:'—'}</td><td class="px-3 py-2 text-right"><div class="flex gap-1 justify-end">${billed?`<span class="text-slate-300" title="Billed GRNs cannot be edited — unbill it first">Edit</span>`:`<button onclick="_grnEdit('${g.id}')" class="text-blue-600 hover:text-blue-800 font-bold bg-blue-50 px-2 py-1 rounded">Edit</button>`}${billed?`<span class="text-slate-300" title="Billed GRNs can't be deleted — unbill it first">Del</span>`:`<button onclick="_grnDelete('${g.id}')" class="text-red-500 hover:text-red-700 font-bold bg-red-50 px-2 py-1 rounded">Del</button>`}</div></td></tr>`;}).join('')||`<tr><td colspan="9" class="p-5 text-center text-slate-400">${active?'No GRNs match these filters.':'No GRNs yet.'}</td></tr>`}
+    ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Inspect</button>`:g.qcStatus==='Rejected'||g.qcStatus==='Partly accepted'?`<span class="text-red-600 font-bold">✕ ${g.qcStatus==='Rejected'?'Rejected':'Rej '+(g.rejectedQty||0)}</span>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2 font-mono text-blue-700">${g.grnNo||'—'}</td><td class="px-3 py-2">${_grnFmtDate(g.date)}</td><td class="px-3 py-2">${sup?.name||'—'}${g.poNo?` <span class="text-[9px] text-indigo-500 font-bold bg-indigo-50 px-1 py-0.5 rounded" title="Purchase Order">${g.poNo}</span>`:''}</td><td class="px-3 py-2 font-bold">${m?.name||g.category||'—'}</td><td class="px-3 py-2 text-right font-bold">${_grnDispQty(g,m)}${g.expectedQty&&g.qty<g.expectedQty?` <span class="text-rose-500 text-[9px]">(short ${(g.expectedQty-g.qty).toFixed(0)})</span>`:''}</td><td class="px-3 py-2 text-center">${qc}</td><td class="px-3 py-2 text-center">${bill}</td><td class="px-3 py-2 text-center">${g.challanPhoto?`<button onclick="_grnViewPhoto('${g.id}')" class="text-blue-500 hover:underline">view</button>`:'—'}</td><td class="px-3 py-2 text-right"><div class="flex gap-1 justify-end">${billed?`<span class="text-slate-300" title="Billed GRNs cannot be edited — unbill it first">Edit</span>`:`<button onclick="_grnEdit('${g.id}')" class="text-blue-600 hover:text-blue-800 font-bold bg-blue-50 px-2 py-1 rounded">Edit</button>`}${billed?`<span class="text-slate-300" title="Billed GRNs can't be deleted — unbill it first">Del</span>`:`<button onclick="_grnDelete('${g.id}')" class="text-red-500 hover:text-red-700 font-bold bg-red-50 px-2 py-1 rounded">Del</button>`}</div></td></tr>`;}).join('')||`<tr><td colspan="9" class="p-5 text-center text-slate-400">${active?'No GRNs match these filters.':'No GRNs yet.'}</td></tr>`}
     </tbody></table></div>`;
 }
 
@@ -2901,6 +2902,7 @@ function _grnIsBilled(g) {
   if (g.billedByBillId && bills.some(b => b.id === g.billedByBillId)) return true;
   return bills.some(b => (b.items || []).some(it => it.grnId === g.id));      // claimed by a live bill line
 }
+window._grnIsBilled = _grnIsBilled;
 
 /** Format a number with Indian grouping and up to 3 decimals (trims trailing zeros). */
 function _grnQtyFmt(n) {
@@ -3036,7 +3038,7 @@ function _renderGrnRegister() {
           <th class="px-3 py-2.5 text-right font-bold uppercase text-slate-500">Action</th>
         </tr></thead>
         <tbody>
-        ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Approve</button>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600 font-bold">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr class="hover:bg-indigo-50/40" style="border-bottom:1px solid #f1f5f9;">
+        ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Inspect</button>`:g.qcStatus==='Rejected'||g.qcStatus==='Partly accepted'?`<span class="text-red-600 font-bold">✕ ${g.qcStatus==='Rejected'?'Rejected':'Rej '+(g.rejectedQty||0)}</span>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600 font-bold">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr class="hover:bg-indigo-50/40" style="border-bottom:1px solid #f1f5f9;">
           <td class="px-3 py-2.5 text-center">${billed?'<span class="text-slate-300" title="Billed GRNs cannot be deleted — unbill it first">—</span>':`<input type="checkbox" class="grn-sel align-middle cursor-pointer" data-id="${g.id}" ${_grnRegSel.has(g.id)?'checked':''} onchange="_grnRegToggleSel('${g.id}',this.checked)">`}</td>
           <td class="px-3 py-2.5 font-mono text-indigo-700 font-bold">${g.grnNo||'—'}</td>
           <td class="px-3 py-2.5 text-slate-600">${_grnFmtDate(g.date)}</td>
@@ -3104,7 +3106,7 @@ function _grnRegCards(rows, cur, active) {
         ${kv('Rate', g.amount ? cur + _grnDispRate(g, m).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '/' + _grnDispUnit(g, m) : '—')}
       </div>
       <div class="grn-foot">
-        ${qcPending ? `<span class="grn-qc pend">⏳ QC pending</span><button onclick="_grnApproveQc('${g.id}')" class="grn-act ok">Approve</button>` : '<span class="grn-qc">✓ QC OK</span>'}
+        ${qcPending ? `<span class="grn-qc pend">⏳ QC pending</span><button onclick="_grnApproveQc('${g.id}')" class="grn-act ok">Inspect</button>` : g.rejectedQty > 0 ? `<span class="grn-qc pend">✕ ${g.qcStatus === 'Rejected' ? 'Rejected' : 'Rejected ' + g.rejectedQty}</span>` : '<span class="grn-qc">✓ QC OK</span>'}
         <div class="grn-acts">${photo}${acts}</div>
       </div>
     </article>`;
@@ -3391,9 +3393,11 @@ function _grnLinkedQc(g) {
 function _grnDeleteCore(id) {
   const g = (state.grnRecords || []).find(x => x.id === id);
   if (!g || _grnIsBilled(g)) return false;
+  if ((Number(g.returnedRejQty) || 0) + (Number(g.returnedGoodQty) || 0) > 0) { showToast(`${g.grnNo || 'GRN'} has goods returned to the supplier — cancel the return first`, 'error'); return false; }
   if (_grnEditingId === id) { try { window._grnCancelEdit && window._grnCancelEdit(); } catch {} }
   const tx = _grnLinkedTx(g);
   if (tx) window.recycleDelete && window.recycleDelete('inventoryTx', tx.id, 'Stock (GRN)');
+  (state.inventoryTx || []).filter(t => t.rejGrnId === id).forEach(t => window.recycleDelete && window.recycleDelete('inventoryTx', t.id, 'Stock (QC rejection)'));
   const qc = _grnLinkedQc(g);
   if (qc) window.recycleDelete && window.recycleDelete('qualityChecks', qc.id, 'QC check');
   window.recycleDelete && window.recycleDelete('grnRecords', id, 'GRN'); // saveAllData() runs inside
@@ -3575,6 +3579,7 @@ window._saveGRN = function() {
 
 /** Storekeeper approves a pending GRN's QC → mark Accepted. */
 window._grnApproveQc = function (id) {
+  if (window._rvInspect) return window._rvInspect(id);   // receiving.js: accepted / rejected qty
   const g = (state.grnRecords || []).find(x => x.id === id); if (!g) return;
   g.qcStatus = 'Accepted'; g.qcApprovedAt = new Date().toISOString();
   saveAllData();

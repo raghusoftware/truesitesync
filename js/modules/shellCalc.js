@@ -95,7 +95,7 @@ const WORKSPACE_VIEWS = new Set([
   'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'deliveryChallanView', 'estimatesView', 'estimationView',
   'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView', 'purchaseBillsView', 'purchaseOrderView',
   'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView', 'vendorView', 'partiesLedgerView',
-  'accountsManagerView', 'cashFlowView', 'costProfitView', 'creditBookView', 'calcView', 'staffAttView', 'procurementView',
+  'accountsManagerView', 'cashFlowView', 'costProfitView', 'creditBookView', 'calcView', 'staffAttView', 'procurementView', 'receivingView',
 ]);
 const MASTER_VIEWS = new Set([
   'masterView', 'systemHubView', 'itemsMasterView', 'masterData', 'planBillingView', 'settingsView', 'recycleBinView',
@@ -126,7 +126,7 @@ export const VIEW_TITLES = {
   vendorView: 'Vendor Purchase', partiesLedgerView: 'Party', accountsManagerView: 'Bank & Cash', cashFlowView: 'Cash Flow',
   costProfitView: 'Cost & Profit', creditBookView: 'Udhaar Book', itemsMasterView: 'Materials & Items', masterData: 'Team & Roles',
   planBillingView: 'Subscription', settingsView: 'Settings', recycleBinView: 'Recycle Bin', superAdminView: 'Admin Panel',
-  calcView: 'Engineer Tools', procurementView: 'Purchasing',
+  calcView: 'Engineer Tools', procurementView: 'Purchasing', receivingView: 'Receiving & Returns',
 };
 
 export function viewTitle(viewId) {
