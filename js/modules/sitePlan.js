@@ -223,7 +223,7 @@ function _locView(l) {
     const deps = (a.deps || []).map(d => actById(d)?.name).filter(Boolean);
     const src = a.boqCode ? `<span class="sp-chip boq">BOQ ${esc(a.boqCode)}</span>` : '<span class="sp-chip">Non-BOQ</span>';
     const pr = a.priority && a.priority !== 'Medium' ? `<span class="sp-chip pr-${a.priority.toLowerCase()}">${esc(a.priority)}</span>` : '';
-    return `<article class="sp-card sp-task${leaf ? '' : ' parent'}" style="--d:${Math.min(depth, 4)}">
+    return `<article class="sp-card sp-task${leaf ? '' : ' parent'}" style="--d:${Math.min(depth, 4)}" draggable="true" data-id="${a.id}" ondragstart="window._spDragTask(event,'${a.id}')" ondragover="window._spAllow(event)" ondragleave="window._spLeave(event)" ondrop="window._spDrop(event,'${a.id}')">
       <div class="sp-card-t"><b>${esc(a.name)}</b>${!leaf ? `<span class="sp-badge">${tr.leavesOf(a.id).length} subtasks</span>` : isScheduled(a) ? `<span class="sp-badge ok">Scheduled</span>` : '<span class="sp-badge">Pending</span>'}${r?.critical ? '<span class="sp-badge bad">Critical</span>' : ''}
         <small>${esc(a.trade || '')}${N(a.qty) ? ` · ${fq(a.qty)} ${esc(a.unit || '')}` : ''}${leaf && pd ? ` · ⏱ ${durationLabel(a.planDays, a.planHours)}` : ''}${r ? ` · ${nice(r.es)} → ${nice(r.ef)}` : ''}</small>
         ${leaf ? `<small>${_resSummary(a)}</small>` : ''}
@@ -236,15 +236,86 @@ function _locView(l) {
   const late = rows.map(x => cp.rows.get(x.task.id)).filter(r => r && l.finishDate && r.ef > l.finishDate).length;
   return `<header class="sp-head"><div><h2>${esc(l.name)}</h2><small>🗓 ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${al} allotted days</b></small></div>
       <div class="sp-head-a"><button type="button" class="sp-btn ghost sm" onclick="window._spLocForm('${l.id}')">Edit</button><button type="button" class="sp-btn ghost sm danger" onclick="window._spLocDel('${l.id}')">Delete</button></div></header>
-    <div class="sp-2"><button type="button" class="sp-btn wide" onclick="window._spActForm('${l.id}')">+ Add task</button><button type="button" class="sp-btn ghost wide" onclick="window._spGo('gantt')">📊 Gantt</button></div>
+    ${_paletteHTML(l)}
+    <div class="sp-quick"><input id="spQuick" type="text" placeholder="Type a non-BOQ task, e.g. Debris removal" enterkeyhint="done" aria-label="New non-BOQ task" onkeydown="if(event.key==='Enter'){event.preventDefault();window._spQuickAdd('${l.id}')}"><button type="button" class="sp-btn" onclick="window._spQuickAdd('${l.id}')" aria-label="Add task">+</button></div>
+    <div class="sp-2"><button type="button" class="sp-btn ghost wide" onclick="window._spActForm('${l.id}')">+ Task with details</button><button type="button" class="sp-btn ghost wide" onclick="window._spGo('gantt')">📊 Gantt</button></div>
     ${late ? `<div class="sp-flag"><b>${late} task${late === 1 ? '' : 's'} would finish after this location’s finish date.</b><span>Shorten durations, change the links, or extend the location.</span></div>` : ''}
-    ${rows.length ? `<div class="sp-list">${rows.map(card).join('')}</div>` : '<div class="sp-empty"><b>No tasks yet</b><span>Add a BOQ item or your own task (e.g. "Slab casting"), then break it into subtasks and link which comes after which.</span></div>'}`;
+    <div class="sp-drop" ondragover="window._spAllow(event)" ondragleave="window._spLeave(event)" ondrop="window._spDrop(event,'')">
+      ${rows.length ? `<div class="sp-list">${rows.map(card).join('')}</div><div class="sp-drop-tail">Drop here to add as a main task</div>` : '<div class="sp-empty"><b>No tasks yet</b><span>Drag BOQ items here (or tap them), or type a non-BOQ task above. Drop an item on a task to make it a subtask.</span></div>'}
+    </div>`;
 }
 const _resSummary = a => [
   (a.labour || []).length ? '👷 ' + a.labour.map(r => `${fq(r.count)} ${r.type}`).join(', ') : '',
   (a.machinery || []).length ? '🚜 ' + a.machinery.map(r => `${fq(r.count || 1)} ${r.type}${N(r.hours) ? ` ${fq(r.hours)}h` : ''}`).join(', ') : '',
   (a.materials || []).length ? '🧱 ' + a.materials.map(r => `${r.item} ${fq(r.qty)} ${r.unit || ''}`).join(', ') : '',
 ].filter(Boolean).map(esc).join(' · ') || 'No resources planned';
+
+// ── BOQ palette + drag & drop (Planning → location) ─────────────────────────
+// Native HTML5 drag; touchDnd.js makes the same handlers work with a finger (hold, then drag).
+let _palQ = '', _palOpen = true, _drag = null;
+function _boqLeft() {
+  const used = {}; acts().forEach(a => { if (a.boqCode) used[a.boqCode] = (used[a.boqCode] || 0) + N(a.qty); });
+  return _boqList().map(b => ({ ...b, left: Math.max(0, Math.round((b.qty - (used[b.code] || 0)) * 100) / 100), usedHere: 0 }));
+}
+function _palChips(l) {
+  const q = _palQ.trim().toLowerCase(), here = new Set(acts(l.id).map(a => a.boqCode).filter(Boolean));
+  const items = _boqLeft().filter(b => !q || (b.code + ' ' + b.description).toLowerCase().includes(q));
+  _boqCache = items;
+  return items.length ? items.map(b => `<div role="button" tabindex="0" class="sp-pchip${here.has(b.code) ? ' in' : ''}${b.qty && !b.left ? ' done' : ''}" draggable="true" ondragstart="window._spDragBoq(event,'${esc(b.code)}')" onclick="window._spBoqAdd('${l.id}','${esc(b.code)}','')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" title="Drag onto the task list or onto a task, or tap to add">
+      <b>${esc(b.code)}</b><span>${esc(b.description)}</span><small>${b.qty ? (b.left ? `${fq(b.left)} ${esc(b.unit)} left` : 'Fully planned') : esc(b.unit)}${here.has(b.code) ? ' · ✓ here' : ''}</small></div>`).join('')
+    : `<p class="sp-pempty">${_boqList().length ? 'No BOQ item matches.' : 'This project has no BOQ items yet — type non-BOQ tasks below.'}</p>`;
+}
+function _paletteHTML(l) {
+  const n = _boqList().length;
+  return `<section class="sp-pal${_palOpen ? '' : ' shut'}"><button type="button" class="sp-pal-h" onclick="window._spPalToggle()" aria-expanded="${_palOpen}"><span>📦 BOQ items <em>${n}</em></span><small>Hold &amp; drag onto the list, or tap to add</small><i aria-hidden="true">▾</i></button>
+    <div class="sp-pal-b">${n > 6 ? `<input type="search" class="sp-pal-q" placeholder="Search BOQ code or item" value="${esc(_palQ)}" oninput="window._spPalQ(this.value,'${l.id}')" aria-label="Search BOQ items">` : ''}
+      <div class="sp-pal-l" id="spPalList">${_palChips(l)}</div></div></section>`;
+}
+window._spPalToggle = () => { _palOpen = !_palOpen; document.querySelector('.sp-pal')?.classList.toggle('shut', !_palOpen); };
+window._spPalQ = (v, locId) => { _palQ = v; const el = document.getElementById('spPalList'), l = locById(locId); if (el && l) el.innerHTML = _palChips(l); };
+window._spDragBoq = (ev, code) => { _drag = { kind: 'boq', code }; try { ev.dataTransfer.effectAllowed = 'copy'; ev.dataTransfer.setData('text/plain', code); } catch {} };
+window._spDragTask = (ev, id) => { ev.stopPropagation?.(); _drag = { kind: 'task', id }; try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', id); } catch {} };
+window._spAllow = ev => { ev.preventDefault(); ev.stopPropagation?.(); try { ev.dataTransfer.dropEffect = _drag?.kind === 'boq' ? 'copy' : 'move'; } catch {} ev.currentTarget?.classList?.add('sp-over'); };
+window._spLeave = ev => { ev.currentTarget?.classList?.remove('sp-over'); };
+const _descendants = id => { const tr = _tree(); return (function d(x) { return (tr.kids.get(x) || []).flatMap(k => [k.id, ...d(k.id)]); })(id); };
+/** Drop on a task → becomes its subtask; drop on the list → main task. */
+window._spDrop = function (ev, parentId) {
+  ev.preventDefault(); ev.stopPropagation?.();
+  document.querySelectorAll('.sp-over').forEach(x => x.classList.remove('sp-over'));
+  const d = _drag; _drag = null; if (!d || !_locId) return;
+  if (d.kind === 'boq') { window._spBoqAdd(_locId, d.code, parentId); return; }
+  const a = actById(d.id); if (!a || d.id === parentId) return;
+  if (parentId && _descendants(d.id).includes(parentId)) { showToast('A task can’t go inside its own subtask', 'error'); return; }
+  if ((a.parentId || '') === (parentId || '')) return;
+  if (parentId && (a.deps || []).includes(parentId)) a.deps = a.deps.filter(x => x !== parentId);
+  a.parentId = parentId || ''; a.updatedAt = new Date().toISOString();
+  const list = arr('planActivities'); list.splice(list.indexOf(a), 1); list.push(a);   // goes last under its new parent
+  _summaryParent(parentId);
+  saveAllData(); _re();
+  showToast(parentId ? `“${a.name}” is now a subtask of “${actById(parentId)?.name}”` : `“${a.name}” is now a main task`, 'success');
+};
+/** A task that gets subtasks becomes a summary — its own schedule (if no work logged) is cleared. */
+function _summaryParent(parentId) { const par = parentId && actById(parentId); if (par && isScheduled(par) && !actualsOf(par.id).length) { par.schedule = null; par.updatedAt = new Date().toISOString(); } }
+function _addTask(locId, data, parentId) {
+  const l = locById(locId); if (!l) return null;
+  const base = { id: uid('pact'), projectId: pid(), locationId: locId, schedule: null, trade: parentId ? actById(parentId)?.trade || 'Construction' : 'Construction',
+    qty: 0, unit: '', labour: [], machinery: [], materials: [], assignee: { kind: 'inhouse' }, boqCode: '', parentId: parentId || '', deps: [], planDays: 0, planHours: 0, priority: 'Medium', ...data, updatedAt: new Date().toISOString() };
+  const t = window.stampCreate ? window.stampCreate(base) : base;
+  arr('planActivities').push(t); _summaryParent(parentId);
+  saveAllData(); _re(); return t;
+}
+window._spBoqAdd = function (locId, code, parentId) {
+  const b = _boqLeft().find(x => x.code === code); if (!b) return;
+  if (acts(locId).some(a => a.boqCode === code && (a.parentId || '') === (parentId || '')) && !confirm(`${b.code} is already in this location. Add it again?`)) return;
+  const t = _addTask(locId, { name: b.description, boqCode: b.code, unit: b.unit, qty: b.qty ? (b.left || 0) : 0 }, parentId);
+  if (t) showToast(`${b.code} added${parentId ? ' as a subtask' : ''} — tap Edit to set days, labour and links`, 'success');
+};
+window._spQuickAdd = function (locId) {
+  const el = document.getElementById('spQuick'), name = (el?.value || '').trim();
+  if (!name) { el?.focus(); return; }
+  const t = _addTask(locId, { name }, '');
+  if (t) { showToast(`“${name}” added — tap Edit for days and resources`, 'success'); setTimeout(() => document.getElementById('spQuick')?.focus(), 30); }
+};
 
 // ── Resource rows (labour / machinery / materials), shared by plan + actual forms ──
 const ROWDEF = {
