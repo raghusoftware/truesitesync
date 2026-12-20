@@ -51,6 +51,8 @@ export const ACCESS_MODULES = [
   { id: 'siteActionsView', label: 'Instructions & Actions (site instructions, minutes, action tracker)', group: 'Project' },
   { id: 'photosView', label: 'Site Photos & QR (gallery, markup, QR stickers, scan)', group: 'Project' },
   { id: 'docControlView', label: 'Document Control (drawing register, revisions, RFIs, submittals, transmittals, handover)', group: 'Project' },
+  { id: 'costCtrlView', label: 'Budget & Cost (project budget, cost codes, budget vs actual vs committed, cost to complete)', group: 'Project' },
+  { id: 'budgetApproveAction', label: 'Approve Project Budgets', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -343,6 +345,16 @@ export function initRBAC() {
   if (!state.rbacFlags.docControlGrantV1) {
     Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('docControlView')) r.permissions.push('docControlView'); });
     state.rbacFlags.docControlGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Budget & Cost — project managers and accountants see cost control; PMs may approve budgets.
+  if (!state.rbacFlags.costCtrlGrantV1) {
+    const grant = { 'Project Manager': ['costCtrlView', 'budgetApproveAction'], Accountant: ['costCtrlView'] };
+    Object.entries(grant).forEach(([rn, ids]) => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
+    });
+    state.rbacFlags.costCtrlGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

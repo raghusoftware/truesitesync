@@ -62,7 +62,7 @@ import {
   generateLabourSalary, downloadMusterCard,
   openLabourPaymentModal, saveLabourPayment,
   toggleSidebarDropdown,
-} from './modules/ui.js?v=1.7.68';
+} from './modules/ui.js?v=1.7.69';
 import { exportAbstractPDF, exportDetailedAbstractPDF, exportDetailedAbstractExcel, exportRABillExcel } from './modules/abstractExports.js?v=1.6.75';
 import { exportSimpleMeasurementPdf, exportDetailedMeasurementPdf, exportToExcel, exportDetailedMeasurementExcel } from './modules/measurementExports.js?v=1.8.3';
 import { exportInvoicePDF, exportEstimatePDF } from './modules/invoiceExports.js?v=1.6.29';
@@ -83,7 +83,7 @@ import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
 import './modules/labourHome.js?v=1.0.6';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.35';
+import './modules/appShell.js?v=1.0.36';
 import './modules/staffAttendance.js?v=1.0.1';
 import './modules/procurement.js?v=1.0.1';
 import './modules/receiving.js?v=1.0.0';
@@ -92,6 +92,7 @@ import './modules/inspections.js?v=1.0.0';
 import './modules/siteActions.js?v=1.0.0';
 import './modules/fieldMedia.js?v=1.0.1';
 import './modules/docControl.js?v=1.0.0';
+import './modules/costControl.js?v=1.0.0';
 import './modules/wps.js?v=1.0.2';
 import './modules/ipc.js?v=1.0.2';
 import './modules/guarantees.js?v=1.0.3';
@@ -137,7 +138,7 @@ import {
   _ensureRbacUser,
   renderUsersRolesPanel, openUserForm, saveUser, deleteUser, closeUserForm,
   togglePermission, toggleGroupPermissions
-} from './modules/rbac.js?v=1.6.100';
+} from './modules/rbac.js?v=1.6.101';
 import {
   THEMES, getThemeList, getActiveThemeId, setActiveTheme, renderWithTheme,
   getPrintSettings as getPrintSettingsTheme, getMargins, fmtINR, numWords

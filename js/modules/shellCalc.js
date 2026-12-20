@@ -126,7 +126,7 @@ export const VIEW_TITLES = {
   vendorView: 'Vendor Purchase', partiesLedgerView: 'Party', accountsManagerView: 'Bank & Cash', cashFlowView: 'Cash Flow',
   costProfitView: 'Cost & Profit', creditBookView: 'Udhaar Book', itemsMasterView: 'Materials & Items', masterData: 'Team & Roles',
   planBillingView: 'Subscription', settingsView: 'Settings', recycleBinView: 'Recycle Bin', superAdminView: 'Admin Panel',
-  calcView: 'Engineer Tools', procurementView: 'Purchasing', receivingView: 'Receiving & Returns', inspectView: 'Inspections & Checklists', photosView: 'Site Photos & QR', docControlView: 'Document Control', siteActionsView: 'Instructions & Actions', vendorInsightView: 'Rates & Suppliers',
+  calcView: 'Engineer Tools', procurementView: 'Purchasing', receivingView: 'Receiving & Returns', inspectView: 'Inspections & Checklists', photosView: 'Site Photos & QR', docControlView: 'Document Control', costCtrlView: 'Budget & Cost', siteActionsView: 'Instructions & Actions', vendorInsightView: 'Rates & Suppliers',
 };
 
 export function viewTitle(viewId) {
