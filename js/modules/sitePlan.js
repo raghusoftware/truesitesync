@@ -28,8 +28,10 @@ import { showToast } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { projectWos } from './workOrders.js?v=1.0.1';
 import { loggableLines } from './workOrderCalc.js?v=1.0.0';
-import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows, taskTree, leafPreds, criticalPath, autoSchedule, planCalDays } from './sitePlanCalc.js?v=1.1.0';
-import { isCurrentUserAdmin } from './rbac.js';
+import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows, taskTree, leafPreds, criticalPath, autoSchedule, planCalDays } from './sitePlanCalc.js?v=1.2.0';
+import { isCurrentUserAdmin, getCurrentUser } from './rbac.js';
+import { planCoreInit, lookaheadView, milestonesView, calendarLine } from './planCore.js?v=1.0.0';
+import { makeCal } from './workCalendar.js?v=1.0.0';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +43,8 @@ const pid = () => state.currentProjectId || null;
 const proj = () => (state.projects || []).find(p => p.id === pid()) || {};
 const arr = k => (state[k] || (state[k] = []));
 const hpd = () => N(proj().planHoursPerDay) || DEFAULT_HPD;
+/** Project work calendar (week-offs, holidays, shifts) — null = every day works. */
+const cal = () => proj().planCalendar || null;
 const locs = () => arr('planLocations').filter(l => l.projectId === pid()).sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.name).localeCompare(String(b.name)));
 const locById = id => arr('planLocations').find(l => l.id === id);
 const acts = locId => arr('planActivities').filter(a => a.projectId === pid() && (!locId || a.locationId === locId));
@@ -57,7 +61,7 @@ const UNITS = ['Nos', 'Sqm', 'Sqft', 'Cum', 'Rmt', 'Kg', 'MT', 'Bag', 'Ltr', 'Tr
 const LAB_TYPES = ['Mason', 'Helper', 'Bar Bender', 'Carpenter', 'Fabricator', 'Welder', 'Fitter', 'Painter', 'Tiles Mason', 'Plumber', 'Electrician', 'Operator', 'Rigger'];
 const MACH_TYPES = ['Mixer', 'JCB', 'Crane', 'Vibrator', 'Welding machine', 'Cutting machine', 'Scaffolding', 'Compressor', 'Dumper'];
 
-// Planning surface (execEngineView): 'locs' | 'loc' | 'gantt'.  Scheduling surface: tabs only.
+// Planning surface (execEngineView): 'locs' | 'loc' | 'gantt' | 'ahead' | 'ms'.  Scheduling surface: tabs only.
 let _view = 'locs', _locId = null, _tab = 'pending';
 const _f = { loc: '', trade: '', eng: '' };
 const _onPlanning = () => window.__currentViewId === 'execEngineView';
@@ -74,11 +78,11 @@ const _leaves = list => { const tr = _tree(); return list.filter(a => tr.isLeaf(
 /** Back inside Planning: location → locations; Gantt → locations. true = handled. */
 window._spBack = function () {
   if (!_onPlanning()) return false;
-  if (_view === 'loc' || _view === 'gantt') { _view = 'locs'; _re(); return true; }
+  if (_view !== 'locs') { _view = 'locs'; _re(); return true; }
   return false;
 };
 window._spGo = (v, id) => {
-  if (v === 'loc' || v === 'locs' || v === 'gantt') { _view = v; if (id) _locId = id; window._eePlan?.(); if (!_onPlanning()) { window.switchView?.('execEngineView'); return; } }
+  if (['loc', 'locs', 'gantt', 'ahead', 'ms'].includes(v)) { _view = v; if (id) _locId = id; window._eePlan?.(); if (!_onPlanning()) { window.switchView?.('execEngineView'); return; } }
   _re(); window.scrollTo?.(0, 0);
 };
 window._spTab = t => { _tab = t; _re(); };
@@ -96,10 +100,16 @@ window.renderSitePlan = renderSitePlan;
 export function renderSitePlanning(host) {
   if (!pid()) { host.innerHTML = _noProj; return; }
   if (_view === 'loc' && !locById(_locId)) _view = 'locs';
-  host.innerHTML = `<div class="sp">${_view === 'loc' ? _locView(locById(_locId)) : _view === 'gantt' ? _ganttView() : _locsView()}</div>`;
+  const V = { loc: () => _locView(locById(_locId)), gantt: _ganttView, ahead: lookaheadView, ms: milestonesView }[_view] || _locsView;
+  host.innerHTML = `<div class="sp">${V()}</div>`;
 }
 window.renderSitePlanning = renderSitePlanning;
-const _planTabs = () => `<div class="sp-tabs" role="tablist"><button type="button" role="tab" aria-selected="${_view !== 'gantt'}" class="sp-tab${_view !== 'gantt' ? ' on' : ''}" onclick="window._spGo('locs')">📍 Locations<span>${locs().length}</span></button><button type="button" role="tab" aria-selected="${_view === 'gantt'}" class="sp-tab${_view === 'gantt' ? ' on' : ''}" onclick="window._spGo('gantt')">📊 Gantt &amp; critical path</button></div>`;
+const _planTabs = () => {
+  const t = (k, label, n) => { const on = k === 'locs' ? (_view === 'locs' || _view === 'loc') : _view === k; return `<button type="button" role="tab" aria-selected="${on}" class="sp-tab${on ? ' on' : ''}" onclick="window._spGo('${k}')">${label}${n != null ? `<span>${n}</span>` : ''}</button>`; };
+  return `<div class="sp-tabs pk-tabs4" role="tablist">${t('locs', '📍 Locations', locs().length)}${t('gantt', '📊 Gantt')}${t('ahead', '📅 Look-ahead')}${t('ms', '🎯 Milestones')}</div>`;
+};
+const _meName = () => { try { const u = getCurrentUser(); return u?.name || u?.username || u?.email || ''; } catch { return ''; } };
+planCoreInit({ pid, proj, acts: () => acts(), locs, hpd, cal, today, userName, who: _meName, canAssign: _canAssign, tabs: _planTabs, re: () => _re() });
 
 function _legacyLinks() {
   const old = (state.scheduleLocations || []).some(l => l.projectId === pid()) || (state.execActivities || []).some(a => a.projectId === pid() && a.schedule?.plannedStart);
@@ -134,6 +144,7 @@ function _schedView() {
     <div class="sp-tabs" role="tablist">${tab('pending', 'Pending for Scheduling', pending.length)}${tab('plan', 'Plan', all.length - pending.length)}</div>
     ${body}
     <p class="sp-hpd">Working hours per day <input type="number" inputmode="decimal" min="1" max="24" value="${hpd()}" onchange="window._spHpd(this.value)" aria-label="Working hours per day"> — used to turn hours into days.</p>
+    ${calendarLine()}
     ${_legacyLinks()}`;
 }
 window._spHpd = v => { const n = N(v); if (!(n >= 1 && n <= 24)) { showToast('Enter 1 to 24 hours', 'error'); _re(); return; } proj().planHoursPerDay = n; saveAllData(); _re(); };
@@ -169,7 +180,7 @@ function _locsView() {
     ${list.length ? `<div class="sp-list">${list.map(l => {
       const a = _leaves(acts(l.id)), sch = a.filter(isScheduled).length;
       return `<button type="button" class="sp-card sp-loc" onclick="window._spGo('loc','${l.id}')"><div class="sp-card-t"><b>${esc(l.name)}</b>
-        <small>🗓 ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${allottedDays(l)} allotted days</b></small>
+        <small>🗓 ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${allottedDays(l, cal())} allotted days</b></small>
         <small>${acts(l.id).length} task${acts(l.id).length === 1 ? '' : 's'} · ${sch} of ${a.length} scheduled</small></div><span class="sp-chev" aria-hidden="true">›</span></button>`;
     }).join('')}</div>` : `<div class="sp-empty"><b>No locations yet</b><span>For example "Block A · Ground floor" from 1 Jan to 31 Jan. Then add its tasks — BOQ items or your own.</span></div>`}
     <p class="sp-legacy"><button type="button" onclick="window._eeLegacy?.()">Earlier activity list (baseline &amp; versions)</button></p>`;
@@ -195,7 +206,7 @@ window._spLocSave = function (id) {
   if (!name) { showToast('Name the location', 'error'); return; }
   if (!allottedDays({ startDate, finishDate })) { showToast('Finish date must be on or after the start date', 'error'); return; }
   if (id) {
-    const bad = acts(id).filter(a => isScheduled(a) && !validateSchedule({ startDate, finishDate }, a.schedule, hpd()).ok);
+    const bad = acts(id).filter(a => isScheduled(a) && !validateSchedule({ startDate, finishDate }, a.schedule, hpd(), cal()).ok);
     if (bad.length) { showToast(`${bad.length} scheduled activit${bad.length === 1 ? 'y falls' : 'ies fall'} outside these dates — reschedule ${bad.length === 1 ? 'it' : 'them'} first`, 'error'); return; }
     Object.assign(locById(id), { name, startDate, finishDate, updatedAt: new Date().toISOString() });
   } else {
@@ -215,8 +226,8 @@ window._spLocDel = function (id) {
 };
 
 function _locView(l) {
-  const all = acts(l.id), tr = taskTree(all), al = allottedDays(l);
-  const cp = criticalPath(acts(), locs(), { hpd: hpd() });
+  const all = acts(l.id), tr = taskTree(all), al = allottedDays(l, cal());
+  const cp = criticalPath(acts(), locs(), { hpd: hpd(), cal: cal() });
   const rows = tr.ordered();
   const card = ({ task: a, depth }) => {
     const leaf = tr.isLeaf(a.id), r = cp.rows.get(a.id), pd = planCalDays(a, hpd());
@@ -434,7 +445,7 @@ window._spActSave = function (locId, id) {
   // a link that loops back (A after B after A) is refused before saving
   const trial = acts().map(x => x.id === id ? { ...x, ...data } : x);
   if (!id) trial.push({ id: '__new', projectId: pid(), locationId: locId, ...data });
-  if (criticalPath(trial, locs(), { hpd: hpd() }).cycle) { showToast('These links go round in a circle — untick one of the "Starts after" tasks', 'error'); return; }
+  if (criticalPath(trial, locs(), { hpd: hpd(), cal: cal() }).cycle) { showToast('These links go round in a circle — untick one of the "Starts after" tasks', 'error'); return; }
   if (id) Object.assign(actById(id), data);
   else {
     const base = { id: uid('pact'), projectId: pid(), locationId: locId, schedule: null, ...data };
@@ -463,7 +474,7 @@ window._spSchedule = function (id) {
   const us = users(), canAssign = _canAssign();
   const after = _predFinish(id);
   openFormModal('Schedule task', `<div class="sp-form">
-    <p class="sp-note"><b>${esc(a.name)}</b> · 📍 ${esc(l.name || '—')}<br>Location window ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${allottedDays(l)} allotted days</b> · ${hpd()} h/day</p>
+    <p class="sp-note"><b>${esc(a.name)}</b> · 📍 ${esc(l.name || '—')}<br>Location window ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${allottedDays(l, cal())} allotted days</b> · ${hpd()} h/day</p>
     ${after ? `<p class="sp-note">Starts after its linked tasks — earliest <b>${nice(after)}</b>.</p>` : ''}
     <label class="sp-f">Engineer / Supervisor${canAssign ? '' : ' <small>(set by the owner or an admin)</small>'}<select id="spSchEng" ${canAssign ? '' : 'disabled'}><option value="">— Assign —</option>${us.map(u => `<option value="${u.id}" ${u.id === s.engineerId ? 'selected' : ''}>${esc(u.name || u.username || u.email)}${u.role ? ' · ' + esc(u.role) : ''}</option>`).join('')}</select></label>
     <label class="sp-f">Planned start<input id="spSchStart" type="date" value="${esc(s.start || (after && after > (l.startDate || '') ? after : l.startDate) || '')}" min="${esc(l.startDate || '')}" max="${esc(l.finishDate || '')}" oninput="window._spSchCheck()"></label>
@@ -485,7 +496,7 @@ function _schInput() { const v = k => document.getElementById(k)?.value || ''; r
 window._spSchCheck = function () {
   const el = document.getElementById('spSchMsg'); if (!el) return null;
   const a = actById(_schId), l = locById(a?.locationId) || {}, inp = _schInput();
-  let r = validateSchedule(l, inp, hpd());
+  let r = validateSchedule(l, inp, hpd(), cal());
   const after = _predFinish(_schId);
   if (r.ok && after && inp.start < after) r = { ...r, ok: false, error: `It is linked to start after other tasks — pick ${nice(after)} or later.` };
   const pristine = !inp.days && !inp.hours;
@@ -516,7 +527,7 @@ function _capacity() {
 }
 let _autoRes = null;
 window._spAuto = function () {
-  _autoRes = autoSchedule({ tasks: acts(), locations: locs(), capacity: _capacity(), today: today(), hpd: hpd() });
+  _autoRes = autoSchedule({ tasks: acts(), locations: locs(), capacity: _capacity(), today: today(), hpd: hpd(), cal: cal() });
   const { scheduled: ok, skipped } = _autoRes, cap = _capacity();
   const nm = id => esc(actById(id)?.name || 'Task'), lc = id => esc(locById(actById(id)?.locationId)?.name || '');
   const capTxt = Object.keys(cap).length ? Object.entries(cap).map(([k, v]) => `${v} ${esc(k)}`).join(', ') : 'none listed — labour is not limited';
@@ -539,14 +550,14 @@ window._spAutoApply = function () {
 // ── Gantt & critical path (Planning) ─────────────────────────────────────────
 const _gDay = iso => Math.round(Date.parse(iso + 'T00:00:00Z') / 864e5);
 function _ganttView() {
-  const all = acts(), L = locs(), cp = criticalPath(all, L, { hpd: hpd() }), tr = taskTree(all);
+  const all = acts(), L = locs(), cp = criticalPath(all, L, { hpd: hpd(), cal: cal() }), tr = taskTree(all);
   const head = `<header class="sp-head"><div><h2>Gantt &amp; critical path</h2><small>${esc(proj().name || '')}</small></div></header>${_planTabs()}`;
   if (!cp.rows.size) return head + '<div class="sp-empty"><b>Nothing to chart yet</b><span>Add tasks with planned days in a location.</span></div>';
   const spans = [...cp.rows.values()], d0 = Math.min(..._spanDays(spans, 'es'), ...L.filter(l => l.startDate).map(l => _gDay(l.startDate)));
   const d1 = Math.max(..._spanDays(spans, 'ef'), ...L.filter(l => l.finishDate).map(l => _gDay(l.finishDate)));
-  const W = 22, n = Math.min(d1 - d0 + 1, 400), px = d => (d - d0) * W;
+  const W = 22, n = Math.min(d1 - d0 + 1, 400), px = d => (d - d0) * W, K = makeCal(cal());
   const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
-  const scale = Array.from({ length: n }, (_, i) => { const dt = new Date((d0 + i) * 864e5); const dd = dt.getUTCDate(); return `<i class="${dt.getUTCDay() === 0 ? 'sun' : ''}${dd === 1 && i ? ' m1' : ''}" style="left:${i * W}px">${dd === 1 && i ? dt.toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }) : dd}</i>`; }).join('');
+  const scale = Array.from({ length: n }, (_, i) => { const dt = new Date((d0 + i) * 864e5); const dd = dt.getUTCDate(); return `<i class="${!K.isWork(d0 + i) ? 'sun' : ''}${dd === 1 && i ? ' m1' : ''}" style="left:${i * W}px">${dd === 1 && i ? dt.toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }) : dd}</i>`; }).join('');
   const tdy = _gDay(today()), todayLine = tdy >= d0 && tdy < d0 + n ? `<b class="sp-g-today" style="left:${px(tdy) + W / 2}px" aria-hidden="true"></b>` : '';
   const crit = cp.path.map(id => actById(id)?.name).filter(Boolean);
   const finish = cp.finish, lastLoc = L.map(l => l.finishDate).filter(Boolean).sort().pop();

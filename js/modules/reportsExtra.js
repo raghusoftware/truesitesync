@@ -7,7 +7,7 @@
  * params.dateRange { start, end } and params.filters.projectId.
  */
 import { statementEntries, buildStatement } from './partyStatementCalc.js?v=1.0.0';
-import { planVsActual } from './sitePlanCalc.js?v=1.1.0';
+import { planVsActual } from './sitePlanCalc.js?v=1.2.0';
 import { woProgress } from './workOrderCalc.js?v=1.0.0';
 import { monthSummary } from './staffAttendanceCalc.js?v=1.0.1';
 

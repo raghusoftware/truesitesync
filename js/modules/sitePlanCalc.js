@@ -10,6 +10,7 @@
  * Durations are typed as Days and/or Hours; hours convert to working days at the project's
  * hours-per-day (default 8). A schedule must sit inside its location's date window.
  */
+import { makeCal, dayInfo } from './workCalendar.js?v=1.0.0';
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const r2 = v => Math.round(v * 100) / 100;
 export const DEFAULT_HPD = 8;
@@ -21,7 +22,10 @@ const _iso = t => new Date(t).toISOString().slice(0, 10);
 export const addDays = (iso, n) => _iso(_d(iso) + n * 864e5);
 /** Days from a to b inclusive (a == b → 1); 0 when unknown or reversed. */
 export function daysBetween(a, b) { const x = _d(a), y = _d(b); return (isNaN(x) || isNaN(y) || y < x) ? 0 : Math.round((y - x) / 864e5) + 1; }
-export const allottedDays = loc => daysBetween(loc?.startDate, loc?.finishDate);
+/** Working days in the location window (every day, unless a project calendar is given). */
+export const allottedDays = (loc, cal) => { if (!cal) return daysBetween(loc?.startDate, loc?.finishDate); const a = _d(loc?.startDate), b = _d(loc?.finishDate); return (isNaN(a) || isNaN(b) || b < a) ? 0 : makeCal(cal).count(Math.round(a / 864e5), Math.round(b / 864e5)); };
+/** Working days between two dates inclusive under a calendar. */
+export const workDaysBetween = (a, b, cal) => { const x = _d(a), y = _d(b); return (isNaN(x) || isNaN(y) || y < x) ? 0 : makeCal(cal).count(Math.round(x / 864e5), Math.round(y / 864e5)); };
 
 /** Days + hours → working hours and the calendar days the work occupies. */
 export function duration(days, hours, hpd = DEFAULT_HPD) {
@@ -44,18 +48,19 @@ export function durationLabel(days, hours) {
  * @returns {{ ok:boolean, error?:string, finish?:string, calDays:number, allotted:number, remaining:number }}
  *   remaining = allotted days left from the chosen start (whole location when no start yet)
  */
-export function validateSchedule(loc, { start, days, hours }, hpd = DEFAULT_HPD) {
-  const allotted = allottedDays(loc);
+export function validateSchedule(loc, { start, days, hours }, hpd = DEFAULT_HPD, cal) {
+  const allotted = allottedDays(loc, cal);
   const { calDays } = duration(days, hours, hpd);
-  const remaining = start && _d(start) >= _d(loc?.startDate) ? daysBetween(start, loc?.finishDate) : allotted;
+  const remaining = start && _d(start) >= _d(loc?.startDate) ? workDaysBetween(start, loc?.finishDate, cal) : allotted;
   const out = { ok: false, calDays, allotted, remaining };
   if (!allotted) return { ...out, error: 'Set the location’s start and finish dates first.' };
   if (!start) return { ...out, error: 'Pick the planned start date.' };
   if (!calDays) return { ...out, error: 'Enter the duration in days and/or hours.' };
   if (_d(start) < _d(loc.startDate)) return { ...out, error: `Start can’t be before the location start (${loc.startDate}).` };
   if (_d(start) > _d(loc.finishDate)) return { ...out, remaining: 0, error: `Start is after the location finish (${loc.finishDate}). 0 allotted days left.` };
-  if (calDays > allotted) return { ...out, error: `${calDays} days is more than the location’s ${allotted} allotted days.` };
-  const finish = addDays(start, calDays - 1);
+  if (calDays > allotted) return { ...out, error: `${calDays} days is more than the location’s ${allotted} allotted ${cal ? 'working ' : ''}days.` };
+  if (cal) { const di = dayInfo(start, cal); if (!di.work) { const C = makeCal(cal); return { ...out, error: `${start} is not a working day (${di.reason}). Next working day: ${new Date(C.next(Math.round(_d(start) / 864e5)) * 864e5).toISOString().slice(0, 10)}.` }; } }
+  const finish = cal ? new Date(makeCal(cal).add(Math.round(_d(start) / 864e5), calDays) * 864e5).toISOString().slice(0, 10) : addDays(start, calDays - 1);
   if (_d(finish) > _d(loc.finishDate)) return { ...out, finish, error: `Would finish ${finish}, after the location finish (${loc.finishDate}). Only ${remaining} allotted day${remaining === 1 ? '' : 's'} left from this start.` };
   return { ...out, ok: true, finish };
 }
@@ -168,7 +173,8 @@ export function leafPreds(id, tree) {
  * @returns {{ rows: Map<id,{ es, ef, ls, lf, float, critical, days, planned:boolean }>, finish, path: id[], cycle: id[]|null }}
  *   dates are ISO; float in days; parents get the span of their subtasks.
  */
-export function criticalPath(tasks, locations, { hpd = DEFAULT_HPD, from = '' } = {}) {
+export function criticalPath(tasks, locations, { hpd = DEFAULT_HPD, from = '', cal } = {}) {
+  const C = makeCal(cal);
   const tree = taskTree(tasks), locBy = new Map((locations || []).map(l => [l.id, l]));
   const leaves = (tasks || []).filter(t => tree.isLeaf(t.id));
   const preds = new Map(leaves.map(t => [t.id, leafPreds(t.id, tree)]));
@@ -182,24 +188,26 @@ export function criticalPath(tasks, locations, { hpd = DEFAULT_HPD, from = '' } 
   order.forEach(id => {
     const t = tree.byId.get(id), loc = locBy.get(t.locationId) || {};
     const fixed = isScheduled(t);
-    const days = fixed ? daysBetween(t.schedule.start, t.schedule.finish) : Math.max(1, planCalDays(t, hpd));
-    let es;
-    if (fixed) es = _day(t.schedule.start);
+    const days = fixed ? Math.max(1, C.count(_day(t.schedule.start), _day(t.schedule.finish))) : Math.max(1, planCalDays(t, hpd));
+    let es, ef;
+    if (fixed) { es = _day(t.schedule.start); ef = _day(t.schedule.finish); }
     else {
       es = Math.max(isNaN(_day(loc.startDate)) ? fromN : _day(loc.startDate), fromN);
       preds.get(id).forEach(p => { const r = rows.get(p); if (r) es = Math.max(es, r._ef + 1); });
+      if (t.notBefore) es = Math.max(es, _day(t.notBefore));   // forecast: a not-started task keeps its planned start as the earliest
       if (!Number.isFinite(es)) es = _day(new Date().toISOString().slice(0, 10));
+      es = C.next(es); ef = C.add(es, days);
     }
-    rows.set(id, { _es: es, _ef: es + days - 1, days, planned: !fixed });
+    rows.set(id, { _es: es, _ef: ef, days, planned: !fixed });
   });
   const finishN = Math.max(...[...rows.values()].map(r => r._ef), -Infinity);
   [...order].reverse().forEach(id => {
     const r = rows.get(id), ss = succ.get(id).map(s => rows.get(s)).filter(Boolean);
-    r._lf = ss.length ? Math.min(...ss.map(s => s._ls - 1)) : finishN;
-    r._ls = r._lf - r.days + 1;
+    r._lf = C.prev(ss.length ? Math.min(...ss.map(s => s._ls - 1)) : finishN);
+    r._ls = C.sub(r._lf, r.days);
   });
   const out = new Map();
-  rows.forEach((r, id) => { const float = r._ls - r._es; out.set(id, { es: _dIso(r._es), ef: _dIso(r._ef), ls: _dIso(r._ls), lf: _dIso(r._lf), float, critical: float <= 0, days: r.days, planned: r.planned }); });
+  rows.forEach((r, id) => { const float = r._ls >= r._es ? C.count(r._es, r._ls) - 1 : -(C.count(r._ls, r._es) - 1); out.set(id, { es: _dIso(r._es), ef: _dIso(r._ef), ls: _dIso(r._ls), lf: _dIso(r._lf), float, critical: float <= 0, days: r.days, planned: r.planned }); });
   // parents: span of their leaves
   (tasks || []).filter(t => !tree.isLeaf(t.id)).forEach(t => {
     const ls = tree.leavesOf(t.id).map(l => out.get(l)).filter(Boolean); if (!ls.length) return;
@@ -225,12 +233,13 @@ const needOf = t => { const m = {}; (t.labour || []).forEach(r => { const k = St
  * @param {object} o { tasks, locations, capacity: { [labourTypeLower]: n }, today, hpd }
  * @returns {{ scheduled: Array<{ id, start, finish, days, hours, engineerId }>, skipped: Array<{ id, reason }> }}
  */
-export function autoSchedule({ tasks, locations, capacity = {}, today, hpd = DEFAULT_HPD }) {
+export function autoSchedule({ tasks, locations, capacity = {}, today, hpd = DEFAULT_HPD, cal }) {
+  const C = makeCal(cal);
   const tree = taskTree(tasks), locBy = new Map((locations || []).map(l => [l.id, l]));
-  const cp = criticalPath(tasks, locations, { hpd, from: today });
+  const cp = criticalPath(tasks, locations, { hpd, from: today, cal });
   const used = {};                                  // day number → { type: count }
-  const book = (t, s, e) => { const n = needOf(t); for (let d = s; d <= e; d++) { const u = used[d] || (used[d] = {}); Object.entries(n).forEach(([k, v]) => { u[k] = (u[k] || 0) + v; }); } };
-  const fits = (n, s, e) => { for (let d = s; d <= e; d++) { const u = used[d] || {}; for (const [k, v] of Object.entries(n)) { const cap = capacity[k]; if (cap != null && cap > 0 && (u[k] || 0) + v > cap) return { ok: false, type: k, need: v, free: Math.max(0, cap - (u[k] || 0)) }; } } return { ok: true }; };
+  const book = (t, s, e) => { const n = needOf(t); for (let d = s; d <= e; d++) { if (!C.isWork(d)) continue; const u = used[d] || (used[d] = {}); Object.entries(n).forEach(([k, v]) => { u[k] = (u[k] || 0) + v; }); } };
+  const fits = (n, s, e) => { for (let d = s; d <= e; d++) { if (!C.isWork(d)) continue; const u = used[d] || {}; for (const [k, v] of Object.entries(n)) { const cap = capacity[k]; if (cap != null && cap > 0 && (u[k] || 0) + v > cap) return { ok: false, type: k, need: v, free: Math.max(0, cap - (u[k] || 0)) }; } } return { ok: true }; };
   const finishOf = new Map();
   (tasks || []).filter(t => tree.isLeaf(t.id) && isScheduled(t)).forEach(t => { book(t, _day(t.schedule.start), _day(t.schedule.finish)); finishOf.set(t.id, _day(t.schedule.finish)); });
   let pending = (tasks || []).filter(t => tree.isLeaf(t.id) && !isScheduled(t));
@@ -246,19 +255,20 @@ export function autoSchedule({ tasks, locations, capacity = {}, today, hpd = DEF
     const t = ready[0]; pending = pending.filter(x => x !== t);
     const loc = locBy.get(t.locationId) || {}, days = planCalDays(t, hpd);
     if (!days) { skipped.push({ id: t.id, reason: 'No duration planned — add days or hours in Planning' }); continue; }
-    if (!allottedDays(loc)) { skipped.push({ id: t.id, reason: 'Its location has no start / finish dates' }); continue; }
-    if (days > allottedDays(loc)) { skipped.push({ id: t.id, reason: `Needs ${days} days; the location has ${allottedDays(loc)}` }); continue; }
+    if (!allottedDays(loc, cal)) { skipped.push({ id: t.id, reason: 'Its location has no start / finish dates' }); continue; }
+    if (days > allottedDays(loc, cal)) { skipped.push({ id: t.id, reason: `Needs ${days} days; the location has ${allottedDays(loc, cal)}${cal ? ' working days' : ''}` }); continue; }
     let s = Math.max(_day(loc.startDate), todayN);
     leafPreds(t.id, tree).forEach(p => { s = Math.max(s, finishOf.get(p) + 1); });
     const last = _day(loc.finishDate), n = needOf(t);
     let got = null, why = null;
-    for (; s + days - 1 <= last; s++) { const f = fits(n, s, s + days - 1); if (f.ok) { got = s; break; } why = f; }
+    for (s = C.next(s); C.add(s, days) <= last; s = C.next(s + 1)) { const e = C.add(s, days); const f = fits(n, s, e); if (f.ok) { got = s; break; } why = f; }
     if (got == null) {
       skipped.push({ id: t.id, reason: why ? `Not enough ${why.type} — needs ${why.need}/day, ${why.free} free before the location finishes` : `No room before the location finishes (${loc.finishDate})` });
       continue;
     }
-    book(t, got, got + days - 1); finishOf.set(t.id, got + days - 1);
-    scheduled.push({ id: t.id, start: _dIso(got), finish: _dIso(got + days - 1), days: N(t.planDays), hours: N(t.planHours), engineerId: t.engineerId || '' });
+    const end = C.add(got, days);
+    book(t, got, end); finishOf.set(t.id, end);
+    scheduled.push({ id: t.id, start: _dIso(got), finish: _dIso(end), days: N(t.planDays), hours: N(t.planHours), engineerId: t.engineerId || '' });
   }
   return { scheduled, skipped };
 }
