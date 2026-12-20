@@ -85,6 +85,8 @@ function parentOf(viewId) {
   if (viewId === 'workspaceView' || viewId === 'masterView') return HOME_VIEW;
   if (_origin[viewId] && document.getElementById(_origin[viewId])) return _origin[viewId];
   if (_tabOrigin && _tabOrigin.view === viewId) return _tabOrigin.tab;
+  // A measurement sheet always goes back to the Measurement List (not the project home).
+  if (viewId === 'entrySheet') return 'measurementListView';
   // Project modules return to the project's home while a project is open
   if (PROJECT_VIEWS.has(viewId) && viewId !== 'projectDashboard' && window.state?.currentProjectId) return 'projectDashboard';
   return VIEW_PARENT[viewId] || HOME_VIEW;
@@ -199,7 +201,7 @@ export function handleBack() {
 
   // 3. Leave a full-screen sheet (e.g. measurement entry)
   const sheet = document.querySelector('.fullscreen-sheet');
-  if (sheet) { goBackView(); return true; }
+  if (sheet) { _leaveCurrent(); return true; }
 
   // 3a. Chat: thread panel → conversation → channel list
   try { if (window.chatHandleBack?.()) return true; } catch {}
@@ -219,6 +221,12 @@ export function handleBack() {
   _lastBack = now;
   if (typeof window.showToast === 'function') window.showToast('Press back again to exit', 'info');
   return true;
+}
+
+/** Leave the current screen the way its own close button does (measurement sheet: save prompt + BBS flush). */
+function _leaveCurrent() {
+  if (window.__currentViewId === 'entrySheet' && typeof window._leaveSheet === 'function') { window._leaveSheet(); return; }
+  goBackView();
 }
 
 /** Go UP one level in the menu tree (leaf → hub → Home), not back through history. */
@@ -370,6 +378,7 @@ if (typeof window !== 'undefined') {
   // Generic "back" for in-view back buttons: go UP one level in the menu tree
   // (leaf → hub → Home), matching the hardware back button.
   window._navBack = function () {
+    if (window.__currentViewId === 'entrySheet') { _leaveCurrent(); return; }
     try { if (window.shellCloseSection?.()) return; } catch {}
     if (parentOf(window.__currentViewId)) goBackView();
     else if (typeof window.switchView === 'function') window.switchView(HOME_VIEW);

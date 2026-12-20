@@ -502,35 +502,50 @@ export function createNewSheet() {
   window.switchView('entrySheet');
 }
 
+/** Entries reduced to what the user typed, for "has anything changed since the last save?". */
+function _entrySig(list) {
+  return JSON.stringify((list || []).map(e => [e.code, e.description, e.uom, e.boqIndex, e.nos, e.l, e.b, e.h, Number(e.qty) || 0, e.remarks, e.customData || null]
+    .map(v => (v === undefined || v === null) ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v)))));
+}
+/** Unsaved measurement typing in the open sheet (BBS saves itself; a new sheet's bars count). */
+function _sheetDirty() {
+  const isNew = !state.currentSheetId;
+  const entries = _collectEntries();
+  if (isNew) return entries.length > 0 || _bbs.some(bbsRowHasData);
+  const s = (state.sheets || []).find(x => x.id === state.currentSheetId);
+  if (!s) return entries.length > 0;
+  return _entrySig(entries) !== _entrySig(s.entries);
+}
+
+/**
+ * Leave the open sheet for the Measurement List — the ✕ button, the app-bar Back and the
+ * Android / browser Back all come here. Pending BBS is written first; unsaved measurement
+ * typing is offered for saving. Lands on the list as a Back step (no history entry), so
+ * Back on the list goes on up to the project menu.
+ */
 export function confirmCloseSheet() {
   closeBoqDropdowns();
   document.querySelectorAll('[style*="z-index:100000"]').forEach(el => el.remove());
-
-  const tbody = document.getElementById('entryTableBody');
-  const hasEntries = tbody && Array.from(tbody.rows).some(r => {
-    const code = r.querySelector('.code-input')?.value || '';
-    const desc = r.querySelector('.desc-input')?.value || '';
-    return code || desc;
-  });
   _bbsFlush();
   const isNew = !state.currentSheetId;
-  // A saved sheet's BBS saves itself; only a new sheet's bars are still at risk here.
-  const hasBBS = isNew && _bbs.some(bbsRowHasData);
-
-  if (!hasEntries && !hasBBS) {
-    window.switchView('measurementListView');
-    return;
+  if (_sheetDirty()) {
+    const choice = confirm('You have unsaved data in this sheet.\n\nClick OK to Save & Close, or Cancel to discard and close.');
+    if (choice) {
+      const before = state.sheets.length, stamp = (state.sheets.find(x => x.id === state.currentSheetId) || {}).updatedAt;
+      saveEntries();
+      // saveEntries refused (no project, empty sheet…) → stay on the sheet so nothing is lost.
+      const after = state.sheets.find(x => x.id === state.currentSheetId);
+      if (isNew ? state.sheets.length === before : (!after || after.updatedAt === stamp)) return false;
+      showToast('Sheet saved', 'success');
+    } else if (isNew) {
+      _bbsSetDraft('new', null); _bbs = [];
+    }
   }
-
-  const choice = confirm('You have unsaved data in this sheet.\n\nClick OK to Save & Close, or Cancel to discard and close.');
-  if (choice) {
-    saveEntries();
-    showToast('Sheet saved', 'success');
-  } else if (isNew) {
-    _bbsSetDraft('new', null); _bbs = [];
-  }
+  window.__navBack = true;
   window.switchView('measurementListView');
+  return true;
 }
+if (typeof window !== 'undefined') window._leaveSheet = confirmCloseSheet;
 
 export function handleSheetClientChange() {
   // Legacy compat — now handled by handleSheetProjectChange
