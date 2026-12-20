@@ -1,5 +1,11 @@
 /**
- * sitePlan.js — simple location-based Planning & Scheduling (Project → Scheduling tile).
+ * sitePlan.js — location-based Planning (Project → Planning tile) and Scheduling (Scheduling tile).
+ *
+ *   Planning       Locations → tasks with subtasks, "after" links, BOQ or non-BOQ items, planned
+ *                  duration, labour / machinery / materials, priority, and the Engineer /
+ *                  Supervisor (only an owner or admin assigns). Gantt tab with the critical path.
+ *   Scheduling     Pending for Scheduling (planned tasks without dates) → Schedule one, or
+ *                  ⚡ Auto-schedule all of them by dependencies, priority and labour on hand.
  *
  *   Locations      name + start / finish date → allotted days. Each location holds Activity Items
  *                  by trade (Construction, Fabrication, Painting, Tile Work or a custom trade):
@@ -22,7 +28,8 @@ import { showToast } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { projectWos } from './workOrders.js?v=1.0.1';
 import { loggableLines } from './workOrderCalc.js?v=1.0.0';
-import { DEFAULT_HPD, TRADE_TYPES, allottedDays, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows } from './sitePlanCalc.js?v=1.0.0';
+import { DEFAULT_HPD, TRADE_TYPES, PRIORITIES, allottedDays, daysBetween, duration, durationLabel, validateSchedule, isScheduled, activeOn, planVsActual, attendanceRows, taskTree, leafPreds, criticalPath, autoSchedule, planCalDays } from './sitePlanCalc.js?v=1.1.0';
+import { isCurrentUserAdmin } from './rbac.js';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,29 +57,49 @@ const UNITS = ['Nos', 'Sqm', 'Sqft', 'Cum', 'Rmt', 'Kg', 'MT', 'Bag', 'Ltr', 'Tr
 const LAB_TYPES = ['Mason', 'Helper', 'Bar Bender', 'Carpenter', 'Fabricator', 'Welder', 'Fitter', 'Painter', 'Tiles Mason', 'Plumber', 'Electrician', 'Operator', 'Rigger'];
 const MACH_TYPES = ['Mixer', 'JCB', 'Crane', 'Vibrator', 'Welding machine', 'Cutting machine', 'Scaffolding', 'Compressor', 'Dumper'];
 
-let _view = 'plan', _locId = null, _tab = 'pending';
+// Planning surface (execEngineView): 'locs' | 'loc' | 'gantt'.  Scheduling surface: tabs only.
+let _view = 'locs', _locId = null, _tab = 'pending';
 const _f = { loc: '', trade: '', eng: '' };
-const _host = () => document.getElementById('scheduleBuilderContent');
-const _re = () => { const h = _host(); if (h && window.__currentViewId === 'scheduleBuilderView') renderSitePlan(h); };
+const _onPlanning = () => window.__currentViewId === 'execEngineView';
+const _re = () => {
+  if (window.__currentViewId === 'scheduleBuilderView') { const h = document.getElementById('scheduleBuilderContent'); if (h) renderSitePlan(h); }
+  else if (_onPlanning()) { const h = document.getElementById('execEngineContent'); if (h) renderSitePlanning(h); }
+};
+/** Owner / admin decide who (engineer / supervisor) is assigned. */
+const _canAssign = () => { try { return !!isCurrentUserAdmin(); } catch { return true; } };
+const _tree = () => taskTree(acts());
+const _isLeaf = id => _tree().isLeaf(id);
+const _leaves = list => { const tr = _tree(); return list.filter(a => tr.isLeaf(a.id)); };
 
-/** Back inside Scheduling: location → locations list → scheduling tabs. true = handled. */
+/** Back inside Planning: location → locations; Gantt → locations. true = handled. */
 window._spBack = function () {
-  if (window.__currentViewId !== 'scheduleBuilderView') return false;
-  if (_view === 'loc') { _view = 'locs'; _re(); return true; }
-  if (_view === 'locs') { _view = 'plan'; _re(); return true; }
+  if (!_onPlanning()) return false;
+  if (_view === 'loc' || _view === 'gantt') { _view = 'locs'; _re(); return true; }
   return false;
 };
-window._spGo = (v, id) => { _view = v; if (id) _locId = id; _re(); window.scrollTo?.(0, 0); };
+window._spGo = (v, id) => {
+  if (v === 'loc' || v === 'locs' || v === 'gantt') { _view = v; if (id) _locId = id; window._eePlan?.(); if (!_onPlanning()) { window.switchView?.('execEngineView'); return; } }
+  _re(); window.scrollTo?.(0, 0);
+};
 window._spTab = t => { _tab = t; _re(); };
 window._spFilter = (k, v) => { _f[k] = v; _re(); };
 
 // ── Main render ──────────────────────────────────────────────────────────────
+const _noProj = '<div class="sb-empty"><div style="font-size:34px">🗓️</div><p class="font-bold text-slate-700">Open a project first</p></div>';
+/** Scheduling tile. */
 export function renderSitePlan(host) {
-  if (!pid()) { host.innerHTML = '<div class="sb-empty"><div style="font-size:34px">🗓️</div><p class="font-bold text-slate-700">Open a project first</p></div>'; return; }
-  if (_view === 'loc' && !locById(_locId)) _view = 'locs';
-  host.innerHTML = `<div class="sp">${_view === 'locs' ? _locsView() : _view === 'loc' ? _locView(locById(_locId)) : _schedView()}</div>`;
+  if (!pid()) { host.innerHTML = _noProj; return; }
+  host.innerHTML = `<div class="sp">${_schedView()}</div>`;
 }
 window.renderSitePlan = renderSitePlan;
+/** Planning tile. */
+export function renderSitePlanning(host) {
+  if (!pid()) { host.innerHTML = _noProj; return; }
+  if (_view === 'loc' && !locById(_locId)) _view = 'locs';
+  host.innerHTML = `<div class="sp">${_view === 'loc' ? _locView(locById(_locId)) : _view === 'gantt' ? _ganttView() : _locsView()}</div>`;
+}
+window.renderSitePlanning = renderSitePlanning;
+const _planTabs = () => `<div class="sp-tabs" role="tablist"><button type="button" role="tab" aria-selected="${_view !== 'gantt'}" class="sp-tab${_view !== 'gantt' ? ' on' : ''}" onclick="window._spGo('locs')">📍 Locations<span>${locs().length}</span></button><button type="button" role="tab" aria-selected="${_view === 'gantt'}" class="sp-tab${_view === 'gantt' ? ' on' : ''}" onclick="window._spGo('gantt')">📊 Gantt &amp; critical path</button></div>`;
 
 function _legacyLinks() {
   const old = (state.scheduleLocations || []).some(l => l.projectId === pid()) || (state.execActivities || []).some(a => a.projectId === pid() && a.schedule?.plannedStart);
@@ -80,8 +107,8 @@ function _legacyLinks() {
 }
 
 function _schedView() {
-  const all = acts();
-  const pending = all.filter(a => !isScheduled(a));
+  const all = _leaves(acts());
+  const pending = all.filter(a => !isScheduled(a)).sort((a, b) => (PRIORITIES.indexOf(a.priority || 'Medium') - PRIORITIES.indexOf(b.priority || 'Medium')));
   let planned = all.filter(isScheduled);
   if (_f.loc) planned = planned.filter(a => a.locationId === _f.loc);
   if (_f.trade) planned = planned.filter(a => a.trade === _f.trade);
@@ -97,11 +124,13 @@ function _schedView() {
         <select aria-label="Filter by trade" onchange="window._spFilter('trade',this.value)"><option value="">All trades</option>${opt(trades().map(t => [t, t]), _f.trade)}</select>
         <select aria-label="Filter by engineer" onchange="window._spFilter('eng',this.value)"><option value="">All engineers</option>${opt(engs.map(e => [e, userName(e) || 'Unknown']), _f.eng)}</select></div>
       ${planned.length ? `<div class="sp-list">${planned.map(_planCard).join('')}</div>` : `<div class="sp-empty"><b>Nothing in the plan${_f.loc || _f.trade || _f.eng ? ' for these filters' : ' yet'}</b><span>Schedule activities from Pending for Scheduling.</span></div>`}`
-    : (pending.length ? `<div class="sp-list">${pending.map(_pendingCard).join('')}</div>`
-      : `<div class="sp-empty"><b>${all.length ? 'Everything is scheduled' : 'No activities yet'}</b><span>${nL ? 'Add activities to a location — they wait here until scheduled.' : 'Create a location (e.g. Block A · Ground floor) and add its activities.'}</span>
-          <button type="button" class="sp-btn" onclick="window._spGo('locs')">${nL ? 'Open locations' : '+ Create location'}</button></div>`);
+    : (pending.length ? `<button type="button" class="sp-btn wide" onclick="window._spAuto()">⚡ Auto-schedule ${pending.length} task${pending.length === 1 ? '' : 's'}</button>
+        <p class="sp-note">Auto-schedule follows the task links, then priority, and books labour against the workers on this project by trade.</p>
+        <div class="sp-list">${pending.map(_pendingCard).join('')}</div>`
+      : `<div class="sp-empty"><b>${all.length ? 'Everything is scheduled' : 'Nothing planned yet'}</b><span>${nL ? 'Plan tasks in a location — they wait here until scheduled.' : 'Start in Planning: create a location (e.g. Block A · Ground floor) and add its tasks.'}</span>
+          <button type="button" class="sp-btn" onclick="window._spGo('locs')">Open Planning</button></div>`);
   return `<header class="sp-head"><div><h2>Scheduling</h2><small>${esc(proj().name || '')}</small></div>
-      <button type="button" class="sp-btn ghost" onclick="window._spGo('locs')">📍 Locations <b>${nL}</b></button></header>
+      <button type="button" class="sp-btn ghost" onclick="window._spGo('locs')">🗓 Planning <b>${nL}</b></button></header>
     <div class="sp-tabs" role="tablist">${tab('pending', 'Pending for Scheduling', pending.length)}${tab('plan', 'Plan', all.length - pending.length)}</div>
     ${body}
     <p class="sp-hpd">Working hours per day <input type="number" inputmode="decimal" min="1" max="24" value="${hpd()}" onchange="window._spHpd(this.value)" aria-label="Working hours per day"> — used to turn hours into days.</p>
@@ -131,17 +160,19 @@ function _planCard(a) {
     <div class="sp-card-a"><button type="button" class="sp-btn" onclick="window._spActual('${a.id}','${today()}')">Log today</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">Reschedule</button></div></article>`;
 }
 
-// ── Locations ────────────────────────────────────────────────────────────────
+// ── Planning: locations ─────────────────────────────────────────────────────
 function _locsView() {
   const list = locs();
-  return `<header class="sp-head"><div><h2>Locations</h2><small>Each location has a date window; its activities are scheduled inside it.</small></div>
+  return `<header class="sp-head"><div><h2>Planning</h2><small>${esc(proj().name || '')} · plan by location, then schedule.</small></div>
       <button type="button" class="sp-btn" onclick="window._spLocForm()">+ New location</button></header>
+    ${_planTabs()}
     ${list.length ? `<div class="sp-list">${list.map(l => {
-      const a = acts(l.id), sch = a.filter(isScheduled).length;
+      const a = _leaves(acts(l.id)), sch = a.filter(isScheduled).length;
       return `<button type="button" class="sp-card sp-loc" onclick="window._spGo('loc','${l.id}')"><div class="sp-card-t"><b>${esc(l.name)}</b>
         <small>🗓 ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${allottedDays(l)} allotted days</b></small>
-        <small>${a.length} activit${a.length === 1 ? 'y' : 'ies'} · ${sch} scheduled</small></div><span class="sp-chev" aria-hidden="true">›</span></button>`;
-    }).join('')}</div>` : `<div class="sp-empty"><b>No locations yet</b><span>For example "Block A · Ground floor" from 1 Jan to 31 Jan.</span></div>`}`;
+        <small>${acts(l.id).length} task${acts(l.id).length === 1 ? '' : 's'} · ${sch} of ${a.length} scheduled</small></div><span class="sp-chev" aria-hidden="true">›</span></button>`;
+    }).join('')}</div>` : `<div class="sp-empty"><b>No locations yet</b><span>For example "Block A · Ground floor" from 1 Jan to 31 Jan. Then add its tasks — BOQ items or your own.</span></div>`}
+    <p class="sp-legacy"><button type="button" onclick="window._eeLegacy?.()">Earlier activity list (baseline &amp; versions)</button></p>`;
 }
 window._spLocForm = function (id) {
   const l = id ? locById(id) : {};
@@ -184,19 +215,30 @@ window._spLocDel = function (id) {
 };
 
 function _locView(l) {
-  const list = acts(l.id), al = allottedDays(l);
-  const byTrade = {}; list.forEach(a => { (byTrade[a.trade || 'Other'] = byTrade[a.trade || 'Other'] || []).push(a); });
-  const order = [...TRADE_TYPES, ...Object.keys(byTrade).filter(t => !TRADE_TYPES.includes(t))].filter(t => byTrade[t]);
+  const all = acts(l.id), tr = taskTree(all), al = allottedDays(l);
+  const cp = criticalPath(acts(), locs(), { hpd: hpd() });
+  const rows = tr.ordered();
+  const card = ({ task: a, depth }) => {
+    const leaf = tr.isLeaf(a.id), r = cp.rows.get(a.id), pd = planCalDays(a, hpd());
+    const deps = (a.deps || []).map(d => actById(d)?.name).filter(Boolean);
+    const src = a.boqCode ? `<span class="sp-chip boq">BOQ ${esc(a.boqCode)}</span>` : '<span class="sp-chip">Non-BOQ</span>';
+    const pr = a.priority && a.priority !== 'Medium' ? `<span class="sp-chip pr-${a.priority.toLowerCase()}">${esc(a.priority)}</span>` : '';
+    return `<article class="sp-card sp-task${leaf ? '' : ' parent'}" style="--d:${Math.min(depth, 4)}">
+      <div class="sp-card-t"><b>${esc(a.name)}</b>${!leaf ? `<span class="sp-badge">${tr.leavesOf(a.id).length} subtasks</span>` : isScheduled(a) ? `<span class="sp-badge ok">Scheduled</span>` : '<span class="sp-badge">Pending</span>'}${r?.critical ? '<span class="sp-badge bad">Critical</span>' : ''}
+        <small>${esc(a.trade || '')}${N(a.qty) ? ` · ${fq(a.qty)} ${esc(a.unit || '')}` : ''}${leaf && pd ? ` · ⏱ ${durationLabel(a.planDays, a.planHours)}` : ''}${r ? ` · ${nice(r.es)} → ${nice(r.ef)}` : ''}</small>
+        ${leaf ? `<small>${_resSummary(a)}</small>` : ''}
+        ${deps.length ? `<small>↳ after ${esc(deps.join(', '))}</small>` : ''}
+        ${a.engineerId || a.schedule?.engineerId ? `<small>👷 ${esc(userName(a.schedule?.engineerId || a.engineerId) || '—')}</small>` : ''}</div>
+      <div class="sp-chips">${src}${pr}${leaf ? _who(a) : ''}</div>
+      <div class="sp-card-a"><button type="button" class="sp-btn ghost" onclick="window._spActForm('${l.id}','${a.id}')">Edit</button><button type="button" class="sp-btn ghost" onclick="window._spActForm('${l.id}','','${a.id}')">+ Subtask</button>${leaf ? `<button type="button" class="sp-btn ghost" onclick="window._spDelay('${a.id}')">⚠ Issue</button>` : ''}<button type="button" class="sp-btn ghost danger" aria-label="Delete task" onclick="window._spActDel('${a.id}')">🗑</button></div>
+    </article>`;
+  };
+  const late = rows.map(x => cp.rows.get(x.task.id)).filter(r => r && l.finishDate && r.ef > l.finishDate).length;
   return `<header class="sp-head"><div><h2>${esc(l.name)}</h2><small>🗓 ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${al} allotted days</b></small></div>
       <div class="sp-head-a"><button type="button" class="sp-btn ghost sm" onclick="window._spLocForm('${l.id}')">Edit</button><button type="button" class="sp-btn ghost sm danger" onclick="window._spLocDel('${l.id}')">Delete</button></div></header>
-    <button type="button" class="sp-btn wide" onclick="window._spActForm('${l.id}')">+ Add activity</button>
-    ${order.length ? order.map(t => `<section class="sp-trade"><h3>${esc(t)} <span>${byTrade[t].length}</span></h3><div class="sp-list">${byTrade[t].map(a => `<article class="sp-card">
-      <div class="sp-card-t"><b>${esc(a.name)}</b>${isScheduled(a) ? `<span class="sp-badge ok">Scheduled</span>` : '<span class="sp-badge">Pending</span>'}
-        <small>${N(a.qty) ? `${fq(a.qty)} ${esc(a.unit || '')} · ` : ''}${_resSummary(a)}</small>
-        ${isScheduled(a) ? `<small>🗓 ${nice(a.schedule.start)} → ${nice(a.schedule.finish)} · 👷 ${esc(userName(a.schedule.engineerId) || '—')}</small>` : ''}</div>
-      <div class="sp-chips">${_who(a)}</div>
-      <div class="sp-card-a"><button type="button" class="sp-btn ghost" onclick="window._spActForm('${l.id}','${a.id}')">Edit</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">${isScheduled(a) ? 'Reschedule' : 'Schedule'}</button><button type="button" class="sp-btn ghost" onclick="window._spDelay('${a.id}')">⚠ Issue / delay</button><button type="button" class="sp-btn ghost danger" aria-label="Delete activity" onclick="window._spActDel('${a.id}')">🗑</button></div>
-    </article>`).join('')}</div></section>`).join('') : '<div class="sp-empty"><b>No activities yet</b><span>Add Construction, Fabrication, Painting or Tile Work items — or a trade of your own.</span></div>'}`;
+    <div class="sp-2"><button type="button" class="sp-btn wide" onclick="window._spActForm('${l.id}')">+ Add task</button><button type="button" class="sp-btn ghost wide" onclick="window._spGo('gantt')">📊 Gantt</button></div>
+    ${late ? `<div class="sp-flag"><b>${late} task${late === 1 ? '' : 's'} would finish after this location’s finish date.</b><span>Shorten durations, change the links, or extend the location.</span></div>` : ''}
+    ${rows.length ? `<div class="sp-list">${rows.map(card).join('')}</div>` : '<div class="sp-empty"><b>No tasks yet</b><span>Add a BOQ item or your own task (e.g. "Slab casting"), then break it into subtasks and link which comes after which.</span></div>'}`;
 }
 const _resSummary = a => [
   (a.labour || []).length ? '👷 ' + a.labour.map(r => `${fq(r.count)} ${r.type}`).join(', ') : '',
@@ -237,25 +279,50 @@ const _datalists = () => `<datalist id="spLabT">${LAB_TYPES.map(t => `<option va
   <datalist id="spUnitT">${UNITS.map(u => `<option value="${u}">`).join('')}</datalist>`;
 
 // ── Activity form ────────────────────────────────────────────────────────────
-window._spActForm = function (locId, id) {
-  const a = id ? actById(id) : { trade: 'Construction', assignee: { kind: 'inhouse' } };
+let _boqCache = [];
+const _boqList = () => { const out = [], seen = new Set(); const p = proj();
+  (p.boqs || []).forEach(g => (g.items || []).forEach(it => { const code = it.code || it.itemNo; if (!code || seen.has(code)) return; seen.add(code); out.push({ code, description: it.description || it.name || code, unit: it.uom || it.unit || '', qty: N(it.qty || it.quantity) }); }));
+  (p.boqItems || []).forEach(it => { const code = it.code || it.itemNo || it.id; if (!code || seen.has(code)) return; seen.add(code); out.push({ code, description: it.description || it.name || code, unit: it.uom || it.unit || '', qty: N(it.qty || it.quantity) }); });
+  return out; };
+window._spActForm = function (locId, id, parentId) {
+  const a = id ? actById(id) : { trade: parentId ? actById(parentId)?.trade || 'Construction' : 'Construction', assignee: { kind: 'inhouse' }, parentId: parentId || '', priority: 'Medium' };
   const tr = trades(), custom = a.trade && !tr.includes(a.trade);
   const sub = a.assignee?.kind === 'sub';
-  openFormModal(id ? 'Edit activity' : 'Add activity', `<div class="sp-form">${_datalists()}
-    <label class="sp-f">Activity name<input id="spActName" value="${esc(a.name || '')}" placeholder="e.g. Slab shuttering, Wall putty, Floor tiling" enterkeyhint="next"></label>
+  _boqCache = _boqList();
+  const tree = _tree(), blocked = new Set(id ? [id, ...tree.leavesOf(id), ...(function d(x) { return (tree.kids.get(x) || []).flatMap(k => [k.id, ...d(k.id)]); })(id)] : []);
+  const others = tree.ordered().filter(x => !blocked.has(x.task.id));
+  const parents = acts(locId).length ? tree.ordered().filter(x => x.task.locationId === locId && !blocked.has(x.task.id)) : [];
+  const canAssign = _canAssign(), us = users();
+  openFormModal(id ? 'Edit task' : parentId ? 'Add subtask' : 'Add task', `<div class="sp-form">${_datalists()}
+    <div class="sp-seg"><label><input type="radio" name="spSrc" value="boq" ${a.boqCode ? 'checked' : ''} onchange="window._spSrc()"><span>BOQ item</span></label><label><input type="radio" name="spSrc" value="non" ${a.boqCode ? '' : 'checked'} onchange="window._spSrc()"><span>Non-BOQ</span></label></div>
+    <label class="sp-f" id="spBoqWrap" ${a.boqCode ? '' : 'hidden'}>BOQ item<select id="spActBoq" onchange="window._spBoqPick()"><option value="">${_boqCache.length ? '— Pick a BOQ item —' : 'No BOQ items in this project'}</option>${_boqCache.map(b => `<option value="${esc(b.code)}" ${b.code === a.boqCode ? 'selected' : ''}>${esc(b.code)} · ${esc(String(b.description).slice(0, 70))}</option>`).join('')}</select></label>
+    <label class="sp-f">Task name<input id="spActName" value="${esc(a.name || '')}" placeholder="e.g. Slab shuttering, Wall putty, Floor tiling" enterkeyhint="next"></label>
+    ${parents.length ? `<label class="sp-f">Part of<select id="spActParent"><option value="">— Main task (no parent) —</option>${parents.map(x => `<option value="${x.task.id}" ${x.task.id === a.parentId ? 'selected' : ''}>${'— '.repeat(x.depth)}${esc(x.task.name)}</option>`).join('')}</select></label>` : ''}
     <label class="sp-f">Trade<select id="spActTrade" onchange="document.getElementById('spActTradeC').hidden=this.value!=='__c'">${tr.map(t => `<option ${t === a.trade ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__c" ${custom ? 'selected' : ''}>+ Custom trade…</option></select></label>
     <label class="sp-f" id="spActTradeC" ${custom ? '' : 'hidden'}>Custom trade<input id="spActTradeIn" value="${custom ? esc(a.trade) : ''}" placeholder="e.g. Waterproofing"></label>
     <div class="sp-2"><label class="sp-f">Quantity<input id="spActQty" type="number" inputmode="decimal" min="0" step="any" value="${esc(a.qty ?? '')}"></label>
       <label class="sp-f">Unit<input id="spActUnit" list="spUnitT" value="${esc(a.unit || '')}" placeholder="Sqm"></label></div>
+    <div class="sp-2"><label class="sp-f">Planned days<input id="spActDays" type="number" inputmode="numeric" min="0" step="1" value="${esc(a.planDays ?? '')}" placeholder="0"></label>
+      <label class="sp-f">+ Hours<input id="spActHours" type="number" inputmode="decimal" min="0" step="any" value="${esc(a.planHours ?? '')}" placeholder="0"></label></div>
+    <label class="sp-f">Priority<select id="spActPri">${PRIORITIES.map(x => `<option ${x === (a.priority || 'Medium') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    ${others.length ? `<fieldset class="sp-rows"><legend>Starts after (links)</legend><div class="sp-deps">${others.map(x => `<label><input type="checkbox" value="${x.task.id}" ${(a.deps || []).includes(x.task.id) ? 'checked' : ''}><span>${'— '.repeat(x.depth)}${esc(x.task.name)}${x.task.locationId !== locId ? ` <small>· ${esc(locById(x.task.locationId)?.name || '')}</small>` : ''}</span></label>`).join('')}</div></fieldset>` : ''}
+    <label class="sp-f">Engineer / Supervisor${canAssign ? '' : ' <small>(only the owner or an admin assigns)</small>'}<select id="spActEng" ${canAssign ? '' : 'disabled'}><option value="">— Not assigned —</option>${us.map(u => `<option value="${u.id}" ${u.id === a.engineerId ? 'selected' : ''}>${esc(u.name || u.username || u.email)}${u.role ? ' · ' + esc(u.role) : ''}</option>`).join('')}</select></label>
     ${_rowsBlock('labour', 'Planned labour (per day)', a.labour)}
     ${_rowsBlock('machinery', 'Machinery', a.machinery)}
     ${_rowsBlock('materials', 'Materials', a.materials)}
     <fieldset class="sp-rows"><legend>Assigned to</legend>
       <div class="sp-seg"><label><input type="radio" name="spWho" value="inhouse" ${sub ? '' : 'checked'} onchange="window._spWho()"><span>In-house labour</span></label><label><input type="radio" name="spWho" value="sub" ${sub ? 'checked' : ''} onchange="window._spWho()"><span>Sub contractor</span></label></div>
       <div id="spWhoSub" ${sub ? '' : 'hidden'}><label class="sp-f">Sub contractor<select id="spActGang" onchange="window._spWoBox()"><option value="">— Pick —</option>${gangs().map(g => `<option value="${g.id}" ${g.id === a.assignee?.gangId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
-        <div id="spWoBox" data-line="${esc(a.assignee?.woLineId || '')}"></div></div></fieldset></div>`,
+        <div id="spWoBox" data-line="${esc(a.assignee?.woLineId || '')}"></div></div></fieldset>
+    <p class="sp-note">A task with subtasks is a summary: its subtasks are what get scheduled.</p></div>`,
     { grid: 1, width: 560, onSave: `window._spActSave('${locId}','${id || ''}')` });
   window._spWoBox();
+};
+window._spSrc = function () { const b = document.querySelector('input[name="spSrc"]:checked')?.value === 'boq'; document.getElementById('spBoqWrap').hidden = !b; if (!b) document.getElementById('spActBoq').value = ''; };
+window._spBoqPick = function () {
+  const b = _boqCache.find(x => x.code === document.getElementById('spActBoq').value); if (!b) return;
+  const set = (k, v) => { const el = document.getElementById(k); if (el && !el.value) el.value = v; };
+  set('spActName', b.description); set('spActUnit', b.unit); if (b.qty) set('spActQty', b.qty);
 };
 window._spWho = function () {
   const sub = document.querySelector('input[name="spWho"]:checked')?.value === 'sub';
@@ -287,20 +354,33 @@ window._spActSave = function (locId, id) {
   if (sub && !gangId) { showToast('Pick the sub contractor', 'error'); return; }
   const lineSel = document.getElementById('spActWoLine');
   const woLineId = sub && lineSel ? lineSel.value : '', woId = woLineId ? lineSel.selectedOptions[0]?.dataset.wo || '' : '';
+  const boqCode = document.querySelector('input[name="spSrc"]:checked')?.value === 'boq' ? v('spActBoq') : '';
+  const deps = [...document.querySelectorAll('.sp-deps input:checked')].map(i => i.value);
   const data = { name, trade, qty: N(v('spActQty')), unit: v('spActUnit'), labour: _readRows('labour'), machinery: _readRows('machinery'), materials: _readRows('materials'),
-    assignee: sub ? { kind: 'sub', gangId, woId, woLineId } : { kind: 'inhouse' }, updatedAt: new Date().toISOString() };
+    assignee: sub ? { kind: 'sub', gangId, woId, woLineId } : { kind: 'inhouse' }, boqCode, parentId: v('spActParent'), deps,
+    planDays: N(v('spActDays')), planHours: N(v('spActHours')), priority: v('spActPri') || 'Medium', updatedAt: new Date().toISOString() };
+  if (_canAssign()) data.engineerId = v('spActEng');
+  // a link that loops back (A after B after A) is refused before saving
+  const trial = acts().map(x => x.id === id ? { ...x, ...data } : x);
+  if (!id) trial.push({ id: '__new', projectId: pid(), locationId: locId, ...data });
+  if (criticalPath(trial, locs(), { hpd: hpd() }).cycle) { showToast('These links go round in a circle — untick one of the "Starts after" tasks', 'error'); return; }
   if (id) Object.assign(actById(id), data);
   else {
     const base = { id: uid('pact'), projectId: pid(), locationId: locId, schedule: null, ...data };
     arr('planActivities').push(window.stampCreate ? window.stampCreate(base) : base);
+    if (data.parentId) { const par = actById(data.parentId); if (par && isScheduled(par) && !actualsOf(par.id).length) par.schedule = null; } // a parent becomes a summary
   }
   saveAllData(); closeFormModal(); _re();
-  showToast(id ? 'Activity updated' : 'Activity added — it is in Pending for Scheduling', 'success');
+  showToast(id ? 'Task updated' : 'Task added — it waits in Scheduling → Pending', 'success');
 };
 window._spActDel = function (id) {
-  if (actualsOf(id).length) { showToast('Work has been logged on this activity — it can’t be deleted', 'error'); return; }
-  if (!confirm('Delete this activity?')) return;
-  keepOnly('planActivities', x => x.id !== id); saveAllData(); _re();
+  const tr = _tree(), sub = (function d(x) { return (tr.kids.get(x) || []).flatMap(k => [k.id, ...d(k.id)]); })(id), all = [id, ...sub];
+  if (all.some(x => actualsOf(x).length)) { showToast('Work has been logged on this task — it can’t be deleted', 'error'); return; }
+  if (!confirm(sub.length ? `Delete this task and its ${sub.length} subtask${sub.length === 1 ? '' : 's'}?` : 'Delete this task?')) return;
+  const gone = new Set(all);
+  keepOnly('planActivities', x => !gone.has(x.id));
+  arr('planActivities').forEach(x => { if ((x.deps || []).some(d => gone.has(d))) x.deps = x.deps.filter(d => !gone.has(d)); });
+  saveAllData(); _re();
 };
 
 // ── Schedule form (hard cap to the location window) ──────────────────────────
@@ -308,12 +388,14 @@ let _schId = null;
 window._spSchedule = function (id) {
   const a = actById(id); if (!a) return;
   _schId = id;
-  const l = locById(a.locationId) || {}, s = a.schedule || {};
-  const us = users();
-  openFormModal('Schedule activity', `<div class="sp-form">
+  const l = locById(a.locationId) || {}, s = a.schedule || { engineerId: a.engineerId, days: a.planDays || '', hours: a.planHours || '' };
+  const us = users(), canAssign = _canAssign();
+  const after = _predFinish(id);
+  openFormModal('Schedule task', `<div class="sp-form">
     <p class="sp-note"><b>${esc(a.name)}</b> · 📍 ${esc(l.name || '—')}<br>Location window ${nice(l.startDate)} → ${nice(l.finishDate)} · <b>${allottedDays(l)} allotted days</b> · ${hpd()} h/day</p>
-    <label class="sp-f">Engineer / Supervisor<select id="spSchEng"><option value="">— Assign —</option>${us.map(u => `<option value="${u.id}" ${u.id === s.engineerId ? 'selected' : ''}>${esc(u.name || u.username || u.email)}${u.role ? ' · ' + esc(u.role) : ''}</option>`).join('')}</select></label>
-    <label class="sp-f">Planned start<input id="spSchStart" type="date" value="${esc(s.start || l.startDate || '')}" min="${esc(l.startDate || '')}" max="${esc(l.finishDate || '')}" oninput="window._spSchCheck()"></label>
+    ${after ? `<p class="sp-note">Starts after its linked tasks — earliest <b>${nice(after)}</b>.</p>` : ''}
+    <label class="sp-f">Engineer / Supervisor${canAssign ? '' : ' <small>(set by the owner or an admin)</small>'}<select id="spSchEng" ${canAssign ? '' : 'disabled'}><option value="">— Assign —</option>${us.map(u => `<option value="${u.id}" ${u.id === s.engineerId ? 'selected' : ''}>${esc(u.name || u.username || u.email)}${u.role ? ' · ' + esc(u.role) : ''}</option>`).join('')}</select></label>
+    <label class="sp-f">Planned start<input id="spSchStart" type="date" value="${esc(s.start || (after && after > (l.startDate || '') ? after : l.startDate) || '')}" min="${esc(l.startDate || '')}" max="${esc(l.finishDate || '')}" oninput="window._spSchCheck()"></label>
     <div class="sp-2"><label class="sp-f">Days<input id="spSchDays" type="number" inputmode="numeric" min="0" step="1" value="${esc(s.days ?? '')}" placeholder="0" oninput="window._spSchCheck()"></label>
       <label class="sp-f">Hours<input id="spSchHours" type="number" inputmode="decimal" min="0" step="any" value="${esc(s.hours ?? '')}" placeholder="0" oninput="window._spSchCheck()"></label></div>
     <p class="sp-check" id="spSchMsg" role="status" aria-live="polite"></p>
@@ -321,22 +403,31 @@ window._spSchedule = function (id) {
     { grid: 1, width: 460, onSave: `window._spSchSave('${id}')`, saveLabel: 'Save to plan' });
   window._spSchCheck();
 };
+/** Earliest start allowed by scheduled predecessors (day after the latest finish), or ''. */
+function _predFinish(id) {
+  const tr = _tree(); let last = '';
+  leafPreds(id, tr).forEach(p => { const x = tr.byId.get(p); if (isScheduled(x) && x.schedule.finish > last) last = x.schedule.finish; });
+  if (!last) return '';
+  const d = new Date(last + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10);
+}
 function _schInput() { const v = k => document.getElementById(k)?.value || ''; return { start: v('spSchStart'), days: N(v('spSchDays')), hours: N(v('spSchHours')), engineerId: v('spSchEng') }; }
 window._spSchCheck = function () {
   const el = document.getElementById('spSchMsg'); if (!el) return null;
   const a = actById(_schId), l = locById(a?.locationId) || {}, inp = _schInput();
-  const r = validateSchedule(l, inp, hpd());
+  let r = validateSchedule(l, inp, hpd());
+  const after = _predFinish(_schId);
+  if (r.ok && after && inp.start < after) r = { ...r, ok: false, error: `It is linked to start after other tasks — pick ${nice(after)} or later.` };
   const pristine = !inp.days && !inp.hours;
   el.className = 'sp-check' + (r.ok ? ' ok' : pristine ? '' : ' bad');
   el.innerHTML = r.ok ? `Finishes <b>${nice(r.finish)}</b> · uses ${r.calDays} of ${r.remaining} remaining allotted day${r.remaining === 1 ? '' : 's'}`
-    : pristine ? `${r.remaining} allotted day${r.remaining === 1 ? '' : 's'} available from this start.` : `⚠ ${esc(r.error)}${/allotted/.test(r.error) ? '' : ` ${r.remaining} allotted day${r.remaining === 1 ? '' : 's'} remaining in this location.`}`;
+    : pristine ? `${r.remaining} allotted day${r.remaining === 1 ? '' : 's'} available from this start.` : `⚠ ${esc(r.error)}${/allotted|linked/.test(r.error) ? '' : ` ${r.remaining} allotted day${r.remaining === 1 ? '' : 's'} remaining in this location.`}`;
   return r;
 };
 window._spSchSave = function (id) {
   const a = actById(id); if (!a) return;
   const inp = _schInput();
   const r = window._spSchCheck();
-  if (!inp.engineerId) { const el = document.getElementById('spSchMsg'); el.className = 'sp-check bad'; el.textContent = '⚠ Assign an Engineer / Supervisor.'; return; }
+  if (!inp.engineerId) { const el = document.getElementById('spSchMsg'); el.className = 'sp-check bad'; el.textContent = _canAssign() ? '⚠ Assign an Engineer / Supervisor.' : '⚠ The owner or an admin must assign an Engineer / Supervisor in Planning first.'; return; }
   if (!r || !r.ok) { document.getElementById('spSchMsg')?.classList.add('bad'); return; }   // blocked — the reason is already shown
   a.schedule = { engineerId: inp.engineerId, start: inp.start, days: inp.days, hours: inp.hours, finish: r.finish, scheduledAt: new Date().toISOString() };
   a.updatedAt = new Date().toISOString();
@@ -344,6 +435,73 @@ window._spSchSave = function (id) {
   showToast(`Scheduled ${nice(inp.start)} → ${nice(r.finish)}`, 'success');
 };
 window._spUnschedule = function (id) { const a = actById(id); if (!a) return; a.schedule = null; a.updatedAt = new Date().toISOString(); saveAllData(); closeFormModal(); _re(); };
+
+// ── Auto-schedule (Scheduling → Pending) ────────────────────────────────────
+/** Workers on hand per trade (active Labour Master workers on this project), lower-cased keys. */
+function _capacity() {
+  const cap = {};
+  (state.labourMaster || []).filter(w => w.projectId === pid() && (!w.status || w.status === 'Active')).forEach(w => { const k = String(w.trade || '').trim().toLowerCase(); if (k) cap[k] = (cap[k] || 0) + 1; });
+  return cap;
+}
+let _autoRes = null;
+window._spAuto = function () {
+  _autoRes = autoSchedule({ tasks: acts(), locations: locs(), capacity: _capacity(), today: today(), hpd: hpd() });
+  const { scheduled: ok, skipped } = _autoRes, cap = _capacity();
+  const nm = id => esc(actById(id)?.name || 'Task'), lc = id => esc(locById(actById(id)?.locationId)?.name || '');
+  const capTxt = Object.keys(cap).length ? Object.entries(cap).map(([k, v]) => `${v} ${esc(k)}`).join(', ') : 'none listed — labour is not limited';
+  openFormModal('⚡ Auto-schedule', `<div class="sp-form">
+    <p class="sp-note">Order: linked tasks first, then <b>High → Medium → Low</b> priority, then the critical path. Each task starts no earlier than today and its location, and fits the labour on hand: ${capTxt}.</p>
+    ${ok.length ? `<h4 class="sp-h4">Will schedule (${ok.length})</h4><div class="sp-auto">${ok.map(x => `<div><b>${nm(x.id)}</b><small>📍 ${lc(x.id)} · ${nice(x.start)} → ${nice(x.finish)}${x.engineerId ? ' · 👷 ' + esc(userName(x.engineerId)) : ' · <i>no engineer</i>'}</small></div>`).join('')}</div>` : '<p class="sp-check bad">Nothing can be scheduled automatically yet.</p>'}
+    ${skipped.length ? `<h4 class="sp-h4">Left in Pending (${skipped.length})</h4><div class="sp-auto skip">${skipped.map(x => `<div><b>${nm(x.id)}</b><small>${esc(x.reason)}</small></div>`).join('')}</div>` : ''}
+    ${ok.some(x => !x.engineerId) ? '<p class="sp-note">Tasks without an engineer are still scheduled; the owner or an admin can assign one in Planning.</p>' : ''}</div>`,
+    { grid: 1, width: 520, onSave: ok.length ? 'window._spAutoApply()' : 'window.closeFormModal()', saveLabel: ok.length ? `Schedule ${ok.length}` : 'Close' });
+};
+window._spAutoApply = function () {
+  if (!_autoRes) return;
+  const at = new Date().toISOString();
+  _autoRes.scheduled.forEach(x => { const a = actById(x.id); if (!a || isScheduled(a)) return; a.schedule = { engineerId: x.engineerId, start: x.start, days: x.days, hours: x.hours, finish: x.finish, scheduledAt: at, auto: true }; a.updatedAt = at; });
+  const n = _autoRes.scheduled.length; _autoRes = null;
+  saveAllData(); closeFormModal(); _tab = 'plan'; _re();
+  showToast(`${n} task${n === 1 ? '' : 's'} scheduled`, 'success');
+};
+
+// ── Gantt & critical path (Planning) ─────────────────────────────────────────
+const _gDay = iso => Math.round(Date.parse(iso + 'T00:00:00Z') / 864e5);
+function _ganttView() {
+  const all = acts(), L = locs(), cp = criticalPath(all, L, { hpd: hpd() }), tr = taskTree(all);
+  const head = `<header class="sp-head"><div><h2>Gantt &amp; critical path</h2><small>${esc(proj().name || '')}</small></div></header>${_planTabs()}`;
+  if (!cp.rows.size) return head + '<div class="sp-empty"><b>Nothing to chart yet</b><span>Add tasks with planned days in a location.</span></div>';
+  const spans = [...cp.rows.values()], d0 = Math.min(..._spanDays(spans, 'es'), ...L.filter(l => l.startDate).map(l => _gDay(l.startDate)));
+  const d1 = Math.max(..._spanDays(spans, 'ef'), ...L.filter(l => l.finishDate).map(l => _gDay(l.finishDate)));
+  const W = 22, n = Math.min(d1 - d0 + 1, 400), px = d => (d - d0) * W;
+  const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
+  const scale = Array.from({ length: n }, (_, i) => { const dt = new Date((d0 + i) * 864e5); const dd = dt.getUTCDate(); return `<i class="${dt.getUTCDay() === 0 ? 'sun' : ''}${dd === 1 && i ? ' m1' : ''}" style="left:${i * W}px">${dd === 1 && i ? dt.toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }) : dd}</i>`; }).join('');
+  const tdy = _gDay(today()), todayLine = tdy >= d0 && tdy < d0 + n ? `<b class="sp-g-today" style="left:${px(tdy) + W / 2}px" aria-hidden="true"></b>` : '';
+  const crit = cp.path.map(id => actById(id)?.name).filter(Boolean);
+  const finish = cp.finish, lastLoc = L.map(l => l.finishDate).filter(Boolean).sort().pop();
+  const lines = [];
+  L.forEach(l => {
+    const rows = tr.ordered().filter(x => x.task.locationId === l.id); if (!rows.length) return;
+    lines.push({ loc: l });
+    rows.forEach(x => lines.push(x));
+  });
+  const bar = ({ task: a, depth }) => {
+    const r = cp.rows.get(a.id); if (!r) return '';
+    const s = _gDay(r.es), e = _gDay(r.ef), leaf = tr.isLeaf(a.id);
+    const cls = !leaf ? 'sum' : r.critical ? 'crit' : '';
+    return `<div class="sp-g-bar ${cls}${r.planned ? ' plan' : ''}" style="left:${px(s)}px;width:${Math.max(W - 4, (e - s + 1) * W - 4)}px" title="${esc(a.name)}: ${nice(r.es)} → ${nice(r.ef)}${leaf ? ` · float ${r.float} d` : ''}"><span>${r.days}d</span></div>`;
+  };
+  return `${head}
+    <div class="sp-g-sum"><div><small>Planned finish</small><b>${nice(finish)}</b></div><div><small>Latest location finish</small><b class="${finish && lastLoc && finish > lastLoc ? 'bad' : ''}">${nice(lastLoc)}</b></div><div><small>Critical tasks</small><b>${cp.path.length}</b></div></div>
+    ${cp.cycle ? '<div class="sp-flag"><b>Some links go round in a circle.</b><span>Those tasks are left off the chart until the links are fixed.</span></div>' : ''}
+    ${crit.length ? `<p class="sp-note"><b>Critical path:</b> ${crit.map(esc).join(' → ')}. A delay on any of these moves the finish date.</p>` : ''}
+    <div class="sp-g-legend"><span><i class="crit"></i>Critical</span><span><i></i>Has float</span><span><i class="sum"></i>Summary</span><span><i class="plan"></i>Not scheduled yet (planned)</span></div>
+    <div class="sp-gantt" role="img" aria-label="Gantt chart"><div class="sp-g-names"><div class="sp-g-h">Task · ${new Date(d0 * 864e5).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</div>${lines.map(x => x.loc ? `<div class="sp-g-loc">📍 ${esc(x.loc.name)}</div>` : `<div class="sp-g-n${tr.isLeaf(x.task.id) ? '' : ' sum'}" style="padding-left:${8 + Math.min(x.depth, 4) * 12}px">${esc(x.task.name)}</div>`).join('')}</div>
+      <div class="sp-g-scroll"><div class="sp-g-chart" style="width:${n * W}px"><div class="sp-g-h sp-g-scale">${scale}</div>${todayLine}
+        ${lines.map(x => x.loc ? `<div class="sp-g-loc"><em style="left:${px(_gDay(x.loc.startDate || iso(d0)))}px;width:${Math.max(1, allottedDays(x.loc)) * W}px"></em></div>` : `<div class="sp-g-row">${bar(x)}</div>`).join('')}</div></div></div>
+    <p class="sp-note">Scheduled tasks show their dates; the rest show the earliest dates their links allow (dashed). Float = days a task can slip without moving the finish.</p>`;
+}
+const _spanDays = (rows, k) => rows.map(r => _gDay(r[k])).filter(Number.isFinite);
 
 // ── Daily Report: Plan vs Actual ─────────────────────────────────────────────
 /** Activities to show on a Daily Report date: running that day, or with work logged that day. */

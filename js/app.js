@@ -20,7 +20,7 @@ import {
   renderReportsDashboard, openReportCategory, runReport,
   searchReports, filterCatReports, applyFilters, clearFilters,
   exportReportPDF, exportReportExcel, printCurrentReport,
-} from './controllers/reportController.js?v=1.6.105';
+} from './controllers/reportController.js?v=1.6.106';
 import {
   openEntryForm, saveEntry, closeEntryForm, deleteEntry
 } from './modules/formEngine.js';
@@ -83,7 +83,7 @@ import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
 import './modules/labourHome.js?v=1.0.6';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.27';
+import './modules/appShell.js?v=1.0.28';
 import './modules/staffAttendance.js?v=1.0.1';
 import './modules/wps.js?v=1.0.2';
 import './modules/ipc.js?v=1.0.2';
@@ -98,8 +98,8 @@ import { renderRecipeView, recipeFilterList, recipeOpenEditor, recipeCloseEditor
 import { createNewEstimate, closeEstimateEditor, addEstimateRow, saveEstimate, renderEstimatesList } from './modules/estimate.js?v=1.3.1';
 import './modules/estimateFlow.js?v=1.0.4';
 import './modules/estimation.js?v=1.0.6';
-import './modules/executionEngine.js?v=1.6.91';
-import './modules/scheduleBuilder.js?v=1.6.93';
+import './modules/executionEngine.js?v=1.6.92';
+import './modules/scheduleBuilder.js?v=1.6.94';
 import { renderClientHub, openClientModal, saveClient, renderClientTable, editClient, deleteClient } from './modules/clientHub.js?v=1.6.61';
 import { loadCompanyProfile, saveCompanyProfile, handleLogoUpload, removeCompanyLogo, updateProfilePreview } from './modules/companyProfile.js';
 import { openItemModal, renderItemMasterTable, editItem, renderRawMaterialTable, editRawMaterial, deleteRawMaterial } from './modules/masterData.js';

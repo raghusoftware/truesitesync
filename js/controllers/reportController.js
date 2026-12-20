@@ -15,7 +15,7 @@ import { state } from '../modules/state.js';
 import { formatINR, showToast, printReport, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getPdfCurrency } from '../modules/utils.js';
 import { getEntryFormButton, hasEntryForm } from '../modules/formEngine.js';
 import { reportCardsHtml } from '../modules/reportCards.js';
-import { extraReport, EXTRA_FILTERS } from '../modules/reportsExtra.js?v=1.0.2';
+import { extraReport, EXTRA_FILTERS } from '../modules/reportsExtra.js?v=1.0.3';
 
 const engine = new ReportEngine();
 

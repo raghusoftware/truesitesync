@@ -663,6 +663,7 @@ export function closeSection() {
   if (v === 'partiesLedgerView' && window._partyDrillOpen?.()) { window._partyDrill(null); return true; }
   if (v === 'calcView' && window._calcIsOpen?.()) { window._calcClose?.(); return true; }
   if (v === 'scheduleBuilderView' && window._spBack?.()) return true;
+  if (v === 'execEngineView' && (window._eeBack?.() || window._spBack?.())) return true;
   if (v === 'issuesView' && window._dlBack?.()) return true;
   if (v === 'reportsView' && window._rptBack?.()) return true;
   if (v === 'staffAttView' && window._stfBack?.()) return true;

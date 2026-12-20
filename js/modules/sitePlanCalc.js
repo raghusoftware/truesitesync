@@ -129,3 +129,136 @@ export function attendanceRows(S, projectId, date, gangId) {
     });
   return Object.values(out).sort((a, b) => b.count - a.count);
 }
+
+// ── Planning: task tree, critical path, auto-schedule ────────────────────────
+// Task fields used here (on top of Activity): parentId, deps: [taskId], priority
+// 'High'|'Medium'|'Low', planDays, planHours, engineerId. Only leaf tasks (no subtasks) carry
+// work and get scheduled; a parent spans its subtasks. A dependency on a parent means "after all
+// of its subtasks", and a parent's own dependencies apply to every subtask under it.
+export const PRIORITIES = ['High', 'Medium', 'Low'];
+const PRANK = { High: 0, Medium: 1, Low: 2 };
+const _day = iso => Math.round(_d(iso) / 864e5);             // day number (UTC)
+const _dIso = n => _iso(n * 864e5);
+
+/** Children map, leaf test and the leaves under a task. */
+export function taskTree(tasks) {
+  const byId = new Map((tasks || []).map(t => [t.id, t]));
+  const kids = new Map();
+  (tasks || []).forEach(t => { const p = t.parentId && byId.has(t.parentId) ? t.parentId : ''; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(t); });
+  const isLeaf = id => !(kids.get(id) || []).length;
+  const leavesOf = id => isLeaf(id) ? [id] : (kids.get(id) || []).flatMap(c => leavesOf(c.id));
+  const ancestors = id => { const out = []; let p = byId.get(id)?.parentId, guard = 0; while (p && byId.has(p) && guard++ < 50) { out.push(p); p = byId.get(p).parentId; } return out; };
+  /** Depth-first order with depth, for lists and the Gantt. */
+  const ordered = (parent = '', depth = 0, out = []) => { (kids.get(parent) || []).forEach(t => { out.push({ task: t, depth }); ordered(t.id, depth + 1, out); }); return out; };
+  return { byId, kids, isLeaf, leavesOf, ancestors, ordered };
+}
+/** A task's planned length in calendar days (0 = not planned). */
+export const planCalDays = (t, hpd = DEFAULT_HPD) => duration(t.planDays, t.planHours, hpd).calDays;
+
+/** Leaf predecessors of a leaf task (its own deps and its ancestors' deps, parents expanded). */
+export function leafPreds(id, tree) {
+  const out = new Set();
+  [id, ...tree.ancestors(id)].forEach(x => (tree.byId.get(x)?.deps || []).forEach(dep => { if (tree.byId.has(dep)) tree.leavesOf(dep).forEach(l => { if (l !== id) out.add(l); }); }));
+  return [...out];
+}
+
+/**
+ * Critical path (CPM) over one project's tasks. Scheduled leaves keep their dates; the rest start
+ * as early as their location and predecessors allow (no earlier than `from`, when given).
+ * @returns {{ rows: Map<id,{ es, ef, ls, lf, float, critical, days, planned:boolean }>, finish, path: id[], cycle: id[]|null }}
+ *   dates are ISO; float in days; parents get the span of their subtasks.
+ */
+export function criticalPath(tasks, locations, { hpd = DEFAULT_HPD, from = '' } = {}) {
+  const tree = taskTree(tasks), locBy = new Map((locations || []).map(l => [l.id, l]));
+  const leaves = (tasks || []).filter(t => tree.isLeaf(t.id));
+  const preds = new Map(leaves.map(t => [t.id, leafPreds(t.id, tree)]));
+  // topological order (Kahn); anything left over is in a cycle
+  const indeg = new Map(leaves.map(t => [t.id, 0])), succ = new Map(leaves.map(t => [t.id, []]));
+  leaves.forEach(t => preds.get(t.id).forEach(p => { if (succ.has(p)) { succ.get(p).push(t.id); indeg.set(t.id, indeg.get(t.id) + 1); } }));
+  const q = leaves.filter(t => !indeg.get(t.id)).map(t => t.id), order = [];
+  while (q.length) { const id = q.shift(); order.push(id); succ.get(id).forEach(s => { indeg.set(s, indeg.get(s) - 1); if (!indeg.get(s)) q.push(s); }); }
+  const cycle = order.length < leaves.length ? leaves.map(t => t.id).filter(id => !order.includes(id)) : null;
+  const rows = new Map(), fromN = from ? _day(from) : -Infinity;
+  order.forEach(id => {
+    const t = tree.byId.get(id), loc = locBy.get(t.locationId) || {};
+    const fixed = isScheduled(t);
+    const days = fixed ? daysBetween(t.schedule.start, t.schedule.finish) : Math.max(1, planCalDays(t, hpd));
+    let es;
+    if (fixed) es = _day(t.schedule.start);
+    else {
+      es = Math.max(isNaN(_day(loc.startDate)) ? fromN : _day(loc.startDate), fromN);
+      preds.get(id).forEach(p => { const r = rows.get(p); if (r) es = Math.max(es, r._ef + 1); });
+      if (!Number.isFinite(es)) es = _day(new Date().toISOString().slice(0, 10));
+    }
+    rows.set(id, { _es: es, _ef: es + days - 1, days, planned: !fixed });
+  });
+  const finishN = Math.max(...[...rows.values()].map(r => r._ef), -Infinity);
+  [...order].reverse().forEach(id => {
+    const r = rows.get(id), ss = succ.get(id).map(s => rows.get(s)).filter(Boolean);
+    r._lf = ss.length ? Math.min(...ss.map(s => s._ls - 1)) : finishN;
+    r._ls = r._lf - r.days + 1;
+  });
+  const out = new Map();
+  rows.forEach((r, id) => { const float = r._ls - r._es; out.set(id, { es: _dIso(r._es), ef: _dIso(r._ef), ls: _dIso(r._ls), lf: _dIso(r._lf), float, critical: float <= 0, days: r.days, planned: r.planned }); });
+  // parents: span of their leaves
+  (tasks || []).filter(t => !tree.isLeaf(t.id)).forEach(t => {
+    const ls = tree.leavesOf(t.id).map(l => out.get(l)).filter(Boolean); if (!ls.length) return;
+    const es = ls.map(x => x.es).sort()[0], ef = ls.map(x => x.ef).sort().pop();
+    out.set(t.id, { es, ef, ls: es, lf: ef, float: Math.min(...ls.map(x => x.float)), critical: ls.some(x => x.critical), days: daysBetween(es, ef), planned: ls.some(x => x.planned), parent: true });
+  });
+  // one critical chain: from the latest-finishing critical leaf, walk back through critical preds
+  const path = []; let cur = order.filter(id => out.get(id).critical).sort((a, b) => out.get(b).ef.localeCompare(out.get(a).ef))[0];
+  const seen = new Set();
+  while (cur && !seen.has(cur)) { seen.add(cur); path.unshift(cur); cur = preds.get(cur).filter(p => out.get(p)?.critical && out.get(p).ef < out.get(cur).es).sort((a, b) => out.get(b).ef.localeCompare(out.get(a).ef))[0]; }
+  return { rows: out, finish: Number.isFinite(finishN) ? _dIso(finishN) : '', path, cycle };
+}
+
+/** Labour need of a task per day by type: { Mason: 4, Helper: 6 }. */
+const needOf = t => { const m = {}; (t.labour || []).forEach(r => { const k = String(r.type || '').trim().toLowerCase(); if (k) m[k] = (m[k] || 0) + N(r.count); }); return m; };
+
+/**
+ * Auto-schedule the pending leaf tasks: dependencies first, then by priority (High → Low), then by
+ * critical-path slack. Each task starts on the first day — no earlier than `today`, its location
+ * start and its predecessors' finish — when its labour fits beside everything already scheduled
+ * (capacity = workers on the project by trade; a trade with nobody listed is not limited), and it
+ * must finish inside its location. Engineer comes from the plan.
+ * @param {object} o { tasks, locations, capacity: { [labourTypeLower]: n }, today, hpd }
+ * @returns {{ scheduled: Array<{ id, start, finish, days, hours, engineerId }>, skipped: Array<{ id, reason }> }}
+ */
+export function autoSchedule({ tasks, locations, capacity = {}, today, hpd = DEFAULT_HPD }) {
+  const tree = taskTree(tasks), locBy = new Map((locations || []).map(l => [l.id, l]));
+  const cp = criticalPath(tasks, locations, { hpd, from: today });
+  const used = {};                                  // day number → { type: count }
+  const book = (t, s, e) => { const n = needOf(t); for (let d = s; d <= e; d++) { const u = used[d] || (used[d] = {}); Object.entries(n).forEach(([k, v]) => { u[k] = (u[k] || 0) + v; }); } };
+  const fits = (n, s, e) => { for (let d = s; d <= e; d++) { const u = used[d] || {}; for (const [k, v] of Object.entries(n)) { const cap = capacity[k]; if (cap != null && cap > 0 && (u[k] || 0) + v > cap) return { ok: false, type: k, need: v, free: Math.max(0, cap - (u[k] || 0)) }; } } return { ok: true }; };
+  const finishOf = new Map();
+  (tasks || []).filter(t => tree.isLeaf(t.id) && isScheduled(t)).forEach(t => { book(t, _day(t.schedule.start), _day(t.schedule.finish)); finishOf.set(t.id, _day(t.schedule.finish)); });
+  let pending = (tasks || []).filter(t => tree.isLeaf(t.id) && !isScheduled(t));
+  const scheduled = [], skipped = [], todayN = _day(today);
+  const rank = t => [PRANK[t.priority] ?? 1, cp.rows.get(t.id)?.float ?? 0, cp.rows.get(t.id)?.es || ''];
+  const cmp = (a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2])); };
+  if (cp.cycle) { cp.cycle.forEach(id => skipped.push({ id, reason: 'Its links go round in a circle — fix the "after" tasks' })); pending = pending.filter(t => !cp.cycle.includes(t.id)); }
+  let guard = 0;
+  while (pending.length && guard++ < 5000) {
+    // ready = every predecessor already has a finish (scheduled before or in this run)
+    const ready = pending.filter(t => leafPreds(t.id, tree).every(p => finishOf.has(p))).sort(cmp);
+    if (!ready.length) { pending.forEach(t => { const w = leafPreds(t.id, tree).filter(p => !finishOf.has(p)).map(p => tree.byId.get(p)?.name || 'a task'); skipped.push({ id: t.id, reason: `Waits for ${w.slice(0, 2).join(', ')}${w.length > 2 ? '…' : ''}, which could not be scheduled` }); }); break; }
+    const t = ready[0]; pending = pending.filter(x => x !== t);
+    const loc = locBy.get(t.locationId) || {}, days = planCalDays(t, hpd);
+    if (!days) { skipped.push({ id: t.id, reason: 'No duration planned — add days or hours in Planning' }); continue; }
+    if (!allottedDays(loc)) { skipped.push({ id: t.id, reason: 'Its location has no start / finish dates' }); continue; }
+    if (days > allottedDays(loc)) { skipped.push({ id: t.id, reason: `Needs ${days} days; the location has ${allottedDays(loc)}` }); continue; }
+    let s = Math.max(_day(loc.startDate), todayN);
+    leafPreds(t.id, tree).forEach(p => { s = Math.max(s, finishOf.get(p) + 1); });
+    const last = _day(loc.finishDate), n = needOf(t);
+    let got = null, why = null;
+    for (; s + days - 1 <= last; s++) { const f = fits(n, s, s + days - 1); if (f.ok) { got = s; break; } why = f; }
+    if (got == null) {
+      skipped.push({ id: t.id, reason: why ? `Not enough ${why.type} — needs ${why.need}/day, ${why.free} free before the location finishes` : `No room before the location finishes (${loc.finishDate})` });
+      continue;
+    }
+    book(t, got, got + days - 1); finishOf.set(t.id, got + days - 1);
+    scheduled.push({ id: t.id, start: _dIso(got), finish: _dIso(got + days - 1), days: N(t.planDays), hours: N(t.planHours), engineerId: t.engineerId || '' });
+  }
+  return { scheduled, skipped };
+}
