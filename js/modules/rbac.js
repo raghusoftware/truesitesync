@@ -49,6 +49,7 @@ export const ACCESS_MODULES = [
   { id: 'inspectView', label: 'Inspections & Checklists (quality, safety, hold points)', group: 'Project' },
   { id: 'inspectApproveAction', label: 'Approve / Reject Inspections', group: 'Project' },
   { id: 'siteActionsView', label: 'Instructions & Actions (site instructions, minutes, action tracker)', group: 'Project' },
+  { id: 'photosView', label: 'Site Photos & QR (gallery, markup, QR stickers, scan)', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -329,6 +330,12 @@ export function initRBAC() {
   if (!state.rbacFlags.siteActionsGrantV1) {
     Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('siteActionsView')) r.permissions.push('siteActionsView'); });
     state.rbacFlags.siteActionsGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Site Photos & QR — every role that opens projects can see photos and scan stickers.
+  if (!state.rbacFlags.photosGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('photosView')) r.permissions.push('photosView'); });
+    state.rbacFlags.photosGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

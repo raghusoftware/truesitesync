@@ -1479,6 +1479,7 @@ export function switchView(viewId) {
   if (viewId === 'receivingView') window.renderReceiving?.();
   if (viewId === 'inspectView') window.renderInspections?.();
   if (viewId === 'siteActionsView') window.renderSiteActions?.();
+  if (viewId === 'photosView') window.renderFieldMedia?.();
   if (viewId === 'vendorInsightView') window.renderVendorInsight?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
