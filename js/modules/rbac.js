@@ -53,6 +53,7 @@ export const ACCESS_MODULES = [
   { id: 'docControlView', label: 'Document Control (drawing register, revisions, RFIs, submittals, transmittals, handover)', group: 'Project' },
   { id: 'costCtrlView', label: 'Budget & Cost (project budget, cost codes, budget vs actual vs committed, cost to complete)', group: 'Project' },
   { id: 'budgetApproveAction', label: 'Approve Project Budgets', group: 'Project' },
+  { id: 'variationsView', label: 'Variations & Claims (VO, change orders, extra items, claims, escalation, deposits)', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -355,6 +356,14 @@ export function initRBAC() {
       if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
     });
     state.rbacFlags.costCtrlGrantV1 = true;
+    _rolesChanged = true;
+  }
+  if (!state.rbacFlags.variationsGrantV1) {
+    ['Project Manager', 'Accountant', 'Quantity Surveyor', 'Billing Engineer'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('variationsView')) r.permissions.push('variationsView');
+    });
+    state.rbacFlags.variationsGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A
