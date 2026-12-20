@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.3';
+import * as SC from './shellCalc.js?v=1.0.4';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -195,6 +195,7 @@ function quickActions() {
     { icon: '🤝', title: 'Add New Client', desc: 'Add a client to put projects under', run: () => window.openClientModal?.(), view: 'projectsHome' },
     { icon: '📝', title: 'Daily Progress', desc: "Record today's site work", run: () => withProject(() => { go('executionView'); window._eodMode?.('progress'); }), view: 'executionView' },
     { icon: '🚚', title: 'Material Received', desc: 'Log a delivery (GRN) against a project', run: () => withProject(() => { go('inventoryView'); window._openInvSection?.('grn'); }), view: 'inventoryView' },
+    { icon: '📨', title: 'Material Request', desc: 'Ask the buyer for materials for a project', run: () => withProject(() => { window._prOpen?.(state.currentProjectId); setTimeout(() => window._prMrForm?.(), 60); }), view: 'procurementView' },
     { icon: '👷', title: 'Labour Attendance', desc: 'Mark present / absent / half day / OT', run: () => withProject(() => { go('labourView'); window._openLabourSection?.('markAtt'); }), view: 'labourView' },
     { icon: '🪪', title: 'Staff Check-in', desc: 'Check in / out with face + location', run: () => go('staffAttView'), view: 'staffAttView' },
     { icon: '👛', title: 'Petty Cash', desc: 'Add a site cash entry', run: () => go('pettyCashView'), view: 'pettyCashView' },
@@ -300,6 +301,8 @@ export function renderWorkspace() {
       { icon: '📒', label: 'Udhaar Book', view: 'creditBookView', when: () => shop },
     ]],
     ['Purchase', [
+      // Material Request → RFQ → quotes → comparative statement → approval → PO (procurement.js)
+      { icon: '📨', label: 'Requests & RFQs', view: 'procurementView', when: () => !shop, run: () => window._prOpen?.('') },
       { icon: '🛒', label: 'Purchase Bills', view: 'purchaseBillsView' },
       // Business-level store management: every store, with a store picker in each form.
       { icon: '🏬', label: 'Central Store', view: 'inventoryView', when: () => !shop, run: () => window._openCentralStore?.() },
@@ -368,6 +371,8 @@ const PROJECT_TILES = [
   { icon: '🦺', label: 'Quality & Safety', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('qs'); } },
   // Inside a project the project's own store is used — no store picker (see ui.js _invLockedStore).
   { icon: '📦', label: 'Manage Materials', view: 'inventoryView', run: () => { window._invOpenFrom?.('project'); go('inventoryView'); } },
+  // Site asks for materials; buyers take it through RFQ, comparison and approval to a PO (procurement.js).
+  { icon: '📨', label: 'Material Request', view: 'procurementView', run: () => window._prOpen?.(state.currentProjectId), count: (pid) => (state.materialRequests || []).filter(m => m.projectId === pid && m.status === 'submitted').length },
   { icon: '🚜', label: 'Equipment Usage', view: 'equipmentView' },
   { icon: '💸', label: 'Payments', view: 'paymentsHubView' },
   // Issue, Change & Delay register + meetings (delayLog.js) — the Issues screen's second area.
@@ -667,6 +672,7 @@ export function closeSection() {
   if (v === 'issuesView' && window._dlBack?.()) return true;
   if (v === 'reportsView' && window._rptBack?.()) return true;
   if (v === 'staffAttView' && window._stfBack?.()) return true;
+  if (v === 'procurementView' && window._prBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
 }

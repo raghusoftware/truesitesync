@@ -131,7 +131,10 @@ const STORAGE_KEYS = {
   workerTasks: 'mes_worker_tasks',
   // Issue, Change & Delay register + meetings (delayLog.js)
   delayItems: 'mes_delay_items',
-  meetings: 'mes_meetings'
+  meetings: 'mes_meetings',
+  // Purchasing: Material Request → RFQ → quotes → approval → PO (procurement.js)
+  materialRequests: 'mes_material_requests',
+  rfqs: 'mes_rfqs'
 };
 
 // Register keys so sync engine can map state key → localStorage key
@@ -345,6 +348,8 @@ export const state = {
   workerTasks: load(STORAGE_KEYS.workerTasks, []),
   delayItems: load(STORAGE_KEYS.delayItems, []),
   meetings: load(STORAGE_KEYS.meetings, []),
+  materialRequests: load(STORAGE_KEYS.materialRequests, []),
+  rfqs: load(STORAGE_KEYS.rfqs, []),
 
   currentProjectId: null,
   currentSheetId: null,
@@ -912,6 +917,8 @@ function _renderForKeys(keys) {
     workerTasks: ['_wpRefresh'],
     delayItems: ['renderIssues'],
     meetings: ['renderIssues'],
+    materialRequests: ['_prRefresh', 'renderProjectHome'],
+    rfqs: ['_prRefresh'],
     toolRegister: ['renderToolsModule'],
     toolIssues: ['renderToolsModule'],
     currencySettings: ['hideRestrictedSidebar'],

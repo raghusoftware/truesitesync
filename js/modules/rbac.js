@@ -40,6 +40,9 @@ export const ACCESS_MODULES = [
   { id: 'saleFixedAssetsView', label: 'Sale Fixed Assets', group: 'Sale' },
   { id: 'purchaseBillsView', label: 'Purchase Bills', group: 'Purchase' },
   { id: 'purchaseOrderView', label: 'Purchase Orders', group: 'Purchase' },
+  // Purchasing (procurement.js): raise material requests; RFQs / quotes need Purchase Orders too.
+  { id: 'procurementView', label: 'Material Requests & RFQs', group: 'Purchase' },
+  { id: 'procurementApproveAction', label: 'Approve Purchases', group: 'Purchase' },
   { id: 'purchaseReturnView', label: 'Purchase Returns', group: 'Purchase' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
@@ -110,16 +113,16 @@ const DEFAULT_ROLES = {
     'projectDashboard', 'reportsView',
     'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'estimatesView', 'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView',
     'purchaseBillsView', 'purchaseOrderView', 'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView',
-    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView',
+    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView', 'procurementView',
   ]},
   'Project Manager': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView', 'procurementView', 'procurementApproveAction',
   ]},
   'Site Supervisor': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView', 'procurementView',
   ]},
   Engineer: { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView', 'procurementView',
   ]},
 };
 
@@ -277,6 +280,17 @@ export function initRBAC() {
       }
     });
     state.rbacFlags.paymentsMoveGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Purchasing (Material Requests & RFQs) — every default site / office role can raise
+  // material requests; Project Managers may also approve purchases. Admins can change it later.
+  if (!state.rbacFlags.procurementGrantV1) {
+    const grant = { 'Project Manager': ['procurementView', 'procurementApproveAction'], 'Site Supervisor': ['procurementView'], Engineer: ['procurementView'], Accountant: ['procurementView'] };
+    Object.entries(grant).forEach(([rn, ids]) => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
+    });
+    state.rbacFlags.procurementGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A
