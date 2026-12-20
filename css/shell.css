@@ -3569,3 +3569,23 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .cr-us td { background: #f0fdfa; font-weight: 600; }
 .cr-diff { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; } .cr-diff li { padding: 2px 0; overflow-wrap: anywhere; }
 .cr-added { color: #15803d; } .cr-removed { color: #b91c1c; } .cr-changed { color: #b45309; }
+
+/* ── Quality & Safety (qsDesk.js) ───────────────────────────────────────── */
+.qs-pr { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr .9fr; gap: 6px; margin-bottom: 6px; }
+.qs-pr input { min-height: 44px; min-width: 0; }
+.qs-ph { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 8px; object-fit: cover; }
+.qs-ppe { display: grid; gap: 10px; }
+.qs-pw { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
+.qs-pi { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.qs-pi label { display: grid; gap: 2px; }
+.qs-pi select, .qs-pw input { min-height: 44px; min-width: 0; width: 100%; }
+.qs-jh, .qs-js { display: grid; grid-template-columns: 1.4fr 1.4fr .6fr .6fr 2fr .6fr .6fr; gap: 6px; }
+.qs-js { margin-bottom: 6px; }
+.qs-js input, .qs-js select { min-height: 44px; min-width: 0; }
+@media (max-width: 640px) {
+  .qs-pr { grid-template-columns: 1fr 1fr; }
+  .qs-pr .qs-pn { grid-column: 1 / -1; }
+  .qs-jh { display: none; }
+  .qs-js { grid-template-columns: repeat(4, 1fr); padding: 8px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; }
+  .qs-js .qsJs, .qs-js .qsJh, .qs-js .qsJc { grid-column: 1 / -1; }
+}

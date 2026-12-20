@@ -36,6 +36,8 @@ export const ACCESS_MODULES = [
   { id: 'deliveryChallanView', label: 'Delivery Challans', group: 'Sale' },
   { id: 'estimatesView', label: 'Estimates', group: 'Sale' },
   { id: 'crmView', label: 'Leads & Tenders (leads, follow-ups, tenders, quote revisions, contracts)', group: 'Sale' },
+  { id: 'qsView', label: 'Quality & Safety (tests, CAPA, permits, toolbox talks, PPE, JSA, audits)', group: 'Project' },
+  { id: 'complianceView', label: 'Compliance register (licences, policies, certificates expiry)', group: 'Business' },
   { id: 'saleReturnView', label: 'Sale Returns', group: 'Sale' },
   { id: 'otherIncomeView', label: 'Other Income', group: 'Sale' },
   { id: 'saleFixedAssetsView', label: 'Sale Fixed Assets', group: 'Sale' },
@@ -403,6 +405,16 @@ export function initRBAC() {
   if (!state.rbacFlags.crmGrantV1) {
     Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('estimatesView') && !r.permissions.includes('crmView')) r.permissions.push('crmView'); });
     state.rbacFlags.crmGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Quality & Safety for roles with Inspections; Compliance for roles with Payroll & HR or Maintenance.
+  if (!state.rbacFlags.qsGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => {
+      if (!r || !Array.isArray(r.permissions)) return;
+      if (r.permissions.includes('inspectView') && !r.permissions.includes('qsView')) r.permissions.push('qsView');
+      if ((r.permissions.includes('payrollView') || r.permissions.includes('machDeskView')) && !r.permissions.includes('complianceView')) r.permissions.push('complianceView');
+    });
+    state.rbacFlags.qsGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

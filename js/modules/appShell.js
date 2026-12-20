@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.17';
+import * as SC from './shellCalc.js?v=1.0.18';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -339,6 +339,7 @@ export function renderWorkspace() {
     ]],
     ['Machines', [
       { icon: '🛠️', label: 'Maintenance & Fleet', view: 'machDeskView', when: () => !shop },
+      { icon: '📜', label: 'Compliance', view: 'complianceView', when: () => !shop },
     ]],
     ['Tools', [
       { icon: '🧮', label: 'Engineer Tools', view: 'calcView' },
@@ -377,7 +378,8 @@ const PROJECT_TILES = [
   { icon: '📏', label: 'Sub Contractor', view: 'labourView', run: () => { go('labourView'); _direct.labourView = 'piecerate'; window._openLabourSection?.('piecerate'); } },
   // Concrete pour cards and QC / safety — their own screens of the End-of-Day hub (endOfDay.js).
   { icon: '🧱', label: 'Concrete', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('pour'); } },
-  { icon: '🦺', label: 'Quality & Safety', view: 'executionView', run: () => { go('executionView'); window._eodMode?.('qs'); } },
+  // Tests, CAPA, permits, toolbox talks, PPE, JSA, audits (qsDesk.js); older cube/NCR/incident records stay in Execution.
+  { icon: '🦺', label: 'Quality & Safety', view: 'qsView', count: (pid) => (state.capas || []).filter(c => c.projectId === pid && c.status !== 'Closed').length },
   { icon: '📋', label: 'Instructions & Actions', view: 'siteActionsView', count: (pid) => (state.siteInstructions || []).filter(i => i.projectId === pid && i.status === 'Issued' && !i.deleted).length },
   { icon: '📷', label: 'Site Photos & QR', view: 'photosView' },
   { icon: '📐', label: 'Document Control', view: 'docControlView', count: (pid) => (state.docRfis || []).filter(r => r.projectId === pid && r.status === 'Open' && !r.deleted).length },
@@ -692,6 +694,7 @@ export function closeSection() {
   if (v === 'machDeskView' && window._mdBack?.()) return true;
   if (v === 'invDeskView' && window._ivBack?.()) return true;
   if (v === 'crmView' && window._crBack?.()) return true;
+  if (v === 'qsView' && window._qsBack?.()) return true;
   if (v === 'procurementView' && window._prBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
