@@ -196,6 +196,7 @@ function _qrSources() {
     ['LOC', 'Locations', locs().map(l => ({ id: l.id, name: l.name, sub: l.startDate ? `${l.startDate} → ${l.finishDate || ''}` : '' }))],
     ['TASK', 'Tasks', arr('planActivities').filter(a => a.projectId === P && !a.parentId).map(a => ({ id: a.id, name: a.name, sub: locName(a.locationId) }))],
     ['DOC', 'Documents', docs.map(f => ({ id: f.id, name: f.name, sub: '' }))],
+    ['MAT', 'Materials (store bins)', (state.rawMaterials || []).filter(m => !m.deleted).map(m => ({ id: m.id, name: m.name, sub: m.barcode || m.unit || '' }))],
   ];
 }
 function _qrView() {
@@ -289,6 +290,9 @@ window._fmScanned = text => {
     if (!hit) { showToast('Document not found on this device', 'error'); return; }
     const [p, f] = hit; state.currentProjectId = p;
     show('📐 ' + f.name, row('Uploaded', String(f.uploadedAt || '').slice(0, 10)) + row('By', f.uploadedBy), 'Download', () => window._docDownload?.(f.id));
+  } else if (q.kind === 'MAT') {
+    if (!(state.rawMaterials || []).some(m => m.id === q.id)) { showToast('Material not found on this device', 'error'); return; }
+    window._ivShowMat?.(q.id);
   } else showToast(`${QR_KINDS[q.kind]} codes aren’t linked yet`, 'info');
 };
 

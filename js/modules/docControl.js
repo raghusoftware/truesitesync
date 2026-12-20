@@ -24,7 +24,7 @@ import {
 } from './docControlCalc.js?v=1.0.0';
 import { nextRef } from './delayLogCalc.js?v=1.0.0';
 import { uploadExecMedia, signedExecUrl, openExecMedia } from './execMedia.js';
-import { markupImage } from './fieldMedia.js?v=1.0.1';
+import { markupImage } from './fieldMedia.js?v=1.0.2';
 import { getCurrentUser } from './rbac.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
