@@ -9,7 +9,7 @@
 import { statementEntries, buildStatement } from './partyStatementCalc.js?v=1.0.0';
 import { planVsActual } from './sitePlanCalc.js?v=1.0.0';
 import { woProgress } from './workOrderCalc.js?v=1.0.0';
-import { monthSummary } from './staffAttendanceCalc.js?v=1.0.0';
+import { monthSummary } from './staffAttendanceCalc.js?v=1.0.1';
 
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const r2 = v => Math.round(N(v) * 100) / 100;

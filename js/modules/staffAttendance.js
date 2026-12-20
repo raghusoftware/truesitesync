@@ -30,7 +30,7 @@ import { checkPunch, deviceId } from './attendanceGuard.js?v=1.0.0';
 import {
   DEFAULTS, cfgOf, matchFace, staffSites, evalGeofence, decidePunch, dayFromPunches, boardStatus, STATUS_LABEL,
   FACE_LABEL, GEO_LABEL, monthSummary, approvalQueue, computeStaffPay, visibleStaffIds, canSeeTeam, canApprove, isOwnStaff, isoDay,
-} from './staffAttendanceCalc.js?v=1.0.0';
+} from './staffAttendanceCalc.js?v=1.0.1';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hm = iso => { if (!iso) return '—'; try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch { return '—'; } };
