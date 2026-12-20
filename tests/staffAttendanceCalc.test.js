@@ -97,7 +97,7 @@ test('approval queue: flagged punches and missed check-out', () => {
   assert.deepEqual(q.map(x => x.kind).sort(), ['flagged', 'missed_out']);
 });
 
-test('visibility: own card, supervisor site, team flag, admin', () => {
+test('visibility: engineers and supervisors see only their own; management sees all', () => {
   const staff = [
     { id: 's1', userId: 'auth-amit', siteIds: ['p1'] },
     { id: 's2', userId: 'auth-bina', siteIds: ['p2'] },
@@ -105,13 +105,14 @@ test('visibility: own card, supervisor site, team flag, admin', () => {
   ];
   const ctx = { isFull: false, projects };
   assert.deepEqual([...visibleStaffIds(staff, { id: 'ru-amit', supabaseId: 'auth-amit', role: 'Engineer' }, ctx)], ['s1']);
-  assert.deepEqual([...visibleStaffIds(staff, { id: 'ru-sup', supabaseId: 'auth-sup', role: 'Site Supervisor' }, ctx)].sort(), ['s1', 's3']);
+  // a supervisor on site p1 still sees only their own card (team views are for management)
+  assert.deepEqual([...visibleStaffIds(staff, { id: 'ru-sup', supabaseId: 'auth-sup', role: 'Site Supervisor' }, ctx)], ['s3']);
   assert.equal(visibleStaffIds(staff, { id: 'x', role: 'Accountant', can_view_team_attendance: true }, ctx), null);
   assert.equal(visibleStaffIds(staff, { id: 'x', role: 'Admin' }, { ...ctx, isFull: true }), null);
   const sup = { id: 'ru-sup', supabaseId: 'auth-sup', role: 'Site Supervisor' };
-  assert.equal(canApprove(staff[0], sup, ctx), true);
-  assert.equal(canApprove(staff[2], sup, ctx), false);   // not their own punches
-  assert.equal(canApprove(staff[1], sup, ctx), false);   // other site
+  assert.equal(canApprove(staff[0], sup, ctx), false);   // supervisors don't approve
+  assert.equal(canApprove(staff[0], { id: 'x', role: 'Accountant', can_view_team_attendance: true }, ctx), true);
+  assert.equal(canApprove(staff[0], { id: 'x', role: 'Admin' }, { ...ctx, isFull: true }), true);
   assert.equal(canApprove(staff[0], { id: 'ru-amit', supabaseId: 'auth-amit', role: 'Engineer' }, ctx), false);
 });
 

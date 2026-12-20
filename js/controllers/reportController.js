@@ -34,7 +34,9 @@ const _modeOk = id => typeof window.businessModeAllows !== 'function' || window.
 const _visibleCats = () => REPORT_CATEGORIES.filter(c => !HIDDEN_CATEGORY_IDS.includes(c.id) && _modeOk('cat:' + c.id));
 /** Reports of a category available in the active country (GSTR/TDS India-only,
  *  VAT 201 GCC/UK/International — see COUNTRY_ONLY in countryRules.js) and business type. */
-const _reportsOf = c => c.reports.filter(r => (typeof window.countryAllows !== 'function' || window.countryAllows(r.id)) && _modeOk(r.id));
+// Staff Attendance (Monthly) is for management only (owner / admin / "View & Approve Team Staff Attendance").
+const _mgmtOk = id => id !== 'staff_attendance_monthly' || !window._stfVisibleStaffIds || window._stfVisibleStaffIds() === null;
+const _reportsOf = c => c.reports.filter(r => (typeof window.countryAllows !== 'function' || window.countryAllows(r.id)) && _modeOk(r.id) && _mgmtOk(r.id));
 
 let _currentCategoryId = null;
 let _currentReportId = null;
@@ -242,7 +244,10 @@ export function runReport(reportId, params = {}) {
   if (reportId === 'cash_flow_forecast') { _renderFinancePanel('cashflow'); return; }
 
   // Execute query (newer modules' reports come from reportsExtra.js)
-  if (reportId === 'staff_attendance_monthly') params = { ...params, staffVisible: window._stfVisibleStaffIds?.() || null };
+  if (reportId === 'staff_attendance_monthly') {
+    if (!_mgmtOk(reportId)) { window.showToast?.('Staff Attendance reports are for management only', 'error'); return; }
+    params = { ...params, staffVisible: null };
+  }
   const result = extraReport(reportId, state, params) || engine.generateReport(reportId, params);
 
   const container = document.getElementById('reportsDashContent');

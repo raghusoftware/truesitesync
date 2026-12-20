@@ -221,24 +221,18 @@ export function canSeeTeam(user, isFull) {
   if (isFull) return true;
   return !!(user.can_view_team_attendance || user.canViewTeamAttendance);
 }
-export const isSupervisor = role => /supervisor/i.test(String(role || ''));
 /** Is this staff card the signed-in person's own? */
 export const isOwnStaff = (s, user) => !!s && !!user && ((!!s.userId && (s.userId === user.supabaseId || s.userId === user.uid || s.userId === user.id)) || (!!s.userEmail && !!user.email && s.userEmail.toLowerCase() === String(user.email).toLowerCase()));
-/** Sites (project ids) a supervisor is on: project.teamMembers holds Users & Roles ids. */
-export const supervisorSites = (user, projects) => new Set((projects || []).filter(p => Array.isArray(p.teamMembers) && user && p.teamMembers.includes(user.id)).map(p => p.id));
 /**
- * Staff ids this user may see. Returns null when they may see everyone.
- * Supervisor: staff assigned to any of their sites; everyone else: only their own card.
+ * Staff ids this user may see. Returns null when they may see everyone (management).
+ * Everyone else — engineers, supervisors, any staff — sees only their own card. Team board,
+ * approvals and the monthly summary are for management only.
  */
-export function visibleStaffIds(staffList, user, { isFull = false, projects = [] } = {}) {
+export function visibleStaffIds(staffList, user, { isFull = false } = {}) {
   if (canSeeTeam(user, isFull)) return null;
-  const sites = isSupervisor(user.role) ? supervisorSites(user, projects) : new Set();
-  return new Set((staffList || []).filter(s => isOwnStaff(s, user) || staffSites(s, projects).some(x => sites.has(x.id)) || (s.projectId && sites.has(s.projectId))).map(s => s.id));
+  return new Set((staffList || []).filter(s => isOwnStaff(s, user)).map(s => s.id));
 }
-/** May approve / reject: full access, the team flag, or a supervisor for staff on their sites. */
+/** May approve / reject: owner / admin, or a user given "View & Approve Team Staff Attendance". */
 export function canApprove(staff, user, ctx = {}) {
-  if (canSeeTeam(user, ctx.isFull)) return !!(user == null || ctx.isFull || user.can_view_team_attendance || user.canViewTeamAttendance);
-  if (!isSupervisor(user && user.role)) return false;
-  const ids = visibleStaffIds([staff], user, ctx);
-  return !!ids && ids.has(staff.id) && !isOwnStaff(staff, user);
+  return canSeeTeam(user, ctx.isFull) && !!(user == null || ctx.isFull || user.can_view_team_attendance || user.canViewTeamAttendance);
 }
