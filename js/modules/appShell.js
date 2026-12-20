@@ -364,7 +364,9 @@ const PROJECT_TILES = [
   { icon: '📦', label: 'Manage Materials', view: 'inventoryView', run: () => { window._invOpenFrom?.('project'); go('inventoryView'); } },
   { icon: '🚜', label: 'Equipment Usage', view: 'equipmentView' },
   { icon: '💸', label: 'Payments', view: 'paymentsHubView' },
-  { icon: '⚠️', label: 'Issues & Snags', view: 'issuesView', count: (pid) => (state.issues || []).filter(i => i.projectId === pid && !['Solved', 'Closed', 'Resolved'].includes(i.status)).length },
+  { icon: '⚠️', label: 'Issues & Snags', view: 'issuesView', run: () => { window._isSetArea?.('snags'); go('issuesView'); }, count: (pid) => (state.issues || []).filter(i => i.projectId === pid && !['Solved', 'Closed', 'Resolved'].includes(i.status)).length },
+  // Issue, Change & Delay register + meetings (delayLog.js) — the Issues screen's second area.
+  { icon: '⏱️', label: 'Delays & Changes', view: 'issuesView', run: () => { window._isSetArea?.('delays'); go('issuesView'); window._dlOpen?.(); }, count: (pid) => (state.delayItems || []).filter(i => i.projectId === pid && i.status !== 'Closed').length },
   { icon: '📐', label: 'Measurement', view: 'measurementListView' },
   { icon: '🧾', label: 'RA Bills / Abstracts', view: 'abstractsView' },
   { icon: '🗓️', label: 'Planning', view: 'execEngineView' },
@@ -656,6 +658,7 @@ export function closeSection() {
   if (v === 'partiesLedgerView' && window._partyDrillOpen?.()) { window._partyDrill(null); return true; }
   if (v === 'calcView' && window._calcIsOpen?.()) { window._calcClose?.(); return true; }
   if (v === 'scheduleBuilderView' && window._spBack?.()) return true;
+  if (v === 'issuesView' && window._dlBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;
 }

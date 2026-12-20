@@ -139,6 +139,11 @@ function _progressTab(s) {
 
   // Planned work (sitePlan.js): Plan vs Actual for each activity scheduled on this day.
   const plan = window.spDayStep?.(_date, lock);
+  // Issues, changes & delays raised on this day (delayLog.js) — a register of its own, so it stays open after submit.
+  const dls = (state.delayItems || []).filter(x => x.projectId === state.currentProjectId && x.date === _date);
+  const delays = (dls.length ? `<ul class="eod-list">${dls.map(x => `<li role="button" tabindex="0" onclick="window._dlFromDay('${x.id}')" onkeydown="if(event.key==='Enter')this.click()"><div class="eod-li-main"><b>${esc(x.refNo)} · ${esc(x.title)}</b><small>${esc(x.type)} · ${esc(x.reasonCat || '')}${x.initiator ? ' · by ' + esc(x.initiator) : ''}</small></div><div class="eod-li-r"><span class="eod-tag">${esc(x.status || 'Open')}</span></div></li>`).join('')}</ul>`
+      : '<p class="eod-hint" style="margin:0 0 10px">Record a delay, client change, site issue or extra work — with why and who caused it — so it can go to the next meeting.</p>')
+    + `<button type="button" class="eod-btn wide ghost" onclick="window._dlNew?.({ date: '${_date}' })">⚠ Log issue / change / delay</button>`;
   let n = 0;
   const steps = [
     _step(++n, w.headcount > 0, 'Labour', w.headcount ? `${w.headcount} on site · synced from attendance` : 'Waiting for attendance', labour),
@@ -148,6 +153,7 @@ function _progressTab(s) {
     _step(++n, r.equipment.length > 0, 'Equipment', r.equipment.length ? `${r.equipment.length} machine${r.equipment.length === 1 ? '' : 's'}${r.equipHours ? ` · ${fq(r.equipHours)} h` : ''} · from Equipment logs` : 'Optional', equip),
     _step(++n, !!(d?.weather || d?.workDone || d?.hindrance), 'Site weather & remarks', d?.weather || 'Optional', notes,
       d ? `<button type="button" class="eod-link" onclick="window._exDprForm('${d.id}')">Full DPR</button>` : ''),
+    _step(++n, dls.length > 0, 'Issues, changes & delays', dls.length ? `${dls.length} raised today` : 'Optional', delays),
   ].join('');
 
   const foot = lock

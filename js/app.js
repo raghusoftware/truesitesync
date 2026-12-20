@@ -70,8 +70,8 @@ import { exportSaleInvoicePDF, printSaleInvoice, shareSaleInvoice, exportSalesLe
 import { renderPettyCash } from './modules/pettyCash.js?v=1.3.0';
 import { renderNotifications } from './modules/notifications.js?v=1.1.0';
 import { initPush } from './modules/push.js?v=1.1.0';
-import { renderIssues } from './modules/issues.js?v=1.3.24';
-import { renderExecution } from './modules/execution.js?v=1.6.128';
+import { renderIssues } from './modules/issues.js?v=1.3.25';
+import { renderExecution } from './modules/execution.js?v=1.6.129';
 import './modules/chat.js?v=1.1.1';
 import './modules/projectReport.js?v=1.3.37';
 import './modules/financeReports.js?v=1.3.41';
@@ -83,7 +83,7 @@ import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
 import './modules/labourHome.js?v=1.0.5';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.23';
+import './modules/appShell.js?v=1.0.24';
 import './modules/wps.js?v=1.0.2';
 import './modules/ipc.js?v=1.0.2';
 import './modules/guarantees.js?v=1.0.3';
@@ -98,7 +98,7 @@ import { createNewEstimate, closeEstimateEditor, addEstimateRow, saveEstimate, r
 import './modules/estimateFlow.js?v=1.0.4';
 import './modules/estimation.js?v=1.0.6';
 import './modules/executionEngine.js?v=1.6.91';
-import './modules/scheduleBuilder.js?v=1.6.91';
+import './modules/scheduleBuilder.js?v=1.6.92';
 import { renderClientHub, openClientModal, saveClient, renderClientTable, editClient, deleteClient } from './modules/clientHub.js?v=1.6.61';
 import { loadCompanyProfile, saveCompanyProfile, handleLogoUpload, removeCompanyLogo, updateProfilePreview } from './modules/companyProfile.js';
 import { openItemModal, renderItemMasterTable, editItem, renderRawMaterialTable, editRawMaterial, deleteRawMaterial } from './modules/masterData.js';

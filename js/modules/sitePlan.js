@@ -195,7 +195,7 @@ function _locView(l) {
         <small>${N(a.qty) ? `${fq(a.qty)} ${esc(a.unit || '')} · ` : ''}${_resSummary(a)}</small>
         ${isScheduled(a) ? `<small>🗓 ${nice(a.schedule.start)} → ${nice(a.schedule.finish)} · 👷 ${esc(userName(a.schedule.engineerId) || '—')}</small>` : ''}</div>
       <div class="sp-chips">${_who(a)}</div>
-      <div class="sp-card-a"><button type="button" class="sp-btn ghost" onclick="window._spActForm('${l.id}','${a.id}')">Edit</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">${isScheduled(a) ? 'Reschedule' : 'Schedule'}</button><button type="button" class="sp-btn ghost danger" aria-label="Delete activity" onclick="window._spActDel('${a.id}')">🗑</button></div>
+      <div class="sp-card-a"><button type="button" class="sp-btn ghost" onclick="window._spActForm('${l.id}','${a.id}')">Edit</button><button type="button" class="sp-btn ghost" onclick="window._spSchedule('${a.id}')">${isScheduled(a) ? 'Reschedule' : 'Schedule'}</button><button type="button" class="sp-btn ghost" onclick="window._spDelay('${a.id}')">⚠ Issue / delay</button><button type="button" class="sp-btn ghost danger" aria-label="Delete activity" onclick="window._spActDel('${a.id}')">🗑</button></div>
     </article>`).join('')}</div></section>`).join('') : '<div class="sp-empty"><b>No activities yet</b><span>Add Construction, Fabrication, Painting or Tile Work items — or a trade of your own.</span></div>'}`;
 }
 const _resSummary = a => [
@@ -366,6 +366,12 @@ window.spDayStep = function (date, locked) {
   return { count: list.length, done, body: body + `<button type="button" class="eod-btn wide ghost" onclick="window.switchView('scheduleBuilderView')">Open Scheduling</button>`, locked };
 };
 
+/** Log an issue, change or delay for this activity (delayLog.js), project / location / activity filled in. */
+window._spDelay = function (id, date) {
+  const a = actById(id); if (!a) return;
+  window._dlNew?.({ locationId: a.locationId, activityId: a.id, date: date || today() });
+};
+
 let _actCtx = null;   // { id, date }
 window._spActual = function (id, date) {
   const a = actById(id); if (!a) return;
@@ -380,7 +386,8 @@ window._spActual = function (id, date) {
     : `<div class="sp-flag"><b>No Work Order item linked for ${esc(gangName(a.assignee.gangId))}.</b><span>This work is saved here and flagged; it reaches their Daily Log once the activity is linked to a Work Order item.</span>
         <button type="button" class="sp-btn sm" onclick="window.closeFormModal();window._spPrepWo('${a.assignee.gangId}')">Prepare Work Order</button></div>`;
   openFormModal(`${esc(a.name)} · ${nice(date)}`, `<div class="sp-form">${_datalists()}
-    <p class="sp-note">📍 ${esc(locById(a.locationId)?.name || '—')}${isScheduled(a) ? ` · plan ${nice(a.schedule.start)} → ${nice(a.schedule.finish)} (${durationLabel(a.schedule.days, a.schedule.hours)})` : ' · not scheduled'}</p>
+    <p class="sp-note">📍 ${esc(locById(a.locationId)?.name || '—')}${isScheduled(a) ? ` · plan ${nice(a.schedule.start)} → ${nice(a.schedule.finish)} (${durationLabel(a.schedule.days, a.schedule.hours)})` : ' · not scheduled'}
+      <button type="button" class="sp-inl" onclick="window.closeFormModal();window._spDelay('${a.id}','${date}')">⚠ Report issue / delay</button></p>
     ${subNote}
     <div id="spPva"></div>
     <div class="sp-2"><label class="sp-f">Quantity done today${a.unit ? ` (${esc(a.unit)})` : ''}<input id="spAQty" type="number" inputmode="decimal" min="0" step="any" value="${esc(t.qty ?? '')}" oninput="window._spActRecalc()"></label>

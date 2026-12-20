@@ -14,6 +14,7 @@ import { state, saveAllData } from './state.js';
 import { showToast } from './utils.js';
 import { getCurrentUser } from './rbac.js';
 import { uploadExecMedia, signedExecUrl, removeExecMedia } from './execMedia.js';
+import './delayLog.js?v=1.0.0';
 
 export const ISSUE_CATEGORIES = ['Client', 'Communication', 'Compliance', 'Design', 'Environmental', 'Financial', 'Management', 'Operational', 'Quality', 'Request for Information', 'Safety', 'Supply', 'Technical', 'Other'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
@@ -104,12 +105,30 @@ export function renderIssues() {
       <p style="font-size:13px;">Issues are tracked per project.</p></div>`;
     return;
   }
-  if (_section === 'pending') return _renderList(root, 'Pending');
-  if (_section === 'delayed') return _renderList(root, 'Delayed');
-  if (_section === 'solved') return _renderList(root, 'Solved');
-  return _renderDashboard(root);
+  if (_area === 'delays') {
+    root.innerHTML = `${_areaSwitch()}<div id="dlRoot"></div>`;
+    window.renderDelayLog?.(document.getElementById('dlRoot'));
+    return;
+  }
+  if (_section === 'pending') _renderList(root, 'Pending');
+  else if (_section === 'delayed') _renderList(root, 'Delayed');
+  else if (_section === 'solved') _renderList(root, 'Solved');
+  else _renderDashboard(root);
+  root.insertAdjacentHTML('afterbegin', _areaSwitch());
 }
 window._isOpen = function (section) { _section = section; renderIssues(); };
+
+// Two areas on this screen: snags (below) and Delays & Changes (delayLog.js).
+let _area = 'snags';
+window._isArea = a => { _area = a; renderIssues(); };
+window._isAreaNow = () => _area;
+window._isSetArea = a => { _area = a; };
+/** Open Issues straight on Delays & Changes (Project Home tile). */
+window._dlOpen = () => { _area = 'delays'; renderIssues(); };
+function _areaSwitch() {
+  const b = (k, l) => `<button type="button" role="tab" aria-selected="${_area === k}" class="is-area${_area === k ? ' on' : ''}" onclick="window._isArea('${k}')">${l}</button>`;
+  return `<div class="is-areas" role="tablist">${b('snags', '🚩 Snags')}${b('delays', '⏱ Delays &amp; Changes')}</div>`;
+}
 
 function _toolbar() {
   return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
