@@ -36,7 +36,10 @@ function persist() {
 }
 
 /** Tap P / A / H — saves straight away. */
+const _locked = (labourId) => { const m = window._payLocked?.(labourId, _date); if (m) window.showToast?.(m, 'error'); return !!m; };
+
 function mark(labourId, status) {
+  if (_locked(labourId)) return;
   const logs = state.attendanceLogs || (state.attendanceLogs = []);
   const r = LC.markDay(logs, { labourId, date: _date, siteId: state.currentProjectId || 'site', status });
   if (r.remove) keepOnly('attendanceLogs', a => a !== r.remove);
@@ -45,6 +48,7 @@ function mark(labourId, status) {
 }
 
 function setOT(labourId, hours) {
+  if (_locked(labourId)) return;
   const logs = state.attendanceLogs || (state.attendanceLogs = []);
   LC.markDay(logs, { labourId, date: _date, siteId: state.currentProjectId || 'site', ot: hours });
   persist();
@@ -95,14 +99,16 @@ function markAll(status) {
   const ws = filtered();
   if (!ws.length) return;
   const logs = state.attendanceLogs || (state.attendanceLogs = []);
+  let skipped = 0;
   ws.forEach(w => {
+    if (window._payLocked?.(w.id, _date)) { skipped++; return; }
     const ex = LC.dayLog(logs, w.id, _date);
     if (ex && ex.status === status) return;
     LC.markDay(logs, { labourId: w.id, date: _date, siteId: state.currentProjectId || 'site', status });
   });
   persist();
   renderLabourHome();
-  window.showToast?.(`Marked ${ws.length} as ${LC.STATUS_LABEL[status]}`, 'success');
+  window.showToast?.(`Marked ${ws.length - skipped} as ${LC.STATUS_LABEL[status]}${skipped ? ` · ${skipped} skipped (payroll approved)` : ''}`, skipped ? 'warning' : 'success');
 }
 
 function optionsSheet() {

@@ -55,6 +55,8 @@ export const ACCESS_MODULES = [
   { id: 'budgetApproveAction', label: 'Approve Project Budgets', group: 'Project' },
   { id: 'variationsView', label: 'Variations & Claims (VO, change orders, extra items, claims, escalation, deposits)', group: 'Project' },
   { id: 'acctDeskView', label: 'Accounts Desk (projects P&L, payables ageing, bank reconciliation, GSTR-2B match, Tally export)', group: 'Finance' },
+  { id: 'payrollView', label: 'Payroll & HR (payroll runs, payslips, leave, statutory registers)', group: 'Finance' },
+  { id: 'payrollApproveAction', label: 'Approve Payroll & Leave', group: 'Finance' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -371,6 +373,15 @@ export function initRBAC() {
   if (!state.rbacFlags.acctDeskGrantV1) {
     Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('accountsManagerView') && !r.permissions.includes('acctDeskView')) r.permissions.push('acctDeskView'); });
     state.rbacFlags.acctDeskGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Payroll & HR — accountants and project managers prepare payroll; approval stays with admins.
+  if (!state.rbacFlags.payrollGrantV1) {
+    ['Accountant', 'Project Manager'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('payrollView')) r.permissions.push('payrollView');
+    });
+    state.rbacFlags.payrollGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A

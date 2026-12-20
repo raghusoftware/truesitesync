@@ -95,7 +95,7 @@ const WORKSPACE_VIEWS = new Set([
   'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'deliveryChallanView', 'estimatesView', 'estimationView',
   'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView', 'purchaseBillsView', 'purchaseOrderView',
   'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView', 'vendorView', 'partiesLedgerView',
-  'accountsManagerView', 'cashFlowView', 'costProfitView', 'acctDeskView', 'creditBookView', 'calcView', 'staffAttView', 'procurementView', 'receivingView', 'vendorInsightView',
+  'accountsManagerView', 'cashFlowView', 'costProfitView', 'acctDeskView', 'payrollView', 'creditBookView', 'calcView', 'staffAttView', 'procurementView', 'receivingView', 'vendorInsightView',
 ]);
 const MASTER_VIEWS = new Set([
   'masterView', 'systemHubView', 'itemsMasterView', 'masterData', 'planBillingView', 'settingsView', 'recycleBinView',
@@ -126,7 +126,7 @@ export const VIEW_TITLES = {
   vendorView: 'Vendor Purchase', partiesLedgerView: 'Party', accountsManagerView: 'Bank & Cash', cashFlowView: 'Cash Flow',
   costProfitView: 'Cost & Profit', creditBookView: 'Udhaar Book', itemsMasterView: 'Materials & Items', masterData: 'Team & Roles',
   planBillingView: 'Subscription', settingsView: 'Settings', recycleBinView: 'Recycle Bin', superAdminView: 'Admin Panel',
-  calcView: 'Engineer Tools', procurementView: 'Purchasing', receivingView: 'Receiving & Returns', inspectView: 'Inspections & Checklists', photosView: 'Site Photos & QR', docControlView: 'Document Control', costCtrlView: 'Budget & Cost', variationsView: 'Variations & Claims', acctDeskView: 'Accounts Desk', siteActionsView: 'Instructions & Actions', vendorInsightView: 'Rates & Suppliers',
+  calcView: 'Engineer Tools', payrollView: 'Payroll & HR', procurementView: 'Purchasing', receivingView: 'Receiving & Returns', inspectView: 'Inspections & Checklists', photosView: 'Site Photos & QR', docControlView: 'Document Control', costCtrlView: 'Budget & Cost', variationsView: 'Variations & Claims', acctDeskView: 'Accounts Desk', siteActionsView: 'Instructions & Actions', vendorInsightView: 'Rates & Suppliers',
 };
 
 export function viewTitle(viewId) {

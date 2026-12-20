@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.13';
+import * as SC from './shellCalc.js?v=1.0.14';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -333,6 +333,7 @@ export function renderWorkspace() {
     // Staff Attendance (staffAttendance.js): salaried staff check in / out with face + GPS — business-wide.
     ['People', [
       { icon: '🪪', label: 'Staff Attendance', view: 'staffAttView', when: () => !shop },
+      { icon: '💼', label: 'Payroll & HR', view: 'payrollView', when: () => !shop },
     ]],
     ['Tools', [
       { icon: '🧮', label: 'Engineer Tools', view: 'calcView' },
@@ -682,6 +683,7 @@ export function closeSection() {
   if (v === 'issuesView' && window._dlBack?.()) return true;
   if (v === 'reportsView' && window._rptBack?.()) return true;
   if (v === 'staffAttView' && window._stfBack?.()) return true;
+  if (v === 'payrollView' && window._pyBack?.()) return true;
   if (v === 'procurementView' && window._prBack?.()) return true;
   if (v === 'paymentsHubView' && window._pmtIsForm?.()) { window._pmtShowList?.(); renderAppBar(v); return true; }
   return false;

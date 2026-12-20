@@ -3507,3 +3507,30 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .ad-line b.neg, .cc-entry b.neg { color: #b91c1c; } .ad-line b.pos { color: #15803d; }
 .ad-gst td { white-space: normal; }
 .cc-prow input { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 8px; text-align: right; width: 150px; }
+
+/* ── Payroll & HR (payroll.js) ─────────────────────────────────────────── */
+.py-run { display: block; width: 100%; text-align: left; cursor: pointer; }
+.py-run small, .py-w small, .py-leave small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
+.py-run-n { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: #64748b; }
+.py-run-n b { color: #0f172a; font-variant-numeric: tabular-nums; }
+.py-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; }
+.py-h h3 { font-size: 17px; font-weight: 800; color: #0f172a; margin: 0; }
+.py-h3 { font-size: 14px; font-weight: 800; color: #0f172a; margin: 16px 0 6px; }
+.py-tbl td { vertical-align: top; }
+.py-sub { display: block; font-size: 10.5px; color: #94a3b8; font-weight: 600; }
+.py-in { width: 84px; min-height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 6px; text-align: right; font-size: 13px; }
+.py-log { font-size: 12px; color: #64748b; padding: 3px 0; border-top: 1px dashed #e2e8f0; }
+.py-slip, .py-reg { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #f1f5f9; }
+.py-slip small, .py-reg small { display: block; color: #64748b; font-size: 12px; }
+.py-reg { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; flex-wrap: wrap; }
+.py-reg .pr-actions { margin: 0; }
+.py-w { display: block; width: 100%; text-align: left; cursor: pointer; }
+.py-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.py-shift { display: grid; grid-template-columns: 1.4fr 1fr 1fr 60px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.py-shift input:not([type=checkbox]) { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 6px; min-width: 0; }
+.py-filter { margin-bottom: 8px; }
+@media (max-width: 720px) {
+  .py-in { width: 100%; max-width: 140px; }
+  .py-shift { grid-template-columns: 1fr 1fr; }
+  .py-shift .pys-n { grid-column: 1 / -1; }
+}

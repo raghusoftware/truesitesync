@@ -1484,6 +1484,7 @@ export function switchView(viewId) {
   if (viewId === 'costCtrlView') window.renderCostControl?.();
   if (viewId === 'variationsView') window.renderContractChanges?.();
   if (viewId === 'acctDeskView') window.renderAccountsDesk?.();
+  if (viewId === 'payrollView') window.renderPayroll?.();
   if (viewId === 'vendorInsightView') window.renderVendorInsight?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
@@ -6013,7 +6014,8 @@ export function saveAttendance() {
   if (!date) return showToast('Load attendance sheet first', 'error');
   // Attendance is scoped to the open project (no per-WO/site split anymore).
   const siteId = state.currentProjectId || 'site';
-  const labours = _projectLabour();
+  const labours = _projectLabour().filter(l => !window._payLocked?.(l.id, date));
+  if (labours.length < _projectLabour().length) showToast(`${_projectLabour().length - labours.length} worker(s) skipped — that month's payroll is approved`, 'warning');
   const projLabourIds = new Set(labours.map(l => l.id));
   keepOnly('attendanceLogs', a => !(a.date === date && projLabourIds.has(a.labourId)));
   labours.forEach(l => {
