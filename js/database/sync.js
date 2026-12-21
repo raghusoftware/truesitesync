@@ -316,8 +316,11 @@ async function _resolveOrg() {
       }
 
       if (!_orgId) {
-        let email = null; try { const { data: u } = await sb.auth.getUser(); email = u?.user?.email || null; } catch {}
-        const nm = (email || 'My Company').split('@')[0];
+        let email = null, dn = null;
+        try { const { data: u } = await sb.auth.getUser(); email = u?.user?.email || null; dn = u?.user?.user_metadata?.display_name || null; } catch {}
+        // Same name organization.js/app.js use, so whichever first-login path wins
+        // the (server-deduplicated) race, the company is named after the person.
+        const nm = dn ? dn + "'s Team" : (email || 'My Company').split('@')[0];
         const { data: newOrg, error } = await sb.rpc('create_org_with_owner', { p_name: nm, p_email: email });
         if (!error && newOrg) _orgId = newOrg;
         else console.warn('[sync] org create failed:', error && error.message);
