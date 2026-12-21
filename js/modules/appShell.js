@@ -265,7 +265,6 @@ export function renderProjectList() {
 function tilesHTML(tiles) {
   return `<div class="ts-tiles">${tiles.map((t, n) => `<div class="ts-tile ${t.cls || ''}" role="button" tabindex="0"
       onclick="window._shellTile(${n})" onkeydown="if(event.key==='Enter')window._shellTile(${n})">
-      ${t.count ? `<span class="ts-cnt">${t.count}</span>` : ''}
       <span class="ts-emo" data-keep-emoji>${t.icon}</span><span class="ts-lbl">${esc(t.label)}</span></div>`).join('')}</div>`;
 }
 let _tileRuns = [];
@@ -427,7 +426,8 @@ export function renderProjectHome() {
       <div title="${money(a.outstanding)}"><b>${moneyShort(a.outstanding)}</b><small>To receive</small></div>
       <span class="ts-dash-link">📊 Site dashboard <i>›</i></span>` : '';
   }
-  const tiles = PROJECT_TILES.map(t => ({ ...t, count: t.count ? t.count(proj.id) : 0 }));
+  // No count badges on tiles — pending work is shown inside each screen and in the Owner Cockpit.
+  const tiles = PROJECT_TILES;
   host.innerHTML = sectionsHTML([['', tiles]]);
 }
 
