@@ -33,7 +33,7 @@ jobs:
           cp -r assets www/
 
       - name: Install Capacitor
-        run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/camera@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor-community/file-opener@6 @capacitor/app@6 @capacitor/status-bar@6 @codetrix-studio/capacitor-google-auth@3.4.0-rc.4
+        run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/camera@6 @capacitor/push-notifications@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor-community/file-opener@6 @capacitor/app@6 @capacitor/status-bar@6 @codetrix-studio/capacitor-google-auth@3.4.0-rc.4
 
       - name: Confirm Google Sign-In client ID
         run: grep -A3 '"GoogleAuth"' capacitor.config.json
@@ -51,7 +51,7 @@ jobs:
           echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
           echo "----- android/variables.gradle -----"; cat android/variables.gradle
 
-      - name: Add Firebase Analytics (only when google-services.json is provided)
+      - name: Add Firebase Analytics + Messaging (push) (only when google-services.json is provided)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -60,7 +60,7 @@ jobs:
           elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           else
-            echo "::notice::No google-services.json (firebase/google-services.json or GOOGLE_SERVICES_JSON secret) - building without Firebase Analytics"
+            echo "::notice::No google-services.json (firebase/google-services.json or GOOGLE_SERVICES_JSON secret) - building without Firebase Analytics/push"
             exit 0
           fi
           node -e "const j=require('./android/app/google-services.json');const ok=(j.client||[]).some(c=>((c.client_info||{}).android_client_info||{}).package_name==='com.truesitesync.app');if(!ok){console.error('google-services.json has no client for com.truesitesync.app');process.exit(1)}" || exit 1
@@ -71,6 +71,7 @@ jobs:
           dependencies {
               implementation platform('com.google.firebase:firebase-bom:33.7.0')
               implementation 'com.google.firebase:firebase-analytics'
+              implementation 'com.google.firebase:firebase-messaging'
           }
           GRADLE
           echo "----- Firebase added -----"; tail -5 android/app/build.gradle
