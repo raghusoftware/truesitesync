@@ -10,6 +10,7 @@
 import { state, saveAllData, loadFromCloud, pushAllToCloud, clearLocalAppData, claimLocalData } from './state.js';
 import { showToast } from './utils.js';
 import { getSupabase, isKeepSignedIn, setKeepSignedIn } from '../database/supabase.js';
+import { loginShellHTML, startLoginIntro, setLoginMode, introMs } from './loginScreen.js?v=1.0.0';
 
 // ── Module definitions for access control ──
 export const ACCESS_MODULES = [
@@ -959,7 +960,9 @@ export function showLoginPage() {
     loginEl.style.display = 'flex';
     // Update login form for Supabase auth
     _upgradeLoginForm();
-    setTimeout(() => { const el = document.getElementById('loginEmail'); if (el) el.focus(); }, 100);
+    // Focus after the splash; on touch phones don't pop the keyboard over the screen.
+    const touch = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })();
+    if (!touch) setTimeout(() => { const el = document.getElementById('loginEmail'); if (el) el.focus(); }, introMs() + 100);
   }
 }
 
@@ -968,69 +971,12 @@ function _upgradeLoginForm() {
   if (!loginEl || loginEl.dataset.upgraded) return;
   loginEl.dataset.upgraded = 'true';
 
-  loginEl.innerHTML = `
-    <div style="width:420px;background:#fff;border-radius:24px;padding:44px 40px;box-shadow:0 25px 60px rgba(0,0,0,.4);">
-      <div style="text-align:center;margin-bottom:28px;">
-        <img src="assets/logo.png" alt="True Site Sync" style="display:block;width:84px;height:84px;object-fit:contain;border-radius:16px;margin:0 auto 12px;">
-        <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 4px;">Welcome to True Site Sync</h2>
-        <p style="font-size:13px;color:#64748b;margin:0;" id="loginSubtitle">Sign in to your account</p>
-      </div>
-
-      <div id="loginError" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
-      <div id="loginSuccess" style="display:none;background:#fff3ea;border:1px solid #fdd9be;color:#c2401c;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
-
-      <!-- Email/Password Form -->
-      <form id="signInForm" onsubmit="return window._rbacSubmitLogin(event)">
-        <div id="signupNameField" style="display:none;margin-bottom:14px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Full Name</label>
-          <input type="text" id="signupName" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Your full name" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-        </div>
-        <div id="signupPhoneField" style="display:none;margin-bottom:14px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Phone Number</label>
-          <div style="display:flex;align-items:stretch;">
-            <span style="display:flex;align-items:center;padding:0 12px;border:2px solid #e2e8f0;border-right:none;border-radius:12px 0 0 12px;background:#f8fafc;font-size:14px;font-weight:700;color:#475569;">+91</span>
-            <input type="tel" id="signupPhone" maxlength="10" inputmode="numeric" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:0 12px 12px 0;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="10-digit mobile" oninput="this.value=this.value.replace(/[^0-9]/g,'')" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-          </div>
-        </div>
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Email</label>
-          <input type="email" id="loginEmail" name="email" autocomplete="email" inputmode="email" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="your@email.com" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-        </div>
-        <div style="margin-bottom:22px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Password</label>
-          <div style="position:relative;">
-            <input type="password" id="loginPassword" name="password" autocomplete="current-password" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Min. 6 characters" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-            ${_pwEyeBtn('loginPwToggle')}
-          </div>
-        </div>
-        <div id="forgotPwRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:-12px;margin-bottom:16px;">
-          <label style="display:inline-flex;align-items:center;gap:7px;font-size:11px;color:#475569;font-weight:600;cursor:pointer;user-select:none;">
-            <input type="checkbox" id="keepSignedIn" ${isKeepSignedIn() ? 'checked' : ''} onchange="window._rbacSetKeepSignedIn(this.checked)" style="width:15px;height:15px;accent-color:#DD3B1B;cursor:pointer;">
-            Keep me signed in
-          </label>
-          <a href="#" onclick="window._rbacForgotPassword();return false;" style="font-size:11px;color:#3b82f6;font-weight:600;text-decoration:none;">Forgot password?</a>
-        </div>
-        <button id="loginBtn" type="submit" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(59,130,246,.35);transition:opacity .15s;" onmouseover="this.style.opacity='0.92'" onmouseout="this.style.opacity='1'">Sign In</button>
-        <p style="text-align:center;margin-top:18px;font-size:12px;color:#64748b;">
-          <span id="authToggleText">Don't have an account?</span>
-          <a href="#" onclick="window._rbacToggleAuth();return false;" style="color:#3b82f6;font-weight:700;text-decoration:none;margin-left:4px;" id="authToggleLink">Create Account</a>
-        </p>
-      </form>
-
-      <!-- Sync indicator -->
-      <div id="loginSyncStatus" style="display:none;text-align:center;margin-top:14px;">
-        <div style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#3b82f6;font-weight:600;">
-          <svg style="width:14px;height:14px;animation:spin 1s linear infinite;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="30 60"/></svg>
-          <span id="syncStatusText">Syncing your data...</span>
-        </div>
-      </div>
-    </div>
-    <style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-    /* Hide Edge/IE native reveal & clear glyphs so the custom eye toggle isn't doubled on Windows (.exe wrapper uses Edge WebView2). */
-    #loginPassword::-ms-reveal,#loginPassword::-ms-clear{display:none;}</style>
-  `;
+  // New animated screen (loginScreen.js) — same ids, same handlers.
+  loginEl.innerHTML = loginShellHTML({ keep: isKeepSignedIn(), eye: _pwEyeBtn('loginPwToggle') });
+  startLoginIntro();
   _applyInviteContext();
 }
+
 
 /**
  * Submit handler for the login <form>. Keeps native "Save password?" / autofill
@@ -1157,6 +1103,7 @@ export function toggleAuthMode() {
     if (toggleText) toggleText.textContent = "Don't have an account?";
     if (toggleLink) toggleLink.textContent = 'Create Account';
   }
+  setLoginMode(_isSignupMode);   // new screen: header title, waves, button wording
 }
 
 function _showConfirmationScreen(email) {
@@ -1505,7 +1452,7 @@ export async function handleLogin() {
     console.error('[auth]', e);
     if (errEl) { errEl.textContent = 'Connection error. Please try again.'; errEl.style.display = 'block'; }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = _isSignupMode ? 'Create Account' : 'Sign In'; btn.style.opacity = '1'; }
+    if (btn) { btn.disabled = false; btn.textContent = _isSignupMode ? 'Create account' : 'Log in'; btn.style.opacity = '1'; }
   }
 }
 
