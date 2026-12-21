@@ -23,7 +23,7 @@ main, #appContainer main { background: var(--ts-bg) !important; }
 
 /* ── App bar ─────────────────────────────────────────────────────────────── */
 #breadcrumbBar.tsb-bar {
-  position: sticky; top: 0; z-index: 40;
+  position: sticky; top: 0; z-index: 60;
   display: flex; align-items: center; gap: 10px;
   min-height: 64px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 20px 10px !important;

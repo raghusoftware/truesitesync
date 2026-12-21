@@ -76,14 +76,14 @@ import './modules/chat.js?v=1.1.1';
 import './modules/projectReport.js?v=1.3.37';
 import './modules/financeReports.js?v=1.3.41';
 import './modules/ledgerReports.js?v=1.0.1';
-import './modules/mobileShell.js?v=1.6.103';
+import './modules/mobileShell.js?v=1.6.104';
 import './modules/onboarding.js?v=1.0.2';
 import './modules/payApplication.js?v=1.0.1';
 import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
 import './modules/labourHome.js?v=1.0.7';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.45';
+import './modules/appShell.js?v=1.0.46';
 import './modules/staffAttendance.js?v=1.0.1';
 import './modules/procurement.js?v=1.0.2';
 import './modules/receiving.js?v=1.0.0';
@@ -830,7 +830,7 @@ window._manualSync = async function () {
 // this against the latest GitHub release tag to decide whether to show the
 // "update available" banner — if it lags behind the tag, every fresh APK falsely
 // shows an update prompt. Bump this together with package.json on every release.
-const APP_VERSION = '1.7.3';
+const APP_VERSION = '1.7.4';
 const GH_RELEASES_API = 'https://api.github.com/repos/raghusoftware/truesitesync/releases/latest';
 
 async function _checkForAppUpdate() {

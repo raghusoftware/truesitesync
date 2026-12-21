@@ -90,7 +90,7 @@ export function renderAppBar(viewId) {
         <span class="tsb-logo" data-keep-emoji>${me}</span></button>
       <button type="button" class="tsb-org" onclick="switchView('profileView')" title="Company profile">
       <span class="tsb-txt"><span class="tsb-cap" style="display:block">Company</span>
-        <span class="tsb-title" style="display:flex;align-items:center;gap:6px">${esc(org.name)} ${svg.chev}</span></span>
+        <span class="tsb-title" style="display:flex;align-items:center;gap:6px;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(org.name)}</span><span style="flex-shrink:0;display:inline-flex">${svg.chev}</span></span></span>
     </button>`;
     return;
   }
