@@ -318,11 +318,23 @@ function highlightBottomNav() {
 async function setupStatusBar() {
   const SB = window.Capacitor?.Plugins?.StatusBar;
   if (!SB) return;
-  try {
-    await SB.setOverlaysWebView({ overlay: false });
-    await SB.setBackgroundColor({ color: '#0f172a' });
-    if (SB.setStyle) await SB.setStyle({ style: 'LIGHT' }); // light icons on dark bar
-  } catch {}
+  // The app bar is a red→orange gradient; make the system status bar the SAME
+  // red so the two read as one solid band (no navy strip, no content bleeding
+  // into the status area). overlay:false keeps the WebView below the status bar
+  // so a scrolled card can never paint over the clock. Style 'DARK' = white
+  // icons (Capacitor's naming is inverted: Dark = light content for dark bars).
+  const apply = async () => {
+    try {
+      await SB.setOverlaysWebView({ overlay: false });
+      await SB.setBackgroundColor({ color: '#c2321f' });
+      if (SB.setStyle) await SB.setStyle({ style: 'DARK' });
+    } catch {}
+  };
+  await apply();
+  // Re-assert shortly after boot (the plugin can be set before the native bar is
+  // ready) and whenever the app returns to the foreground.
+  setTimeout(apply, 600);
+  try { window.Capacitor?.Plugins?.App?.addListener?.('resume', apply); } catch {}
 }
 
 /* ───────────────────────── Init ───────────────────────── */
