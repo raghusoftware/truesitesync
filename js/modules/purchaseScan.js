@@ -215,41 +215,21 @@ function _parseBill(text) {
   };
 }
 
-/* ── public entry points ────────────────────────────────────── */
+/* ── native / platform helpers ──────────────────────────────── */
+function _isNative() {
+  const C = window.Capacitor;
+  return !!(C && (typeof C.isNativePlatform === 'function' ? C.isNativePlatform() : (C.platform && C.platform !== 'web')));
+}
+function _cameraPlugin() { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Camera; }
 
-/** Open the file picker (triggered by the Scan button in the panel). */
-window.purScanBill = function () {
-  if (!document.getElementById('plFormTableBody')) { showToast('Open a purchase bill first', 'error'); return; }
-  let input = document.getElementById('purScanFile');
-  if (!input) {
-    input = document.createElement('input');
-    input.type = 'file';
-    input.id = 'purScanFile';
-    input.accept = 'image/*,application/pdf';
-    input.style.display = 'none';
-    input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (f) window.purScanHandleFile(f); });
-    document.body.appendChild(input);
-  }
-  input.click();
-};
-
-/** OCR a chosen file and apply the draft to the open form. */
-window.purScanHandleFile = async function (file) {
+/* ── OCR + parse + apply (shared by every entry point) ──────── */
+async function _scanAndApply(sources) {
   _cancelled = false;
   _overlay();
   document.getElementById('purScanCancel')?.addEventListener('click', () => { _cancelled = true; _closeOverlay(); }, { once: true });
   try {
-    _setProgress(8, 'Preparing the scanner…', 'First scan downloads the engine (~3 MB)');
-    let sources;
-    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-      _setProgress(14, 'Opening PDF…', 'Rendering pages');
-      sources = await _pdfToCanvases(file);
-      if (!sources.length) throw new Error('No pages found in PDF');
-    } else {
-      sources = [file];
-    }
+    _setProgress(14, 'Preparing the scanner…', 'First scan downloads the engine (~3 MB)');
     if (_cancelled) return;
-
     const text = await _ocr(sources);
     if (_cancelled) return;
     if (!text || text.replace(/\s/g, '').length < 10) {
@@ -257,7 +237,6 @@ window.purScanHandleFile = async function (file) {
       showToast('Could not read any text — try a clearer, straight photo', 'error');
       return;
     }
-
     _setProgress(98, 'Filling the form…', 'Matching vendor & materials');
     const draft = _parseBill(text);
     const summary = (typeof window.purApplyScan === 'function') ? window.purApplyScan(draft) : null;
@@ -282,4 +261,94 @@ window.purScanHandleFile = async function (file) {
     showToast(net ? 'Scanner needs internet on first use — check your connection' : ('Scan failed: ' + (err && err.message || 'unknown error')), 'error');
     console.error('[purchaseScan]', err);
   }
+}
+
+/* ── the source chooser (native only) ───────────────────────── */
+function _chooser(onPhoto, onFile) {
+  const o = document.createElement('div');
+  o.id = 'purScanChooser';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;';
+  const btn = (icon, label, sub) => `<button type="button" style="display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;text-align:left;cursor:pointer;">`
+    + `<span style="font-size:26px;">${icon}</span><span><span style="display:block;font-weight:800;color:#1e293b;font-size:15px;">${label}</span><span style="display:block;color:#64748b;font-size:12px;">${sub}</span></span></button>`;
+  o.innerHTML =
+    '<div style="background:#f8fafc;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:min(460px,100%);box-shadow:0 -10px 40px rgba(0,0,0,.25);">'
+    + '<div style="font-weight:900;color:#0f172a;font-size:16px;margin:2px 4px 14px;">Scan purchase bill</div>'
+    + '<div style="display:flex;flex-direction:column;gap:10px;">'
+    + '<div id="purChoosePhoto">' + btn('📷', 'Take Photo', 'Use the camera on a paper bill') + '</div>'
+    + '<div id="purChooseFile">' + btn('📄', 'Choose File or PDF', 'Pick an image or PDF from the device') + '</div>'
+    + '</div>'
+    + '<button type="button" id="purChooseCancel" style="margin-top:14px;width:100%;padding:13px;background:#e2e8f0;color:#475569;border:none;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;">Cancel</button>'
+    + '</div>';
+  document.body.appendChild(o);
+  const close = () => o.remove();
+  o.addEventListener('click', e => { if (e.target === o) close(); });
+  o.querySelector('#purChoosePhoto').addEventListener('click', () => { close(); onPhoto(); });
+  o.querySelector('#purChooseFile').addEventListener('click', () => { close(); onFile(); });
+  o.querySelector('#purChooseCancel').addEventListener('click', close);
+}
+
+/* ── file picker (image or PDF) ─────────────────────────────── */
+function _openFilePicker() {
+  let input = document.getElementById('purScanFile');
+  if (!input) {
+    input = document.createElement('input');
+    input.type = 'file';
+    input.id = 'purScanFile';
+    input.accept = 'image/*,application/pdf';
+    input.style.display = 'none';
+    input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (f) window.purScanHandleFile(f); });
+    document.body.appendChild(input);
+  }
+  input.click();
+}
+
+/* ── take a photo with the native camera ────────────────────── */
+async function _takePhoto() {
+  const cam = _cameraPlugin();
+  if (!cam) { _openFilePicker(); return; }   // fallback if the plugin isn't present
+  try {
+    const photo = await cam.getPhoto({ quality: 85, allowEditing: false, resultType: 'dataUrl', source: 'CAMERA', correctOrientation: true, saveToGallery: false });
+    if (photo && photo.dataUrl) window.purScanHandleImage(photo.dataUrl);
+  } catch (err) {
+    // The user cancelling the camera is not an error.
+    if (!/cancel/i.test(err && err.message || '')) {
+      const denied = /denied|permission/i.test(err && err.message || '');
+      showToast(denied ? 'Camera permission is needed to photograph the bill — enable it in app settings' : 'Could not open the camera', 'error');
+      console.error('[purchaseScan] camera', err);
+    }
+  }
+}
+
+/* ── public entry points ────────────────────────────────────── */
+
+/** Scan button in the panel: native → chooser (camera / file); web → file picker. */
+window.purScanBill = function () {
+  if (!document.getElementById('plFormTableBody')) { showToast('Open a purchase bill first', 'error'); return; }
+  if (_isNative() && _cameraPlugin()) _chooser(_takePhoto, _openFilePicker);
+  else _openFilePicker();   // desktop/web: the browser's own picker already offers camera + files on mobile
+};
+
+/** OCR a chosen file (image or PDF) and apply the draft to the open form. */
+window.purScanHandleFile = async function (file) {
+  let sources;
+  try {
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) {
+      _overlay(); _setProgress(12, 'Opening PDF…', 'Rendering pages');
+      sources = await _pdfToCanvases(file);
+      _closeOverlay();
+      if (!sources.length) { showToast('No pages found in PDF', 'error'); return; }
+    } else {
+      sources = [file];
+    }
+  } catch (err) {
+    _closeOverlay();
+    showToast('Could not open that file', 'error'); console.error('[purchaseScan] file', err); return;
+  }
+  await _scanAndApply(sources);
+};
+
+/** OCR an image data URL (from the native camera) and apply the draft. */
+window.purScanHandleImage = async function (dataUrl) {
+  if (!dataUrl) return;
+  await _scanAndApply([dataUrl]);
 };
