@@ -17,13 +17,13 @@ import { state, saveAllData } from './state.js';
 import { settledAmount } from './deductions.js';
 import { getCurrencySymbol } from './utils.js';
 import { lockedRetention } from './billingRules.js?v=1.0.0';
-import { forecastItems, bucketize, forecastSummary, wageRunRate, addDays, shortDate, VIEWS } from './cashForecast.js?v=2.0.3';
+import { forecastItems, bucketize, forecastSummary, wageRunRate, addDays, shortDate, VIEWS } from './cashForecast.js?v=2.0.4';
 
 const N = v => parseFloat(v) || 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = v => (N(v) < 0 ? '−' : '') + getCurrencySymbol() + Math.round(Math.abs(N(v))).toLocaleString('en-IN');
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const SRC = { sale: 'Sale invoice', ra: 'RA bill', retention: 'Retention release', bill: 'Purchase bill', subcon: 'Subcontractor', labour: 'Labour bill', payroll: 'Payroll' };
+const SRC = { sale: 'Sale invoice', ra: 'RA bill', retention: 'Retention release', bill: 'Purchase bill', po: 'Open PO', subcon: 'Subcontractor', labour: 'Labour bill', payroll: 'Payroll' };
 let _drill = null;     // { key: bucket start, dir: 'in'|'out' } — the open sheet
 let _last = null;      // last computed buckets (the sheet reads from them)
 
@@ -133,7 +133,7 @@ function _sheetHTML() {
   const isIn = _drill.dir === 'in', list = isIn ? b.inItems : b.outItems, total = isIn ? b.in : b.out;
   const s = cfg();
   const row = e => {
-    const canDelay = !isIn && (e.src === 'bill' || e.src === 'subcon' || e.src === 'labour');
+    const canDelay = !isIn && (e.src === 'bill' || e.src === 'po' || e.src === 'subcon' || e.src === 'labour');
     const late = e.overdue || (e.src === 'payroll' && e.detail.overdue > 0);
     const tag = late ? '<em class="od">Overdue</em>' : e.moved ? '<em class="mv">Delayed</em>' : '';
     const pay = e.src === 'payroll' && e.detail;

@@ -28,6 +28,7 @@
 
 import { billSettlement } from './pieceRateCalc.js?v=1.2.0';
 import { cashShare } from './billingRules.js?v=1.0.0';
+import { receivedByMat, isOpenPo } from './poControlCalc.js?v=1.0.1';
 
 const N = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 const r2 = (v) => Math.round(N(v) * 100) / 100;
@@ -139,6 +140,21 @@ export function forecastItems(S, o) {
       key: 'bill:' + b.id, dir: 'out', src: 'bill', party: v.name || 'Supplier', ref: b.ref, docDate: b.date,
       due: b.dueDate || vDue(v, v.termsBasis === 'delivery' && b.grn ? b.grn : b.date), amount: b.open,
     }));
+  });
+
+  // ── MONEY OUT: open purchase orders — goods still to arrive, to be paid on the supplier's terms after delivery ──
+  (S.purchaseOrders || []).filter(po => isLive(po) && isOpenPo(po) && po.stage !== 'draft').forEach(po => {
+    const rec = receivedByMat(po, S.grnRecords || []);
+    const open = (po.items || []).reduce((t, it) => {
+      const left = Math.max(0, N(it.qty) - N(rec[it.rawMatId ?? it.matId])) * N(it.rate);
+      return t + left * (1 + N(it.gstPct) / 100);
+    }, 0);
+    if (!(open > 0.5)) return;
+    const v = byId(S.vendors, po.vendorId);
+    const lastDel = (po.items || []).flatMap(it => (it.schedule || []).map(x => x.date)).filter(Boolean).sort().at(-1);
+    const arrive = lastDel || po.deliveryDate || addDays(po.date || today, 7);
+    add({ key: 'po:' + po.id, dir: 'out', src: 'po', party: v.name || po.vendorName || 'Supplier', ref: `${po.poNo || po.orderNo || 'PO'} (not yet delivered)`,
+      docDate: po.date, due: vDue(v, arrive < today ? today : arrive), amount: open });
   });
 
   // ── MONEY OUT: subcontractor certificates not yet paid ──

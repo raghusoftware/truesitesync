@@ -20,7 +20,7 @@ import { openFormModal, closeFormModal } from './formHelpers.js';
 import { getCurrentUser } from './rbac.js';
 import { computeAnalytics } from './analyticsCalc.js';
 import { settledAmount } from './deductions.js';
-import { forecastItems, bucketize } from './cashForecast.js?v=2.0.3';
+import { forecastItems, bucketize } from './cashForecast.js?v=2.0.4';
 import { forecast as planForecast } from './planCoreCalc.js?v=1.0.1';
 import { planVsActual, DEFAULT_HPD } from './sitePlanCalc.js?v=1.3.0';
 import { monthSummary } from './staffAttendanceCalc.js?v=1.0.1';

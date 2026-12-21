@@ -194,7 +194,9 @@ window._voDecide = id => {
     <label class="sp-f"><span>Amount approved (${cur()}) — asked ${money(claimed(c))}</span><input id="voAppAmt" type="number" inputmode="decimal" step="any" value="${claimed(c)}"></label>
     <div class="sp-2"><label class="sp-f"><span>Client letter / ref no.</span><input id="voAppRef" type="text" maxlength="60"></label>
       <label class="sp-f"><span>Date</span><input id="voAppOn" type="date" value="${today()}"></label></div>
-    ${N(c.timeDays) ? `<label class="sp-f"><span>Extra days given (asked ${N(c.timeDays)})</span><input id="voAppDays" type="number" inputmode="decimal" min="0" step="any" value="${N(c.timeDays)}"></label>` : ''}
+    ${N(c.timeDays) ? `<div class="sp-2"><label class="sp-f"><span>Extra days given (asked ${N(c.timeDays)})</span><input id="voAppDays" type="number" inputmode="decimal" min="0" step="1" value="${N(c.timeDays)}"></label>
+      <label class="sp-f"><span>Extend the finish of</span><select id="voEotTo">${_eotTargets(c).map(([k, l], i) => `<option value="${k}" ${i === 0 ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+      <p class="sp-note">Approved days move this finish date in Planning, so health, alerts and forecasts judge the site against the extended date.</p>` : ''}
     <label class="sp-f"><span>Note</span><input id="voAppNote" type="text" maxlength="160"></label></div>`,
   'Save decision', () => {
     const st = document.querySelector('input[name="voDec"]:checked').value, amt = N(v('voAppAmt'));
@@ -204,15 +206,51 @@ window._voDecide = id => {
     c.status = fin; c.approvedAmount = st === 'rejected' ? 0 : amt; c.approvalRef = v('voAppRef'); c.approvedOn = v('voAppOn') || today(); c.decisionNote = v('voAppNote');
     c.approvedDays = st === 'rejected' ? 0 : (document.getElementById('voAppDays') ? N(v('voAppDays')) : 0);
     hist(c, `${statusLabel(c)} · ${money(approvedValue(c))}${c.approvedDays ? ` · ${c.approvedDays} days` : ''}${c.approvalRef ? ' · ref ' + c.approvalRef : ''}`);
+    if (c.approvedDays > 0 && !c.eotApplied) _applyEot(c, document.getElementById('voEotTo')?.value || '');
     closeFormModal(); save(); showToast(`${c.no}: ${statusLabel(c)}`, 'success'); setTimeout(() => window._voOpen(id), 50);
   }, 560);
 };
 window._voReopen = id => {
   const c = byId(id); if (!c) return;
   if (c.boqAdded) return showToast('Already in the BOQ — remove those BOQ lines first', 'warning');
-  c.status = isChange(c) ? 'submitted' : 'submitted'; delete c.approvedAmount; hist(c, 'Decision reopened'); closeFormModal(); save();
+  c.status = isChange(c) ? 'submitted' : 'submitted'; delete c.approvedAmount; _undoEot(c); hist(c, 'Decision reopened'); closeFormModal(); save();
 };
-window._voDel = id => { const c = byId(id); if (!c || !confirm(`Delete ${c.no}?`)) return; c.deleted = true; touch(c); closeFormModal(); save(); };
+// ── Approved extension of time → Planning finish dates ─────────────────────
+const _addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + Math.round(n)); return x.toISOString().slice(0, 10); };
+function _eotTargets(c) {
+  const dl = c.delayId ? (state.delayItems || []).find(x => x.id === c.delayId) : null;
+  const locs = (state.planLocations || []).filter(l => !l.deleted && l.projectId === pid() && l.finishDate);
+  const first = dl?.locationId && locs.some(l => l.id === dl.locationId) ? dl.locationId : '';
+  const out = [];
+  if (first) { const l = locs.find(x => x.id === first); out.push([`loc:${l.id}`, `📍 ${l.name} (finish ${l.finishDate})`]); }
+  if (proj().endDate) out.push(['proj', `Whole project (finish ${proj().endDate})`]);
+  locs.filter(l => l.id !== first).forEach(l => out.push([`loc:${l.id}`, `📍 ${l.name} (finish ${l.finishDate})`]));
+  out.push(['', 'Don\'t change any date']);
+  return out;
+}
+function _applyEot(c, to) {
+  const days = N(c.approvedDays); if (!to || !(days > 0)) return;
+  if (to === 'proj') {
+    const p = proj(); if (!p.endDate) return;
+    const from = p.endDate; p.endDate = _addDays(from, days); p.eotLog = [...(p.eotLog || []), { ref: c.no, days, from, to: p.endDate, on: today() }];
+    c.eotApplied = { kind: 'proj', id: p.id, from, to: p.endDate };
+  } else {
+    const l = (state.planLocations || []).find(x => x.id === to.slice(4)); if (!l?.finishDate) return;
+    const from = l.finishDate; l.finishDate = _addDays(from, days); l.eotLog = [...(l.eotLog || []), { ref: c.no, days, from, to: l.finishDate, on: today() }];
+    l.updatedAt = new Date().toISOString();
+    c.eotApplied = { kind: 'loc', id: l.id, from, to: l.finishDate, name: l.name };
+  }
+  hist(c, `Finish extended ${c.eotApplied.from} → ${c.eotApplied.to}${c.eotApplied.name ? ' · ' + c.eotApplied.name : ' · project'}`);
+  showToast(`Finish moved to ${c.eotApplied.to} (+${days} days)`, 'success');
+}
+function _undoEot(c) {
+  const e = c.eotApplied; if (!e) return;
+  const t = e.kind === 'proj' ? (state.projects || []).find(p => p.id === e.id) : (state.planLocations || []).find(l => l.id === e.id);
+  const key = e.kind === 'proj' ? 'endDate' : 'finishDate';
+  if (t && t[key] === e.to) { t[key] = e.from; t.eotLog = (t.eotLog || []).filter(x => x.ref !== c.no); t.updatedAt = new Date().toISOString(); hist(c, `Finish put back to ${e.from}`); }
+  delete c.eotApplied;
+}
+window._voDel = id => { const c = byId(id); if (!c || !confirm(`Delete ${c.no}?`)) return; _undoEot(c); c.deleted = true; touch(c); closeFormModal(); save(); };
 window._voToBoq = id => {
   const c = byId(id), p = proj(); if (!c || !p.id) return;
   const items = boqItemsFor(c); if (!items.length) return showToast('No item lines to add', 'error');

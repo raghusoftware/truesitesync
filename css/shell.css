@@ -3614,3 +3614,7 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .ow-spark i { display: block; width: 100%; max-width: 28px; background: #2563eb; border-radius: 4px 4px 0 0; }
 .ow-wr { align-items: center; }
 .ow-wr .sp-btn { min-width: 44px; min-height: 44px; }
+/* Budget check at purchase approval */
+.pr-budget { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; font-size: 13px; color: #14532d; }
+.pr-budget.risk { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.pr-budget.over { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }

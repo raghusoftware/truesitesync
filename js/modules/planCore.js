@@ -61,9 +61,35 @@ export function lookaheadView() {
     ${la.unscheduled ? `<p class="sp-note">⚠ ${plural(la.unscheduled, 'task')} in this window ${la.unscheduled === 1 ? 'has' : 'have'} no dates yet — shown at the earliest possible dates. Schedule them in Scheduling.</p>` : ''}
     <h3 class="pk-h">Tasks</h3><div class="sp-list">${la.items.map(card).join('')}</div>
     ${peak.length ? `<h3 class="pk-h">Labour needed per day</h3><p class="sp-note">Peak: ${peak.map(([k, v]) => `<b>${v}</b> ${esc(k)}`).join(' · ')}</p>${grid}` : ''}
-    ${la.materials.length ? `<h3 class="pk-h">Materials to arrange (tasks starting in this window)</h3><div class="sp-card">${la.materials.map(m => `<div class="pk-row"><span>${esc(m.item)}</span><b>${fq(m.qty)} ${esc(m.unit)}</b></div>`).join('')}</div>` : ''}
+    ${la.materials.length ? `<h3 class="pk-h">Materials to arrange (tasks starting in this window)</h3><div class="sp-card">${la.materials.map(m => `<div class="pk-row"><span>${esc(m.item)}</span><b>${fq(m.qty)} ${esc(m.unit)}</b></div>`).join('')}
+      ${_mrLine(la)}</div>` : ''}
     ${_calLine()}`;
 }
+// Material requests already raised from Planning for these tasks (MR.planActIds)
+function _mrFor(la) {
+  const ids = new Set(la.items.filter(i => i.startsInWindow && i.materials.length).map(i => i.id));
+  const mrs = (state.materialRequests || []).filter(m => !m.deleted && !['cancelled', 'rejected'].includes(m.status) && (m.planActIds || []).some(x => ids.has(x)));
+  const covered = new Set(mrs.flatMap(m => m.planActIds || []));
+  return { ids, mrs, todo: [...ids].filter(x => !covered.has(x)) };
+}
+function _mrLine(la) {
+  const { mrs, todo } = _mrFor(la);
+  const done = mrs.length ? `<p class="sp-note">📨 Requested: ${mrs.map(m => `<b>${esc(m.mrNo)}</b> (${esc(m.status)})`).join(', ')}</p>` : '';
+  return done + (todo.length ? `<div class="pr-actions"><button type="button" class="sp-btn" onclick="window._pkRaiseMr()">📨 Raise material request${mrs.length ? ` for the other ${todo.length} task${todo.length > 1 ? 's' : ''}` : ''}</button></div>` : '');
+}
+window._pkRaiseMr = function () {
+  const la = lookahead(C.acts(), C.locs(), { ...opts(), days: _days });
+  const { todo } = _mrFor(la);
+  const tasks = la.items.filter(i => todo.includes(i.id));
+  if (!tasks.length) return showToast('Materials for these tasks are already requested', 'info');
+  const mats = {};
+  tasks.forEach(t => t.materials.forEach(m => { const k = `${m.item}|${m.unit || ''}`; (mats[k] ||= { name: m.item, unit: m.unit || '', qty: 0, for: [] }); mats[k].qty += Number(m.qty) || 0; mats[k].for.push(t.name); }));
+  const first = tasks.map(t => t.start).sort()[0] || C.today();
+  const by = new Date(first + 'T12:00:00'); by.setDate(by.getDate() - 2);
+  const req = by.toISOString().slice(0, 10) < C.today() ? C.today() : by.toISOString().slice(0, 10);
+  window._prMrForm?.('', { projectId: C.pid(), requiredBy: req, priority: 'Normal', purpose: `Planning look-ahead: ${tasks.map(t => t.name).slice(0, 4).join(', ')}${tasks.length > 4 ? '…' : ''}`,
+    items: Object.values(mats).map(m => ({ name: m.name, unit: m.unit, qty: Math.round(m.qty * 100) / 100, remarks: `For ${[...new Set(m.for)].slice(0, 3).join(', ')}` })), planActIds: tasks.map(t => t.id) });
+};
 window._pkDays = d => { _days = d; C.re(); };
 window._pkPdf = async function () {
   const la = lookahead(C.acts(), C.locs(), { ...opts(), days: _days });

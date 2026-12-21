@@ -54,6 +54,19 @@ const mrs = () => arr('materialRequests').filter(_inScope).sort((a, b) => String
 const rfqs = () => arr('rfqs').filter(_inScope).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.rfqNo).localeCompare(String(a.rfqNo)));
 const openMr = m => ['submitted', 'rfq'].includes(m.status);
 const openRfq = r => !['ordered', 'cancelled'].includes(r.status);
+/** Materials budget left for the project, compared with this purchase (Budget & Cost → MAT code). */
+function _budgetCheck(projectId, amount) {
+  let row = null;
+  try { row = window.costData?.(projectId)?.report?.rows?.find(x => x.code === 'MAT'); } catch { row = null; }
+  if (!row) return '';
+  if (!(row.budget > 0)) return `<p class="sp-note pr-late">💰 No approved materials budget for this project yet. Set it in Budget &amp; Cost so purchases can be checked against it.</p>`;
+  const left = row.budget - row.actual - row.committed, after = left - (Number(amount) || 0);
+  const pct = Math.round((row.actual + row.committed + (Number(amount) || 0)) / row.budget * 100);
+  return `<div class="pr-budget ${after < 0 ? 'over' : pct >= 90 ? 'risk' : ''}"><b>💰 Materials budget</b>
+    <span>Budget ${money(row.budget)} · spent ${money(row.actual)} · on open POs ${money(row.committed)}</span>
+    <span>Left now <b>${money(left)}</b> → after this purchase <b class="${after < 0 ? 'pr-late' : ''}">${money(after)}</b> (${pct}% used)</span>
+    ${after < 0 ? '<span class="pr-late">⚠ This purchase takes materials over budget.</span>' : ''}</div>`;
+}
 const pendingApproval = () => rfqs().filter(r => r.status === 'pending_approval');
 
 function _root() { return document.getElementById('procRoot'); }
@@ -119,11 +132,13 @@ function _mrRow(it = {}) {
     <label class="sp-f pr-irem">Remarks<input class="pr-r" value="${esc(it.remarks || '')}" placeholder="Brand, size, grade…" enterkeyhint="done"></label>
     <button type="button" class="sp-x" aria-label="Remove item" onclick="this.closest('.pr-irow').remove()">✕</button></div>`;
 }
-window._prMrForm = function (id) {
-  const m = id ? mrById(id) : null;
+let _mrPre = null;   // prefill from Planning look-ahead: { projectId, requiredBy, purpose, items, planActIds }
+window._prMrForm = function (id, pre) {
+  _mrPre = !id && pre ? pre : null;
+  const m = id ? mrById(id) : (pre ? { ...pre, id: '' } : null);
   const pid = m?.projectId || _scope || state.currentProjectId || '';
   const projects = (state.projects || []).filter(p => !p.deleted);
-  openFormModal(m ? `Edit ${esc(m.mrNo)}` : 'New material request', `<div class="sp-form" id="prMrForm" data-id="${m?.id || ''}">
+  openFormModal(m?.id ? `Edit ${esc(m.mrNo)}` : 'New material request', `<div class="sp-form" id="prMrForm" data-id="${m?.id || ''}">
     <label class="sp-f">Project<select id="prMrProj">${projects.map(p => `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
     <div class="sp-2"><label class="sp-f">Required by<input id="prMrBy" type="date" value="${esc(m?.requiredBy || addDays(today(), 3))}"></label>
       <label class="sp-f">Priority<select id="prMrPri">${PRIORITIES.map(p => `<option ${p === (m?.priority || 'Normal') ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
@@ -131,7 +146,7 @@ window._prMrForm = function (id) {
     <fieldset class="sp-rows"><legend>Items</legend><div id="prMrRows">${(m?.items?.length ? m.items : [{}, {}]).map(_mrRow).join('')}</div>
       <button type="button" class="sp-btn ghost sm" onclick="document.getElementById('prMrRows').insertAdjacentHTML('beforeend', window._prMrRowHtml())">+ Add item</button></fieldset>
     <datalist id="prMats">${(state.rawMaterials || []).map(x => `<option value="${esc(x.name)}">${esc(x.unit || '')}</option>`).join('')}</datalist></div>`,
-    { grid: 1, width: 620, onSave: 'window._prMrSave()', saveLabel: m ? 'Save' : 'Submit request' });
+    { grid: 1, width: 620, onSave: 'window._prMrSave()', saveLabel: m?.id ? 'Save' : 'Submit request' });
 };
 window._prMrRowHtml = () => _mrRow();
 window._prMatPick = function (inp) {
@@ -161,7 +176,10 @@ window._prMrSave = function () {
   let m = id ? mrById(id) : null;
   if (m) Object.assign(m, fields, { updatedAt: new Date().toISOString() });
   else {
-    m = window.stampCreate({ id: uid('mr'), mrNo: nextNo(arr('materialRequests'), 'mrNo', 'MR-'), date: today(), requestedBy: who(), requestedById: myId(), status: 'submitted', rfqIds: [], ...fields });
+    m = window.stampCreate({ id: uid('mr'), mrNo: nextNo(arr('materialRequests'), 'mrNo', 'MR-'), date: today(), requestedBy: who(), requestedById: myId(), status: 'submitted', rfqIds: [], ...fields,
+      ...(_mrPre?.planActIds?.length ? { planActIds: _mrPre.planActIds, source: 'planning' } : {}) });
+    if (_mrPre?.planActIds?.length) setTimeout(() => window.refreshCurrentView?.(), 0);
+    _mrPre = null;
     arr('materialRequests').push(m);
     try { window.notifyOwners?.({ type: 'purchase', title: `Material request ${m.mrNo}`, body: `${projName(projectId)} · ${items.length} item(s) · need by ${nice(fields.requiredBy)}${fields.priority === 'Urgent' ? ' · URGENT' : ''}`, data: { view: 'procurementView' } }); } catch {}
   }
@@ -332,7 +350,7 @@ function _rfqView(r) {
         <textarea id="prJust" rows="2" ${canBuy() && _editable(r) ? '' : 'disabled'} placeholder="e.g. L1 can't deliver before 20th; L2 delivers in 2 days" oninput="window._prJust('${r.id}',this.value)" onchange="window._prJust('${r.id}',this.value,true)">${esc(r.justification || '')}</textarea></label>` : ''}
       ${canBuy() && _editable(r) ? `<p class="sp-note" id="prBlk" ${blockers.length ? '' : 'hidden'}>${blockers.map(esc).join('<br>')}</p><button type="button" id="prSend" class="sp-btn wide" ${blockers.length ? 'disabled' : ''} onclick="window._prSubmit('${r.id}')">Send for approval</button>` : ''}
     </section>` : ''}
-    ${r.status === 'pending_approval' ? `<section class="sp-card pr-sec"><h3>Approval</h3><p class="sp-note">Sent by ${esc(r.submittedBy || '—')} on ${nice(r.submittedAt)}.</p>
+    ${r.status === 'pending_approval' ? `<section class="sp-card pr-sec"><h3>Approval</h3><p class="sp-note">Sent by ${esc(r.submittedBy || '—')} on ${nice(r.submittedAt)}.</p>${_budgetCheck(r.projectId, sum.total)}
       ${canApprove() ? `<label class="sp-f">Note (optional for approve, needed to reject)<textarea id="prApNote" rows="2"></textarea></label>
         <div class="pr-actions"><button type="button" class="sp-btn" onclick="window._prDecide('${r.id}','approved')">✓ Approve ${money(sum.total)}</button><button type="button" class="sp-btn ghost danger" onclick="window._prDecide('${r.id}','rejected')">Reject</button></div>`
         : '<p class="sp-note">Waiting for the owner or an approver.</p>'}</section>` : ''}

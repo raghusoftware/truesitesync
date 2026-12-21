@@ -50,7 +50,11 @@ export function costData(p = pid()) {
   const project = (state.projects || []).find(x => x.id === p) || {};
   let pnl = {};
   try { pnl = window.computeProjectPnL?.(p) || {}; } catch (e) { console.warn('P&L', e); }
-  const actual = actualByCode({ pid: p, pnl, bills: state.labourBills || [], expenses: state.expenses || [], entries: (state.costEntries || []).filter(e => !e.deleted), vendorBills: state.vendorMaterials || [], codes: state.costCodes });
+  // Monthly-salaried staff aren't in the attendance wage cost (no day rate) — their approved payroll goes to Staff & admin.
+  const monthly = new Set((state.labourMaster || []).filter(w => w.compType === 'MONTHLY' && !(parseFloat(w.dayRate) > 0)).map(w => w.id));
+  const staffRows = (state.labourSalaries || []).filter(x => !x.deleted && x.projectId === p && monthly.has(x.labourId))
+    .map(x => ({ projectId: p, code: 'STF', amount: Number(x.grossWage ?? x.amount) || 0 }));
+  const actual = actualByCode({ pid: p, pnl, bills: state.labourBills || [], expenses: state.expenses || [], entries: [...(state.costEntries || []).filter(e => !e.deleted), ...staffRows], vendorBills: state.vendorMaterials || [], codes: state.costCodes });
   const committed = committedByCode({ pid: p, pos: state.purchaseOrders || [], grns: state.grnRecords || [], wos: state.workOrders || [], bills: state.labourBills || [] });
   const approved = approvedBudget(budgets(), p), latest = latestBudget(budgets(), p);
   const report = costReport({ codes: state.costCodes, budget: approved, actual, committed, forecast: approved?.forecast || {} });
