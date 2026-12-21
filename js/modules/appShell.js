@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.18';
+import * as SC from './shellCalc.js?v=1.0.19';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -289,6 +289,7 @@ export function renderWorkspace() {
     // All sites and a site can be picked inside it. Project Home links in pre-filtered.
     ['Insights', [
       { icon: '📊', label: 'Dashboard', view: 'analyticsView', cls: 'hl', run: () => openDashboard('') },
+      { icon: '🧭', label: 'Owner Cockpit', view: 'ownerView', when: () => !shop },
       { icon: '📑', label: 'Reports', view: 'reportsView' },
     ]],
     // Sales & Purchase hold documents only (invoices, orders, bills). Money in/out

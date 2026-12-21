@@ -3589,3 +3589,28 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
   .qs-js { grid-template-columns: repeat(4, 1fr); padding: 8px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; }
   .qs-js .qsJs, .qs-js .qsJh, .qs-js .qsJc { grid-column: 1 / -1; }
 }
+
+/* ── Owner Cockpit (ownerDesk.js) ───────────────────────────────────────── */
+.ow-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+@media (max-width: 400px) { .ow-grid { grid-template-columns: 1fr; } }
+.ow-card { min-width: 0; }
+.ow-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border, #e2e8f0); background: none; text-align: left; font: inherit; color: inherit; }
+.ow-al { border-left: 3px solid #f59e0b; padding: 4px 8px; margin: 6px 0; display: grid; }
+.ow-al.high { border-left-color: #dc2626; }
+.ow-meter { height: 10px; background: var(--border, #e2e8f0); border-radius: 6px; overflow: hidden; margin: 6px 0; }
+.ow-meter i { display: block; height: 100%; background: #16a34a; border-radius: 6px; }
+.ow-trend { display: grid; gap: 6px; }
+.ow-tr { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; }
+.ow-tr div { display: grid; gap: 2px; }
+.ow-tr i, .ow-leg i { display: block; height: 6px; border-radius: 4px; min-width: 2px; }
+.ow-leg i { display: inline-block; width: 12px; margin: 0 4px 0 10px; vertical-align: middle; }
+.ow-tr i.r, .ow-leg i.r { background: #2563eb; }
+.ow-tr i.s, .ow-leg i.s { background: #f59e0b; }
+.ow-parts { display: block; opacity: .75; }
+.ow-click { cursor: pointer; }
+.ow-ap { display: block; padding: 3px 0; }
+.ow-spark { display: flex; gap: 6px; align-items: flex-end; height: 64px; margin: 8px 0; }
+.ow-spark span { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.ow-spark i { display: block; width: 100%; max-width: 28px; background: #2563eb; border-radius: 4px 4px 0 0; }
+.ow-wr { align-items: center; }
+.ow-wr .sp-btn { min-width: 44px; min-height: 44px; }

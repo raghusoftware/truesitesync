@@ -38,6 +38,7 @@ export const ACCESS_MODULES = [
   { id: 'crmView', label: 'Leads & Tenders (leads, follow-ups, tenders, quote revisions, contracts)', group: 'Sale' },
   { id: 'qsView', label: 'Quality & Safety (tests, CAPA, permits, toolbox talks, PPE, JSA, audits)', group: 'Project' },
   { id: 'complianceView', label: 'Compliance register (licences, policies, certificates expiry)', group: 'Business' },
+  { id: 'ownerView', label: 'Owner Cockpit (all-project health, alerts, approvals, people, targets)', group: 'Business' },
   { id: 'saleReturnView', label: 'Sale Returns', group: 'Sale' },
   { id: 'otherIncomeView', label: 'Other Income', group: 'Sale' },
   { id: 'saleFixedAssetsView', label: 'Sale Fixed Assets', group: 'Sale' },
@@ -415,6 +416,12 @@ export function initRBAC() {
       if ((r.permissions.includes('payrollView') || r.permissions.includes('machDeskView')) && !r.permissions.includes('complianceView')) r.permissions.push('complianceView');
     });
     state.rbacFlags.qsGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Owner Cockpit for roles that already manage accounts (management).
+  if (!state.rbacFlags.ownerGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('accountsManagerView') && !r.permissions.includes('ownerView')) r.permissions.push('ownerView'); });
+    state.rbacFlags.ownerGrantV1 = true;
     _rolesChanged = true;
   }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A
