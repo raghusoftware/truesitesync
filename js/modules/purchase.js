@@ -437,6 +437,90 @@ export function addPurchaseRowToPanel(count = 1) {
   updatePanelRowNums();
 }
 
+/* ─────────────────────────────────────────────────────────────
+ *  OCR scan → form auto-fill  (data comes from purchaseScan.js)
+ * ───────────────────────────────────────────────────────────── */
+
+/** Normalize a string for loose name matching (lowercase, alnum-spaced). */
+function _purNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+/** Loosely match a scanned name to the best {id,name} in a list; '' if none. */
+function _purBestMatch(name, list) {
+  const n = _purNorm(name);
+  if (!n || !Array.isArray(list) || !list.length) return '';
+  const exact = list.find(x => _purNorm(x.name) === n);
+  if (exact) return exact.id;
+  const nt = n.split(' ').filter(t => t.length > 2);
+  let best = '', bestScore = 0;
+  for (const x of list) {
+    const xn = _purNorm(x.name); if (!xn) continue;
+    if (xn.includes(n) || n.includes(xn)) return x.id;          // substring either way
+    const xt = new Set(xn.split(' ').filter(t => t.length > 2));
+    if (!nt.length || !xt.size) continue;
+    const overlap = nt.filter(t => xt.has(t)).length;
+    const score = overlap / Math.min(nt.length, xt.size);
+    if (overlap >= 1 && score > bestScore) { bestScore = score; best = x.id; }
+  }
+  return bestScore >= 0.5 ? best : '';
+}
+
+/**
+ * Apply OCR-scanned bill data to the OPEN purchase panel. Only fills fields the
+ * user hasn't already typed, matches vendor/material names loosely against the
+ * masters, injects detected line items (dropping blank starter rows first), and
+ * recalculates. Returns a summary {vendor,billNo,date,items} for the toast.
+ * Called by purchaseScan.js via window.purApplyScan.
+ */
+window.purApplyScan = function (data) {
+  data = data || {};
+  const summary = { vendor: false, billNo: false, date: false, items: 0, unmatched: 0 };
+
+  const vSel = document.getElementById('plFormVendor');
+  if (vSel && !vSel.value && data.vendorName) {
+    const id = _purBestMatch(data.vendorName, state.vendors || []);
+    if (id) { vSel.value = id; vSel.dispatchEvent(new Event('change')); summary.vendor = true; }
+  }
+  const bEl = document.getElementById('plFormBillNo');
+  if (bEl && !bEl.value && data.billNo) { bEl.value = String(data.billNo).trim(); summary.billNo = true; }
+  const dEl = document.getElementById('plFormDate');
+  if (dEl && data.dateISO) { dEl.value = data.dateISO; summary.date = true; }
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (items.length) {
+    // Remove untouched starter rows (no material, qty, or rate) before injecting.
+    [...document.querySelectorAll('#plFormTableBody tr')].forEach(tr => {
+      const mat = tr.querySelector('.pur-mat')?.value;
+      const qty = tr.querySelector('.pur-qty')?.value;
+      const rate = tr.querySelector('.pur-rate')?.value;
+      if (!mat && !qty && !rate) tr.remove();
+    });
+    items.forEach(it => {
+      const rawMatId = it.name ? _purBestMatch(it.name, state.rawMaterials || []) : '';
+      _addPurRow({
+        rawMatId: rawMatId || undefined,
+        qty: (it.qty != null ? it.qty : undefined),
+        rate: (it.rate != null ? it.rate : undefined),
+        hsn: it.hsn || undefined,
+        taxPct: (it.taxPct != null ? it.taxPct : undefined),
+        unit: it.unit || undefined,
+      });
+      if (!rawMatId) {
+        summary.unmatched++;
+        // Surface the OCR text in the editable Ref cell so the user can pick a material.
+        const rows = document.querySelectorAll('#plFormTableBody tr');
+        const tr = rows[rows.length - 1];
+        const refEl = tr && tr.querySelector('.pur-ref');
+        if (refEl && !refEl.value && it.name) refEl.value = String(it.name).slice(0, 40);
+      }
+      summary.items++;
+    });
+    updatePanelRowNums();
+  }
+  calcPanelPurchaseTotal();
+  _purAutoScope();
+  return summary;
+};
+
 /** Repopulate the row's unit picker with the chosen material's units. */
 window._purMatChanged = function(sel) {
   const rmId = sel.value;

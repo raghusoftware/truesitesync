@@ -63,7 +63,7 @@
     <link rel="stylesheet" href="css/theme-twotone.css?v=1.0.4">
     <link rel="stylesheet" href="css/shell.css?v=1.0.95">
     <link rel="stylesheet" href="css/tools.css?v=1.0.0">
-    <script type="module" src="js/app.js?v=1.6.309"></script>
+    <script type="module" src="js/app.js?v=1.6.310"></script>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -2589,7 +2589,12 @@
               <div class="sub">Fill in the purchase details, add line items, then save.</div>
             </div>
           </div>
-          <button onclick="closePurchaseFormPanel()" class="lxbtn-close" title="Close (Esc)">✕</button>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" onclick="window.purScanBill && window.purScanBill()" title="Scan a paper bill or PDF and auto-fill the form (OCR)" style="display:inline-flex;align-items:center;gap:7px;padding:9px 15px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,.35);">
+              <span style="font-size:15px;">📷</span> Scan Bill
+            </button>
+            <button onclick="closePurchaseFormPanel()" class="lxbtn-close" title="Close (Esc)">✕</button>
+          </div>
         </div>
 
         <!-- Scrollable form body -->
