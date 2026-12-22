@@ -13,7 +13,7 @@ const maxDate = (...ds: (string | null | undefined)[]) => {
 };
 
 Deno.serve(async (req: Request) => {
-  const cors = { 'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS' };
+  const cors = { 'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS' };
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
 
   try {
@@ -24,7 +24,35 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({error:'Unauthorized'}), {status:403, headers:{...cors,'Content-Type':'application/json'}});
     }
 
+    const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+    // ── Follow-up CRM: save one contact's status / next date / do-not-contact, and append a log entry.
+    if (req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      if (body.op !== 'crm_save' || typeof body.key !== 'string' || !body.key || body.key.length > 200) return json({ error: 'Bad request' }, 400);
+      const STATUSES = ['new', 'contacted', 'demo_booked', 'demo_done', 'interested', 'customer', 'not_interested'];
+      const { data: cur } = await sb.from('sa_crm').select('*').eq('key', body.key).maybeSingle();
+      const row: any = cur || { key: body.key, status: 'new', dnd: false, next_at: null, log: [] };
+      if (typeof body.name === 'string') row.name = body.name.slice(0, 120);
+      if (STATUSES.includes(body.status)) row.status = body.status;
+      if (typeof body.dnd === 'boolean') row.dnd = body.dnd;
+      if (row.status === 'not_interested') row.dnd = true;
+      if ('next_at' in body) row.next_at = /^\d{4}-\d{2}-\d{2}$/.test(String(body.next_at || '')) ? body.next_at : null;
+      const e = body.entry;
+      if (e && typeof e === 'object') {
+        const TYPES = ['call', 'whatsapp', 'demo', 'email', 'note', 'status'];
+        const log = Array.isArray(row.log) ? row.log : [];
+        log.unshift({ at: new Date().toISOString(), by: user.email, type: TYPES.includes(e.type) ? e.type : 'note', text: String(e.text || '').slice(0, 1000) });
+        row.log = log.slice(0, 200);
+      }
+      row.updated_at = new Date().toISOString(); row.updated_by = user.email;
+      const { data: saved, error: sErr } = await sb.from('sa_crm').upsert(row).select().single();
+      if (sErr) return json({ error: sErr.message }, 500);
+      return json({ ok: true, row: saved });
+    }
+
     const { data: { users } } = await sb.auth.admin.listUsers({ perPage: 1000 });
+    const { data: crm } = await sb.from('sa_crm').select('*');
     const { data: dataCounts } = await sb.from('user_data').select('user_id, data_key');
     const { data: projectData } = await sb.from('user_data').select('user_id, data').eq('data_key', 'projects');
     const { data: orgs } = await sb.from('organizations').select('*');
@@ -182,7 +210,7 @@ Deno.serve(async (req: Request) => {
 
     const orgList = (orgs || []).map((o: any) => ({ ...o, projects: orgProjectMap[o.id] || 0, ...(payMap[o.id] || {}) }));
 
-    return new Response(JSON.stringify({ users: userList, stats, leads, demoLeads: demoLeads || [], orgs: orgList, errors: errors || [], errorGroups, moduleUsage }), {
+    return new Response(JSON.stringify({ users: userList, stats, leads, demoLeads: demoLeads || [], orgs: orgList, errors: errors || [], errorGroups, moduleUsage, crm: crm || [] }), {
       headers: { ...cors, 'Content-Type':'application/json', 'Connection':'keep-alive' }
     });
   } catch (e) {
