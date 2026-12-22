@@ -32,9 +32,28 @@ Deno.serve(async (req: Request) => {
     const { data: subs } = await sb.from('subscriptions').select('*').order('created_at', { ascending: false });
     const { data: leads } = await sb.from('download_leads').select('*').order('downloaded_at', { ascending: false }).limit(200);
     const { data: demoLeads } = await sb.from('demo_leads').select('*').order('created_at', { ascending: false }).limit(300);
+    // Support feed: app errors reported by users.
+    const { data: errors } = await sb.from('client_errors').select('created_at,user_email,message,source,url,app_version').order('created_at', { ascending: false }).limit(300);
     // Real activity: session refreshes (app opened), data saved, client errors logged.
     const { data: activity } = await sb.rpc('admin_user_activity');
     const { data: orgProjects } = await sb.rpc('admin_org_project_counts');
+
+    // Module usage — paginate module_data (exceeds the 1000-row cap) and aggregate in memory.
+    const moduleAgg: Record<string, { module: string; records: number; orgSet: Set<string> }> = {};
+    for (let from = 0; from < 60000; from += 1000) {
+      const { data: page, error: pErr } = await sb.from('module_data').select('module_name, organization_id').range(from, from + 999);
+      if (pErr || !page || !page.length) break;
+      page.forEach((r: any) => {
+        const m = r.module_name || 'unknown';
+        const a = moduleAgg[m] ||= { module: m, records: 0, orgSet: new Set<string>() };
+        a.records += 1;
+        if (r.organization_id) a.orgSet.add(r.organization_id);
+      });
+      if (page.length < 1000) break;
+    }
+    const moduleUsage = Object.values(moduleAgg)
+      .map(a => ({ module: a.module, records: a.records, orgs: a.orgSet.size }))
+      .sort((x, y) => y.records - x.records);
 
     const userDataMap: Record<string, string[]> = {};
     (dataCounts || []).forEach((d: any) => {
@@ -100,6 +119,24 @@ Deno.serve(async (req: Request) => {
       };
     });
 
+    // Group errors by a normalized signature so repeat problems surface.
+    const errNorm = (m: string) => (m || '').toLowerCase()
+      .replace(/https?:\/\/\S+/g, '').replace(/['"][^'"]*['"]/g, '')
+      .replace(/\d+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const egMap: Record<string, any> = {};
+    (errors || []).forEach((e: any) => {
+      const key = errNorm(e.message) || '(empty)';
+      const g = egMap[key] ||= { message: e.message || '(no message)', count: 0, userSet: new Set<string>(), last_seen: e.created_at, source: e.source, app_version: e.app_version };
+      g.count += 1;
+      if (e.user_email) g.userSet.add(e.user_email);
+      if (e.created_at > g.last_seen) { g.last_seen = e.created_at; g.message = e.message || g.message; g.source = e.source; g.app_version = e.app_version; }
+    });
+    const errorGroups = Object.values(egMap)
+      .map((g: any) => ({ message: g.message, count: g.count, users: g.userSet.size, last_seen: g.last_seen, source: g.source, app_version: g.app_version }))
+      .sort((a: any, b: any) => b.count - a.count);
+    const errors24h = (errors || []).filter((e: any) => new Date(e.created_at).getTime() > now - 86400000).length;
+    const errors7d = (errors || []).filter((e: any) => new Date(e.created_at).getTime() > now - 7 * 86400000).length;
+
     const activeSince = (ms: number) => userList.filter((u: any) => u.last_active && new Date(u.last_active).getTime() > now - ms).length;
     const paidOrgIds = Object.keys(payMap).filter(id => payMap[id].payments > 0);
     const stats = {
@@ -115,11 +152,13 @@ Deno.serve(async (req: Request) => {
       totalLeads: (leads || []).length,
       totalDemoLeads: (demoLeads || []).length,
       totalRevenue: (subs || []).filter((s: any) => PAID_STATUSES.includes(String(s.status || '').toLowerCase())).reduce((sum: number, s: any) => sum + (s.amount_inr || 0), 0),
+      errors24h,
+      errors7d,
     };
 
     const orgList = (orgs || []).map((o: any) => ({ ...o, projects: orgProjectMap[o.id] || 0, ...(payMap[o.id] || {}) }));
 
-    return new Response(JSON.stringify({ users: userList, stats, leads, demoLeads: demoLeads || [], orgs: orgList }), {
+    return new Response(JSON.stringify({ users: userList, stats, leads, demoLeads: demoLeads || [], orgs: orgList, errors: errors || [], errorGroups, moduleUsage }), {
       headers: { ...cors, 'Content-Type':'application/json', 'Connection':'keep-alive' }
     });
   } catch (e) {
