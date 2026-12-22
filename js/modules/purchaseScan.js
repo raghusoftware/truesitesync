@@ -307,7 +307,10 @@ async function _takePhoto() {
   const cam = _cameraPlugin();
   if (!cam) { _openFilePicker(); return; }   // fallback if the plugin isn't present
   try {
-    const photo = await cam.getPhoto({ quality: 85, allowEditing: false, resultType: 'dataUrl', source: 'CAMERA', correctOrientation: true, saveToGallery: false });
+    // Downscale + moderate quality: a full-res base64 dataUrl is heavy and the
+    // memory spike can make Android kill & recreate the WebView Activity (which
+    // used to drop the session). ~1600px wide is ample for OCR and far lighter.
+    const photo = await cam.getPhoto({ quality: 60, width: 1600, allowEditing: false, resultType: 'dataUrl', source: 'CAMERA', correctOrientation: true, saveToGallery: false });
     if (photo && photo.dataUrl) window.purScanHandleImage(photo.dataUrl);
   } catch (err) {
     // The user cancelling the camera is not an error.
