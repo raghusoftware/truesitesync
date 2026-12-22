@@ -373,7 +373,7 @@ function _renderProduct() {
   const top = mods.slice(0, 12);
   const bottom = mods.slice().reverse().slice(0, 8);
 
-  let html = `<div class="sa-sec-h">🔥 Most-used modules (by records created)</div>`;
+  let html = `<div class="sa-sec-h">🔥 Top modules by adoption (companies using each)</div>`;
   html += `<div class="sa-bars">` + top.map(m => `
     <div class="sa-bar-row">
       <div class="sa-bar-name">${esc(m.module)}</div>
