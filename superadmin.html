@@ -90,6 +90,34 @@
     .sub{font-size:10px;color:#94a3b8;margin-top:2px}
     @media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:600px){.kpi-grid{grid-template-columns:1fr}.container{padding:12px}.tbl{font-size:11px}.tbl th,.tbl td{padding:8px 10px}}
+
+    /* Command Center additions */
+    .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    .tab{white-space:nowrap;flex:0 0 auto}
+    .attn{background:#fff;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+    .attn-ok{border-color:#a7f3d0}
+    .attn-h{font-size:12px;font-weight:800;color:#b45309;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+    .attn-row{display:flex;align-items:center;gap:9px;font-size:13px;color:#334155;padding:4px 0}
+    .attn-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .attn-cta{margin-left:auto;font-size:11px;font-weight:700;color:#fff;background:#dc2626;border:none;border-radius:7px;padding:4px 11px;cursor:pointer;font-family:inherit}
+    .attn-cta:hover{background:#b91c1c}
+    .sec-h{font-size:13px;font-weight:800;color:#0f172a;margin:18px 0 10px;display:flex;align-items:center;gap:8px}
+    .hcount{font-size:11px;font-weight:700;color:#fff;background:#94a3b8;border-radius:20px;padding:1px 8px}
+    .hact{font-size:11px;font-weight:700;color:#dc2626}
+    .note{font-size:11px;color:#94a3b8;line-height:1.5;margin-top:14px;padding:10px 12px;background:#f8fafc;border-radius:9px}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+    .ec{background:#fff;border:1px solid #fecaca;border-radius:11px;padding:12px}
+    .ec-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+    .ec-meta{font-size:10px;color:#94a3b8}
+    .ec-msg{font-size:12px;font-weight:600;color:#0f172a;line-height:1.4;word-break:break-word}
+    .bars{display:flex;flex-direction:column;gap:7px}
+    .bar-row{display:flex;align-items:center;gap:10px}
+    .bar-name{flex:0 0 130px;font-size:11px;font-weight:600;color:#334155;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bar-track{flex:1;height:14px;background:#f1f5f9;border-radius:7px;overflow:hidden}
+    .bar-fill{height:100%;background:linear-gradient(90deg,#dc2626,#ea580c);border-radius:7px}
+    .bar-val{flex:0 0 auto;font-size:11px;font-weight:700;color:#0f172a;font-family:'JetBrains Mono',monospace}
+    .chips{display:flex;flex-wrap:wrap;gap:7px}
+    .uchip{font-size:11px;color:#64748b;background:#f1f5f9;border-radius:20px;padding:4px 11px}.uchip b{color:#0f172a}
   </style>
 </head>
 <body>
@@ -123,11 +151,17 @@
   </div>
 
   <div class="container">
-    <div class="kpi-grid" id="kpiGrid"></div>
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('users',this)">Users</button>
-      <button class="tab" onclick="switchTab('leads',this)">Download Leads</button>
-      <button class="tab" onclick="switchTab('orgs',this)">Organizations</button>
+    <div id="attnStrip"></div>
+    <div class="tabs" id="tabBar">
+      <button class="tab active" data-tab="command" onclick="switchTab('command',this)">Command</button>
+      <button class="tab" data-tab="support" onclick="switchTab('support',this)">Support</button>
+      <button class="tab" data-tab="health" onclick="switchTab('health',this)">Health &amp; Churn</button>
+      <button class="tab" data-tab="sales" onclick="switchTab('sales',this)">Sales</button>
+      <button class="tab" data-tab="product" onclick="switchTab('product',this)">Product</button>
+      <button class="tab" data-tab="revenue" onclick="switchTab('revenue',this)">Revenue</button>
+      <button class="tab" data-tab="users" onclick="switchTab('users',this)">Users</button>
+      <button class="tab" data-tab="leads" onclick="switchTab('leads',this)">Leads</button>
+      <button class="tab" data-tab="orgs" onclick="switchTab('orgs',this)">Companies</button>
     </div>
     <div id="tabContent"></div>
   </div>
@@ -178,10 +212,9 @@ async function doLogout() {
 
 async function loadData() {
   if (!sb) return;
-  const kpiEl = document.getElementById('kpiGrid');
   const tabEl = document.getElementById('tabContent');
-  kpiEl.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#94a3b8;">Loading...</div>';
-  tabEl.innerHTML = '';
+  document.getElementById('attnStrip').innerHTML = '';
+  tabEl.innerHTML = '<div class="empty">Loading command data…</div>';
 
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -192,37 +225,179 @@ async function loadData() {
     if (!res.ok) throw new Error('Error ' + res.status);
     _data = await res.json();
     if (_data.error) throw new Error(_data.error);
-    renderKPIs();
-    renderUsers();
+    _intel = deriveIntel(_data);
+    renderAttention();
+    switchTab(_tab || 'command');
   } catch(e) {
-    kpiEl.innerHTML = '';
+    document.getElementById('attnStrip').innerHTML = '';
     tabEl.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>' + e.message + '</div>';
   }
 }
 
-function renderKPIs() {
-  if (!_data) return;
-  const s = _data.stats;
-  document.getElementById('kpiGrid').innerHTML = [
-    kpi(s.totalUsers, 'Total Users', '#2563eb'),
-    kpi(s.activeToday, 'Active Today', '#059669'),
-    kpi(s.activeWeek, 'Active 7 Days', '#0891b2'),
-    kpi(s.activeMonth ?? '—', 'Active 30 Days', '#0e7490'),
-    kpi(s.paidOrgs, 'Paying Companies', '#059669'),
-    kpi('₹' + (s.totalRevenue||0).toLocaleString('en-IN'), 'Revenue Received', '#059669'),
-    kpi(s.withProjects, 'With Projects', '#7c3aed'),
-    kpi(s.totalLeads, 'Downloads', '#ea580c'),
-  ].join('');
+// ═══ Command Center intel ═══
+let _intel = null, _tab = 'command';
+const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
+const tms = d => d ? new Date(d).getTime() : 0;
+const waLink = p => { const x = String(p||'').replace(/[^0-9]/g,''); return x ? 'https://wa.me/'+(x.length===10?'91'+x:x) : ''; };
+const fmtDT = d => d ? new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
+
+function deriveIntel(data) {
+  const users = data.users||[], orgs = data.orgs||[], N = Date.now();
+  const orgLast = {};
+  users.forEach(u => { if (!u.org_id) return; const la = tms(u.last_active); if (la > (orgLast[u.org_id]||0)) orgLast[u.org_id] = la; });
+  const companies = orgs.map(o => {
+    const lastActive = orgLast[o.id] || tms(o.last_paid_at) || 0;
+    const plan = String(o.plan||'free').toLowerCase();
+    const paidUntil = tms(o.paid_until);
+    const everPaid = (o.payments||0) > 0 || (o.paid_total||0) > 0;
+    const isPaid = everPaid && (!paidUntil || paidUntil >= N);
+    const isLapsed = everPaid && paidUntil && paidUntil < N;
+    const trialEnd = tms(o.trial_ends_at) || (tms(o.created_at) + 6*DAY);
+    const onTrial = !everPaid && plan === 'free';
+    return { id:o.id, name:o.name||'(unnamed)', email:o.email||'', phone:o.phone||'', plan,
+      projects:o.projects||0, createdAt:o.created_at, isActive:o.is_active!==false,
+      lastActive:lastActive||null, dormantDays:lastActive?Math.floor((N-lastActive)/DAY):null,
+      everPaid, isPaid, isLapsed, onTrial, trialDaysLeft:Math.ceil((trialEnd-N)/DAY),
+      paidTotal:o.paid_total||0, paidPlan:o.paid_plan||null, paidUntil:o.paid_until||null, pending:o.pending||0 };
+  });
+  const risk = {
+    lapsed: companies.filter(c => c.isLapsed),
+    trialEnding: companies.filter(c => c.onTrial && c.trialDaysLeft >= 0 && c.trialDaysLeft <= 7),
+    dormantPaid: companies.filter(c => c.isPaid && c.dormantDays != null && c.dormantDays >= 14),
+    pendingPay: companies.filter(c => !c.isPaid && c.pending > 0),
+  };
+  const paid = companies.filter(c => c.everPaid), planRev = {};
+  paid.forEach(c => { const k = c.paidPlan||c.plan||'other'; (planRev[k] = planRev[k]||{plan:k,orgs:0,revenue:0}); planRev[k].orgs++; planRev[k].revenue += c.paidTotal; });
+  return { companies, risk, planRev: Object.values(planRev).sort((a,b)=>b.revenue-a.revenue),
+    activeBook: companies.filter(c=>c.isPaid).reduce((s,c)=>s+c.paidTotal,0),
+    payingNow: companies.filter(c=>c.isPaid).length, paidEver: paid.length };
 }
 
-function kpi(v,l,c) {
-  return '<div class="kpi" style="border-left-color:'+c+'"><div class="kpi-val mono">'+v+'</div><div class="kpi-label">'+l+'</div></div>';
+function renderAttention() {
+  const el = document.getElementById('attnStrip'); if (!el || !_intel) return;
+  const s = _data.stats||{}, r = _intel.risk, items = [];
+  if (s.errors24h) items.push(['#dc2626','<b>'+s.errors24h+'</b> app error'+(s.errors24h>1?'s':'')+' in last 24h','support','Triage']);
+  if (r.lapsed.length) items.push(['#dc2626','<b>'+r.lapsed.length+'</b> paid '+(r.lapsed.length>1?'companies':'company')+' lapsed','health','View']);
+  if (r.trialEnding.length) items.push(['#d97706','<b>'+r.trialEnding.length+'</b> trial'+(r.trialEnding.length>1?'s':'')+' ending ≤7 days','health','Convert']);
+  if (r.dormantPaid.length) items.push(['#ea580c','<b>'+r.dormantPaid.length+'</b> paying '+(r.dormantPaid.length>1?'companies':'company')+' dormant 14d+','health','Re-engage']);
+  if (r.pendingPay.length) items.push(['#ea580c','<b>'+r.pendingPay.length+'</b> payment'+(r.pendingPay.length>1?'s':'')+' pending','revenue','Check']);
+  if (!items.length) { el.innerHTML = '<div class="attn attn-ok"><div class="attn-h" style="color:#059669">✓ All clear — nothing critical right now</div></div>'; return; }
+  el.innerHTML = '<div class="attn"><div class="attn-h">⚡ Needs attention now</div>' + items.map(a =>
+    '<div class="attn-row"><span class="attn-dot" style="background:'+a[0]+'"></span><span>'+a[1]+'</span><button class="attn-cta" onclick="switchTab(\''+a[2]+'\')">'+a[3]+'</button></div>').join('') + '</div>';
+}
+
+function kpi2(v,l,c,sub) {
+  return '<div class="kpi" style="border-left-color:'+c+'"><div class="kpi-val mono">'+v+'</div><div class="kpi-label">'+l+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div>';
+}
+
+function renderCommand() {
+  const c = document.getElementById('tabContent'), s = _data.stats||{}, d = _intel;
+  const conv = s.totalOrgs ? Math.round((d.paidEver||s.paidOrgs||0)/s.totalOrgs*100) : 0;
+  const active30 = d.companies.filter(x => x.dormantDays != null && x.dormantDays <= 30).length;
+  c.innerHTML = '<div class="sec-h">Business health — at a glance</div><div class="kpi-grid">'
+    + kpi2(inr(s.mrr), 'MRR', '#059669', (s.activeSubs||0)+' active subs')
+    + kpi2(inr(s.arr), 'ARR (run-rate)', '#059669', 'annualized')
+    + kpi2(inr(s.totalRevenue), 'Revenue collected', '#10b981', 'lifetime')
+    + kpi2(s.totalOrgs ?? '—', 'Companies', '#dc2626', active30+' active 30d')
+    + kpi2(s.activeToday ?? '—', 'Active today', '#ea580c', (s.activeWeek??0)+' this week')
+    + kpi2(d.payingNow ?? '—', 'Paying now', '#7c3aed', (d.paidEver||0)+' ever')
+    + kpi2(conv+'%', 'Paid conversion', '#2563eb', 'of all companies')
+    + kpi2((s.errors24h!=null?s.errors24h:'—'), 'Errors 24h', s.errors24h?'#dc2626':'#94a3b8', (s.errors7d!=null?s.errors7d+' in 7d':''))
+    + '</div><div class="note">MRR counts active subscriptions with a confirmed term (annual plans ÷ 12). “Revenue collected” is lifetime confirmed payments. Pending / abandoned checkouts are excluded from both.</div>';
+}
+
+function renderSupport() {
+  const c = document.getElementById('tabContent'), groups = _data.errorGroups||[], recent = _data.errors||[];
+  if (!groups.length && !recent.length) { c.innerHTML = '<div class="empty"><div class="empty-icon">🛟</div>No errors logged — clean run.</div>'; return; }
+  const recurring = groups.filter(g => g.count >= 3);
+  let h = '';
+  if (recurring.length) {
+    h += '<div class="sec-h" style="color:#dc2626">🔁 Recurring problems — fix at the product level</div><div class="cards">'
+      + recurring.map(g => '<div class="ec"><div class="ec-top"><span class="chip chip-red">'+g.count+'×</span><span class="ec-meta">'+(g.users||0)+' user'+(g.users===1?'':'s')+' · '+fmtDT(g.last_seen)+'</span></div><div class="ec-msg">'+esc(g.message)+'</div>'+(g.source?'<div class="sub">source: '+esc(g.source)+(g.app_version?' · v'+esc(g.app_version):'')+'</div>':'')+'</div>').join('') + '</div>';
+  }
+  h += '<div class="sec-h">Latest errors ('+recent.length+')</div><div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>When</th><th>Message</th><th>Source</th><th>User</th><th>Ver</th></tr></thead><tbody>';
+  recent.slice(0,80).forEach(e => {
+    h += '<tr><td class="nowrap" style="font-size:11px;color:#64748b">'+fmtDT(e.created_at)+'</td><td style="max-width:360px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(esc(e.message)||'—')+'</div></td><td style="color:#64748b">'+(esc(e.source)||'—')+'</td><td style="color:#64748b;font-size:11px">'+(esc(e.user_email)||'—')+'</td><td class="nowrap" style="color:#64748b">'+(esc(e.app_version)||'—')+'</td></tr>';
+  });
+  c.innerHTML = h + '</tbody></table></div>';
+}
+
+function companyRow(c) {
+  const wa = waLink(c.phone);
+  const reach = wa ? '<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener">WhatsApp</a>' : (c.email ? '<a class="abtn abtn-blue" href="mailto:'+esc(c.email)+'">Email</a>' : '<span style="color:#cbd5e1">—</span>');
+  return '<tr><td><div class="user-name">'+esc(c.name)+'</div><div class="user-email">'+esc(c.email||c.phone||'')+'</div></td><td class="center"><span class="chip chip-purple">'+esc(c.plan)+'</span></td><td class="center" style="font-size:11px;color:#64748b">'+(c.dormantDays!=null?c.dormantDays+'d ago':'never')+'</td><td class="center">'+c._act+'</td><td class="center nowrap">'+reach+'</td></tr>';
+}
+
+function renderHealth() {
+  const c = document.getElementById('tabContent'), r = _intel.risk;
+  const block = (title,color,list,act) => {
+    if (!list.length) return '';
+    list.forEach(x => x._act = act(x));
+    return '<div class="sec-h" style="color:'+color+'">'+title+' <span class="hcount">'+list.length+'</span></div><div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Company</th><th class="center">Plan</th><th class="center">Last active</th><th class="center">Do this</th><th class="center">Reach</th></tr></thead><tbody>'+list.map(companyRow).join('')+'</tbody></table></div>';
+  };
+  let h = '';
+  h += block('💸 Lapsed — paid, now expired', '#dc2626', r.lapsed, () => '<span class="hact">Call to renew</span>');
+  h += block('⏳ Trials ending ≤7 days', '#d97706', r.trialEnding, x => '<span class="hact">'+x.trialDaysLeft+'d left — close</span>');
+  h += block('😴 Paying but dormant 14d+', '#ea580c', r.dormantPaid, () => '<span class="hact">Re-engage</span>');
+  h += block('🧾 Payment pending', '#2563eb', r.pendingPay, () => '<span class="hact">Confirm payment</span>');
+  c.innerHTML = h || '<div class="empty"><div class="empty-icon">🛡️</div>No at-risk companies. Retention is healthy.</div>';
+}
+
+function renderSales() {
+  const c = document.getElementById('tabContent'), s = _data.stats||{}, leads = _data.leads||[], demo = _data.demoLeads||[];
+  const wk = Date.now() - 7*DAY, lw = leads.filter(l => tms(l.downloaded_at) > wk).length, dw = demo.filter(l => tms(l.created_at) > wk).length;
+  const conv = s.totalOrgs ? Math.round((_intel.paidEver||s.paidOrgs||0)/s.totalOrgs*100) : 0;
+  let h = '<div class="kpi-grid">'+kpi2(lw,'Downloads this week','#ea580c',leads.length+' total')+kpi2(dw,'Demo reqs this week','#7c3aed',demo.length+' total')+kpi2(conv+'%','Trial → Paid','#059669','all-time')+kpi2(_intel.payingNow,'Paying companies','#dc2626','')+'</div>';
+  h += '<div class="sec-h">🎥 Demo requests</div>';
+  if (!demo.length) h += '<div class="empty" style="padding:24px">No demo requests yet.</div>';
+  else {
+    h += '<div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Company</th><th>Phone</th><th>Interest</th><th class="center">When</th></tr></thead><tbody>';
+    demo.forEach(l => { const wa = waLink(l.phone); h += '<tr><td style="font-weight:600">'+(esc(l.name)||'—')+'</td><td style="color:#64748b">'+(esc(l.company)||'—')+'</td><td>'+(wa?'<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener">'+esc(l.phone)+'</a>':(esc(l.phone)||'—'))+'</td><td style="color:#64748b">'+(esc(l.interest)||'—')+'</td><td class="center nowrap" style="font-size:11px;color:#64748b">'+fmtDT(l.created_at)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  h += '<div class="sec-h">⬇️ Download leads</div>';
+  if (!leads.length) h += '<div class="empty" style="padding:24px">No download leads yet.</div>';
+  else {
+    h += '<div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="center">Platform</th><th class="center">When</th></tr></thead><tbody>';
+    leads.forEach(l => { const wa = waLink(l.phone), pc = l.platform==='windows'?'chip-blue':'chip-green'; h += '<tr><td style="font-weight:600">'+(esc(l.name)||'—')+'</td><td>'+(wa?'<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener">'+esc(l.phone)+'</a>':(esc(l.phone)||'—'))+'</td><td style="color:#64748b;font-size:12px">'+(esc(l.email)||'—')+'</td><td class="center"><span class="chip '+pc+'">'+(esc(l.platform)||'—')+'</span></td><td class="center nowrap" style="font-size:11px;color:#64748b">'+fmtDT(l.downloaded_at)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  c.innerHTML = h;
+}
+
+function renderProduct() {
+  const c = document.getElementById('tabContent'), mods = _data.moduleUsage||[];
+  if (!mods.length) { c.innerHTML = '<div class="empty"><div class="empty-icon">📊</div>No module usage recorded yet.</div>'; return; }
+  const max = Math.max.apply(null, mods.map(m => m.records||0).concat([1]));
+  const top = mods.slice(0,14), bottom = mods.slice().reverse().slice(0,10);
+  let h = '<div class="sec-h">🔥 Top modules by adoption (companies using each)</div><div class="bars">';
+  top.forEach(m => { h += '<div class="bar-row"><div class="bar-name">'+esc(m.module)+'</div><div class="bar-track"><div class="bar-fill" style="width:'+Math.max(4,Math.round((m.records/max)*100))+'%"></div></div><div class="bar-val">'+(m.records||0).toLocaleString('en-IN')+'<span style="color:#94a3b8"> · '+(m.orgs||0)+' co</span></div></div>'; });
+  h += '</div><div class="sec-h">🧊 Least-used — candidates to cut or fix</div><div class="chips">'+bottom.map(m => '<span class="uchip">'+esc(m.module)+' <b>'+(m.records||0)+'</b></span>').join('')+'</div>';
+  c.innerHTML = h;
+}
+
+function renderRevenue() {
+  const c = document.getElementById('tabContent'), s = _data.stats||{}, d = _intel;
+  const arpu = d.paidEver ? s.totalRevenue/Math.max(d.paidEver,1) : 0;
+  let h = '<div class="kpi-grid">'+kpi2(inr(s.mrr),'MRR','#059669',(s.activeSubs||0)+' active subs')+kpi2(inr(s.arr),'ARR (run-rate)','#059669','annualized')+kpi2(inr(s.totalRevenue),'Revenue collected','#10b981','lifetime')+kpi2(inr(d.activeBook),'Active book','#dc2626','valid subs')+kpi2(inr(arpu),'Avg / paid company','#2563eb','lifetime')+'</div>';
+  h += '<div class="sec-h">Revenue by plan</div>';
+  if (!d.planRev.length) h += '<div class="empty" style="padding:24px">No confirmed payments yet.</div>';
+  else {
+    h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Plan</th><th class="center">Paid companies</th><th class="right">Revenue</th></tr></thead><tbody>';
+    d.planRev.forEach(p => { h += '<tr><td><span class="chip chip-purple">'+esc(p.plan)+'</span></td><td class="center" style="font-weight:700">'+p.orgs+'</td><td class="right" style="font-weight:700">'+inr(p.revenue)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  h += '<div class="note">MRR &amp; ARR count active subscriptions with a confirmed term (annual ÷ 12). “Active book” is lifetime paid from companies whose paid period hasn’t expired. Cash received, not accrual.</div>';
+  c.innerHTML = h;
 }
 
 function switchTab(t, btn) {
+  _tab = t;
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  if (t==='users') renderUsers(); else if (t==='leads') renderLeads(); else renderOrgs();
+  const el = btn || document.querySelector('.tab[data-tab="'+t+'"]');
+  if (el) el.classList.add('active');
+  const map = { command:renderCommand, support:renderSupport, health:renderHealth, sales:renderSales, product:renderProduct, revenue:renderRevenue, users:renderUsers, leads:renderLeads, orgs:renderOrgs };
+  (map[t] || renderCommand)();
 }
 
 // ═══ Users: filters ═══

@@ -137,6 +137,27 @@ Deno.serve(async (req: Request) => {
     const errors24h = (errors || []).filter((e: any) => new Date(e.created_at).getTime() > now - 86400000).length;
     const errors7d = (errors || []).filter((e: any) => new Date(e.created_at).getTime() > now - 7 * 86400000).length;
 
+    // Recurring revenue: active subscriptions with a confirmed future term.
+    // Each sub's monthly value = amount / (term in months); annual plans divide by ~12.
+    const subMonths = (s: any) => {
+      if (s.starts_at && s.ends_at) {
+        const days = (new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / 86400000;
+        if (days > 0) return Math.max(1, Math.round(days / 30.44));
+      }
+      return 12;
+    };
+    let mrr = 0, arr = 0, activeSubs = 0;
+    (subs || []).forEach((s: any) => {
+      const active = PAID_STATUSES.includes(String(s.status || '').toLowerCase())
+        && s.ends_at && new Date(s.ends_at).getTime() > now;
+      if (!active) return;
+      activeSubs += 1;
+      const m = subMonths(s);
+      mrr += (s.amount_inr || 0) / m;
+      arr += (s.amount_inr || 0) * (12 / m);
+    });
+    mrr = Math.round(mrr); arr = Math.round(arr);
+
     const activeSince = (ms: number) => userList.filter((u: any) => u.last_active && new Date(u.last_active).getTime() > now - ms).length;
     const paidOrgIds = Object.keys(payMap).filter(id => payMap[id].payments > 0);
     const stats = {
@@ -154,6 +175,9 @@ Deno.serve(async (req: Request) => {
       totalRevenue: (subs || []).filter((s: any) => PAID_STATUSES.includes(String(s.status || '').toLowerCase())).reduce((sum: number, s: any) => sum + (s.amount_inr || 0), 0),
       errors24h,
       errors7d,
+      mrr,
+      arr,
+      activeSubs,
     };
 
     const orgList = (orgs || []).map((o: any) => ({ ...o, projects: orgProjectMap[o.id] || 0, ...(payMap[o.id] || {}) }));

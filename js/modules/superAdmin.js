@@ -210,6 +210,8 @@ function _renderOverview() {
   c.innerHTML = `
     <div class="sa-sec-h">Business health — at a glance</div>
     <div class="sa-kpis">
+      ${_kpi(inr(s.mrr), 'MRR', '#059669', `${s.activeSubs ?? 0} active subs`)}
+      ${_kpi(inr(s.arr), 'ARR (run-rate)', '#059669', 'annualized')}
       ${_kpi(s.totalOrgs ?? '—', 'Companies', '#d6402c', `${d.companies ? d.companies.filter(x => x.dormantDays != null && x.dormantDays <= 30).length : 0} active in 30d`)}
       ${_kpi(s.activeToday ?? '—', 'Active today', '#ef8420', `${s.activeWeek ?? 0} this week`)}
       ${_kpi(d.payingNow ?? s.paidOrgs ?? '—', 'Paying now', '#059669', `${d.paidEver ?? s.paidOrgs ?? 0} paid ever`)}
@@ -219,7 +221,7 @@ function _renderOverview() {
       ${_kpi((s.totalLeads ?? 0) + (s.totalDemoLeads ?? 0), 'Leads captured', '#ea580c', `${s.totalDemoLeads ?? 0} demo reqs`)}
       ${_kpi((s.errors24h != null ? s.errors24h : '—'), 'Errors 24h', s.errors24h ? '#dc2626' : '#94a3b8', `${s.errors7d != null ? s.errors7d + ' in 7d' : 'support feed'}`)}
     </div>
-    <div class="sa-note">Figures are live from your Supabase backend. “Revenue collected” is confirmed paid subscriptions (lifetime), not a projected MRR — a true recurring-revenue figure needs a billing-period field, which I can wire in next.</div>
+    <div class="sa-note">Figures are live from your Supabase backend. <b>MRR</b> counts active subscriptions with a confirmed term (annual plans ÷ 12); <b>ARR</b> is that annualized. “Revenue collected” is lifetime confirmed payments. Pending / abandoned checkouts are excluded from all three.</div>
   `;
 }
 
@@ -391,10 +393,13 @@ function _renderRevenue() {
   const c = document.getElementById('saTabContent');
   if (!c || !_derived) return;
   const d = _derived;
+  const s = _data.stats || {};
   const arpu = d.payingNow ? d.totalRevenue / Math.max(d.paidEver, 1) : 0;
 
   let html = `<div class="sa-kpis">
-    ${_kpi(inr(d.totalRevenue), 'Revenue collected', '#059669', 'lifetime confirmed')}
+    ${_kpi(inr(s.mrr), 'MRR', '#059669', `${s.activeSubs ?? 0} active subs`)}
+    ${_kpi(inr(s.arr), 'ARR (run-rate)', '#059669', 'annualized')}
+    ${_kpi(inr(d.totalRevenue), 'Revenue collected', '#10b981', 'lifetime confirmed')}
     ${_kpi(inr(d.activeBook), 'Active book', '#d6402c', 'currently-valid subs')}
     ${_kpi(d.payingNow, 'Paying now', '#7c3aed', `${d.paidEver} paid ever`)}
     ${_kpi(inr(arpu), 'Avg / paid company', '#2563eb', 'lifetime')}
