@@ -3,30 +3,57 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1080px;height:1350px;overflow:hidden}
 body{font-family:Inter,"Segoe UI",sans-serif;background:#FBF3EC;position:relative;color:#1f1a17}
-.grid{position:absolute;inset:0;opacity:.5;background-image:radial-gradient(#e9d7c8 1.7px,transparent 1.7px);background-size:36px 36px;mask-image:linear-gradient(160deg,#000 0,#000 55%,transparent 85%)}
-.band{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(120deg,#B92C18 0%,#D6402C 48%,#EF8420 100%)}
+.grid{position:absolute;inset:0;opacity:.45;background-image:radial-gradient(#e9d7c8 1.7px,transparent 1.7px);background-size:36px 36px;mask-image:linear-gradient(160deg,#000 0,#000 55%,transparent 88%)}
+.band{position:absolute;left:0;right:0;bottom:0;height:132px;background:linear-gradient(120deg,#B92C18 0%,#D6402C 48%,#EF8420 100%)}
 .band:after{content:"";position:absolute;inset:0;opacity:.10;background:repeating-linear-gradient(-45deg,#fff 0 3px,transparent 3px 26px)}
-.band .web{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-weight:800;font-size:40px;letter-spacing:.5px}
-.wrap{position:absolute;inset:0;padding:70px 76px 150px;display:flex;flex-direction:column}
-.brand{display:flex;align-items:center;gap:15px}
-.brand img{width:76px;height:76px;object-fit:contain}
-.brand b{font-size:40px;font-weight:800;letter-spacing:-1px}
+.band .web{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-weight:800;font-size:37px;letter-spacing:.5px}
+.wrap{position:absolute;inset:0;padding:56px 64px 132px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{width:68px;height:68px;object-fit:contain}
+.brand b{font-size:37px;font-weight:800;letter-spacing:-1px}
 .brand b span{color:#D6402C}
-.chip{align-self:flex-start;margin-top:30px;background:#fff;border:2px solid #f0d9c8;color:#b4442a;font-weight:800;font-size:25px;padding:12px 26px;border-radius:40px;box-shadow:0 8px 20px rgba(185,44,24,.08);text-transform:uppercase;letter-spacing:.4px}
-.head{margin-top:26px;font-weight:900;letter-spacing:-2px;line-height:1.04;color:#1f1a17}
+.chip{align-self:flex-start;margin-top:22px;background:#fff;border:2px solid #f0d9c8;color:#b4442a;font-weight:800;font-size:23px;padding:10px 24px;border-radius:40px;box-shadow:0 8px 20px rgba(185,44,24,.08);text-transform:uppercase;letter-spacing:.4px}
+.head{margin-top:20px;font-weight:900;letter-spacing:-2px;line-height:1.03;color:#1f1a17}
 .head r{color:#D6402C;font-style:normal}
-.pts{margin-top:40px;display:flex;flex-direction:column;gap:24px}
-.pt{display:flex;align-items:flex-start;gap:22px}
-.pt .ck{flex-shrink:0;width:52px;height:52px;border-radius:50%;background:#16a34a;color:#fff;font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px}
-.pt .tx{font-size:36px;font-weight:600;color:#2b2420;line-height:1.28}
-.spacer{flex:1;min-height:20px}
-.bait{display:flex;align-items:center;gap:22px;background:#fff;border:2.5px dashed #ef8420;border-radius:26px;padding:26px 30px;box-shadow:0 18px 40px rgba(214,64,44,.12)}
-.bait .free{flex-shrink:0;background:linear-gradient(120deg,#d6402c,#ef8420);color:#fff;font-weight:900;font-size:27px;padding:14px 20px;border-radius:16px;letter-spacing:.5px;transform:rotate(-3deg)}
-.bait .bt{font-size:37px;font-weight:800;color:#1f1a17;line-height:1.15}
-.bait .bt small{display:block;font-size:26px;font-weight:600;color:#8a7f78;margin-top:4px}
-.cta{margin-top:26px;display:flex;align-items:center;justify-content:center;gap:20px;background:linear-gradient(120deg,#128C7E,#25D366);color:#fff;font-size:40px;font-weight:900;padding:28px;border-radius:24px;box-shadow:0 18px 40px rgba(18,140,126,.35);letter-spacing:.3px}
-.cta svg{width:52px;height:52px;flex-shrink:0}
-.cta .kw{background:rgba(255,255,255,.22);padding:4px 18px;border-radius:12px}
+.stage{height:360px;margin:26px 0 6px;position:relative;display:flex;align-items:center;justify-content:center}
+.pts{margin-top:18px;display:flex;flex-direction:column;gap:15px}
+.pt{display:flex;align-items:flex-start;gap:18px}
+.pt .ck{flex-shrink:0;width:44px;height:44px;border-radius:50%;background:#16a34a;color:#fff;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.pt .tx{font-size:31px;font-weight:600;color:#2b2420;line-height:1.26}
+.flex{flex:1;min-height:6px}
+.bait{display:flex;align-items:center;gap:20px;background:#fff;border:2.5px dashed #ef8420;border-radius:24px;padding:22px 28px;box-shadow:0 16px 36px rgba(214,64,44,.12);margin-top:16px}
+.bait .free{flex-shrink:0;background:linear-gradient(120deg,#d6402c,#ef8420);color:#fff;font-weight:900;font-size:25px;padding:12px 18px;border-radius:14px;letter-spacing:.5px;transform:rotate(-3deg)}
+.bait .bt{font-size:34px;font-weight:800;color:#1f1a17;line-height:1.15}
+.bait .bt small{display:block;font-size:24px;font-weight:600;color:#8a7f78;margin-top:3px}
+.cta{margin-top:18px;display:flex;align-items:center;justify-content:center;gap:18px;background:linear-gradient(120deg,#128C7E,#25D366);color:#fff;font-size:37px;font-weight:900;padding:24px;border-radius:22px;box-shadow:0 16px 36px rgba(18,140,126,.35);letter-spacing:.3px}
+.cta svg{width:48px;height:48px;flex-shrink:0}
+.cta .kw{background:rgba(255,255,255,.22);padding:3px 16px;border-radius:11px}
+
+/* ===== visual stage components ===== */
+.paper{background:#fff;border-radius:14px;box-shadow:0 26px 50px rgba(80,30,10,.22);padding:26px 28px;position:relative}
+.paper .ph{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1f2937;padding-bottom:12px;margin-bottom:16px}
+.paper .ph b{font-size:30px;font-weight:900;letter-spacing:1px;color:#1f2937}
+.paper .ln{height:11px;background:#e2e8f0;border-radius:6px;margin:14px 0}
+.paper .tot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;border-top:3px solid #1f2937;padding-top:14px}
+.paper .tot .tl{font-size:24px;font-weight:800;color:#64748b}
+.paper .tot .tv{font-size:34px;font-weight:900;color:#1f2937}
+.phm{background:#111;border-radius:40px;padding:12px;box-shadow:0 26px 50px rgba(80,30,10,.3)}
+.phm .ps{background:#f4f6fa;border-radius:30px;overflow:hidden;width:250px}
+.phm .pbar{background:linear-gradient(120deg,#c2321f,#ef8420);height:60px}
+.phm .pf{padding:18px}
+.phm .pf .fl{height:14px;border-radius:7px;background:#e2e8f0;margin:0 0 14px}
+.phm .pf .fl.g{background:#bbf7d0}
+.badgeR{position:absolute;width:86px;height:86px;border-radius:50%;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:48px;box-shadow:0 12px 26px rgba(22,163,74,.5)}
+.beam{position:absolute;height:7px;border-radius:4px;background:#16a34a;box-shadow:0 0 22px 7px rgba(22,163,74,.6)}
+.emoji{font-size:150px;line-height:1;filter:drop-shadow(0 18px 26px rgba(80,30,10,.25))}
+.stkX{position:absolute;font-size:120px;color:#dc2626;font-weight:900;filter:drop-shadow(0 8px 14px rgba(220,38,38,.3))}
+.scrib{font-family:"Comic Sans MS","Segoe Print",cursive;color:#1e3a8a}
+.bubble{background:linear-gradient(120deg,#25D366,#128C7E);border-radius:26px 26px 26px 6px;box-shadow:0 16px 30px rgba(18,140,126,.3);position:absolute}
+.bubble .bd{position:absolute;top:-12px;right:-12px;background:#ff3b30;color:#fff;font-size:22px;font-weight:800;border-radius:30px;padding:4px 12px;border:3px solid #FBF3EC}
+.tagq{position:absolute;font-size:130px;font-weight:900;color:#D6402C;filter:drop-shadow(0 10px 18px rgba(214,64,44,.25))}
+.ibadge{background:linear-gradient(120deg,#d6402c,#ef8420);color:#fff;border-radius:22px;padding:18px 30px;text-align:center;box-shadow:0 20px 40px rgba(214,64,44,.3)}
+.ibadge .n{font-size:72px;font-weight:900;line-height:1;letter-spacing:-2px}
+.ibadge .t{font-size:26px;font-weight:700;margin-top:4px;letter-spacing:1px}
 </style></head><body>
 <div class="grid"></div>
 <div class="band"><div class="web">truesitesync.com &nbsp;·&nbsp; Free to try</div></div>
@@ -34,43 +61,152 @@ body{font-family:Inter,"Segoe UI",sans-serif;background:#FBF3EC;position:relativ
   <div class="brand"><img src="../../assets/logo.png" alt=""><b>True Site <span>Sync</span></b></div>
   <div class="chip" id="chip"></div>
   <h1 class="head" id="head"></h1>
+  <div class="stage" id="stage"></div>
   <div class="pts" id="pts"></div>
-  <div class="spacer"></div>
+  <div class="flex"></div>
   <div class="bait"><div class="free">FREE</div><div class="bt" id="bt"></div></div>
   <div class="cta"><svg viewBox="0 0 24 24" fill="#fff"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.945C.16 5.335 5.495 0 12.05 0a11.817 11.817 0 018.413 3.488 11.824 11.824 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 001.52 5.26l-.999 3.648 3.748-.983zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.074-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
     <span>WhatsApp <span class="kw" id="kw"></span></span></div>
 </div>
 <script>
+const RUP = '\u20b9';
+// visual scenes, keyed by slug
+const VIS = {
+ scan:`<div style="position:relative;width:860px;height:340px">
+   <div class="paper" style="position:absolute;left:20px;top:46px;width:360px;transform:rotate(-7deg)">
+     <div class="ph"><b>BILL</b><span style="font-size:20px;color:#94a3b8;font-weight:700">SC/2291</span></div>
+     <div class="ln" style="width:86%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:78%"></div>
+     <div class="tot"><span class="tl">TOTAL</span><span class="tv">${RUP}2,25,852</span></div>
+   </div>
+   <div class="beam" style="left:30px;top:150px;width:360px;transform:rotate(-7deg)"></div>
+   <div style="position:absolute;left:366px;top:150px;font-size:70px;color:#16a34a">\u2192</div>
+   <div class="phm" style="position:absolute;right:20px;top:20px;transform:rotate(5deg)"><div class="ps">
+     <div class="pbar"></div><div class="pf"><div class="fl g" style="width:90%"></div><div class="fl g" style="width:60%"></div><div class="fl" style="width:80%"></div><div class="fl" style="width:50%"></div><div class="fl g" style="width:72%"></div></div>
+   </div></div>
+   <div class="badgeR" style="right:0;top:0">\u2713</div>
+ </div>`,
+
+ profit:`<svg width="760" height="330" viewBox="0 0 760 330">
+   <defs><linearGradient id="rd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fca5a5" stop-opacity=".55"/><stop offset="1" stop-color="#fca5a5" stop-opacity="0"/></linearGradient></defs>
+   <rect x="2" y="2" width="756" height="326" rx="26" fill="#fff" stroke="#f1e2d6" stroke-width="2"/>
+   <text x="36" y="58" font-family="Inter" font-size="27" font-weight="800" fill="#64748b">PROFIT TREND</text>
+   <path d="M40 120 L190 150 L330 140 L470 200 L610 250 L720 285 L720 300 L40 300 Z" fill="url(#rd)"/>
+   <path d="M40 120 L190 150 L330 140 L470 200 L610 250 L720 285" fill="none" stroke="#dc2626" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+   <circle cx="720" cy="285" r="13" fill="#dc2626"/>
+   <text x="470" y="150" font-size="60">${'\ud83d\udcc9'}</text>
+   <text x="300" y="285" font-family="Inter" font-size="30" font-weight="900" fill="#dc2626">Loss found too late</text>
+ </svg>`,
+
+ rabill:`<div style="position:relative;width:620px;height:330px;display:flex;align-items:center;justify-content:center">
+   <div style="position:absolute;width:420px;height:270px;background:#fff;border-radius:16px;box-shadow:0 26px 50px rgba(80,30,10,.22);border-left:22px solid #b45309;overflow:hidden">
+     <div style="padding:26px 30px 0 34px"><div style="font-size:26px;font-weight:900;color:#1f2937;letter-spacing:1px">MEASUREMENT BOOK</div>
+     <div style="height:10px;background:#e8edf3;border-radius:5px;margin:22px 0;width:80%"></div>
+     <div style="height:10px;background:#e8edf3;border-radius:5px;margin:22px 0;width:65%"></div>
+     <div style="height:10px;background:#e8edf3;border-radius:5px;margin:22px 0;width:74%"></div></div>
+   </div>
+   <div style="position:absolute;right:40px;bottom:30px;font-size:120px;filter:drop-shadow(0 14px 22px rgba(80,30,10,.3))">${'\ud83d\udcb0'}</div>
+   <div style="position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:#dc2626;color:#fff;font-weight:900;font-size:30px;padding:12px 26px;border-radius:40px;box-shadow:0 14px 28px rgba(220,38,38,.35);white-space:nowrap">${RUP}20,00,000 stuck ${'\ud83d\udd12'}</div>
+ </div>`,
+
+ labour:`<div style="position:relative;width:640px;height:340px">
+   <div style="position:absolute;inset:14px 60px;background:#fffdf5;border-radius:12px;box-shadow:0 26px 50px rgba(80,30,10,.2);background-image:repeating-linear-gradient(#fffdf5 0 43px,#dbeafe 43px 45px);border-left:5px solid #ef9a9a;transform:rotate(-2deg);overflow:hidden">
+     <div class="scrib" style="position:absolute;top:16px;left:30px;font-size:30px;font-weight:700;color:#1f2937">Hazri Register</div>
+     <div class="scrib" style="position:absolute;top:84px;left:40px;font-size:34px;transform:rotate(-4deg)">P P A&nbsp; P&nbsp; <span style="color:#dc2626;text-decoration:line-through">A A</span></div>
+     <div class="scrib" style="position:absolute;top:150px;left:60px;font-size:34px;transform:rotate(3deg)">Ramu&nbsp; 24&nbsp; <span style="color:#dc2626">?</span></div>
+     <div class="scrib" style="position:absolute;top:210px;left:36px;font-size:34px;transform:rotate(-2deg);color:#dc2626;text-decoration:line-through">1200 x 26</div>
+     <div class="scrib" style="position:absolute;top:214px;left:300px;font-size:34px;transform:rotate(4deg)">1150?</div>
+     <div style="position:absolute;top:120px;right:40px;width:70px;height:70px;border-radius:50%;background:rgba(180,120,60,.18)"></div>
+   </div>
+   <div class="stkX" style="right:20px;top:120px">${'\u2717'}</div>
+ </div>`,
+
+ material:`<div style="position:relative;width:640px;height:330px;display:flex;align-items:flex-end;justify-content:center;gap:14px">
+   <div style="font-size:150px;line-height:1;filter:drop-shadow(0 16px 24px rgba(80,30,10,.25))">${'\ud83d\udce6'}</div>
+   <div style="font-size:60px;align-self:center;opacity:.6">${'\ud83d\udc63'}${'\ud83d\udc63'}</div>
+   <div style="font-size:110px;line-height:1;opacity:.85">${'\ud83d\udeb6'}</div>
+   <div style="position:absolute;left:50%;top:0;transform:translateX(-50%);background:#dc2626;color:#fff;font-weight:900;font-size:30px;padding:12px 26px;border-radius:40px;box-shadow:0 14px 28px rgba(220,38,38,.35);white-space:nowrap">Stock walking off ${'\u2193'}</div>
+ </div>`,
+
+ gst:`<div style="position:relative;width:640px;height:330px;display:flex;align-items:center;justify-content:center;gap:30px">
+   <div style="position:relative">
+     <div style="width:230px;height:250px;background:#fff;border-radius:14px;box-shadow:0 26px 50px rgba(80,30,10,.2);transform:rotate(-8deg);position:absolute;left:-10px;top:10px"></div>
+     <div style="width:230px;height:250px;background:#fff;border-radius:14px;box-shadow:0 20px 40px rgba(80,30,10,.16);transform:rotate(-2deg);position:relative;padding:26px">
+       <div style="font-size:24px;font-weight:900;color:#1f2937;letter-spacing:1px;border-bottom:3px solid #1f2937;padding-bottom:10px">GST INVOICE</div>
+       <div class="ln" style="background:#e8edf3;height:10px;border-radius:5px;margin:20px 0;width:80%"></div>
+       <div class="ln" style="background:#e8edf3;height:10px;border-radius:5px;margin:20px 0;width:60%"></div>
+       <div style="position:absolute;right:16px;bottom:16px;font-size:34px;font-weight:900;color:#dc2626">?</div>
+     </div>
+   </div>
+   <div style="font-size:150px;line-height:1;filter:drop-shadow(0 16px 24px rgba(80,30,10,.25))">${'\ud83d\ude24'}</div>
+   <div style="position:absolute;left:0;top:0;background:#dc2626;color:#fff;font-weight:900;font-size:28px;padding:10px 22px;border-radius:40px;box-shadow:0 12px 24px rgba(220,38,38,.35)">Month-end mess</div>
+ </div>`,
+
+ cost:`<svg width="700" height="330" viewBox="0 0 700 330">
+   <rect x="2" y="2" width="696" height="326" rx="26" fill="#fff" stroke="#f1e2d6" stroke-width="2"/>
+   <text x="34" y="52" font-family="Inter" font-size="26" font-weight="800" fill="#64748b">QUOTED vs ACTUAL</text>
+   <rect x="110" y="150" width="150" height="130" rx="10" fill="#16a34a"/>
+   <rect x="430" y="80" width="150" height="200" rx="10" fill="#dc2626"/>
+   <text x="112" y="130" font-family="Inter" font-size="30" font-weight="900" fill="#16a34a">Quoted</text>
+   <text x="438" y="62" font-family="Inter" font-size="30" font-weight="900" fill="#dc2626">Actual</text>
+   <line x1="185" y1="150" x2="505" y2="80" stroke="#f59e0b" stroke-width="5" stroke-dasharray="8 8"/>
+   <text x="250" y="128" font-family="Inter" font-size="27" font-weight="900" fill="#b45309">profit gap</text>
+ </svg>`,
+
+ chaos:`<div style="position:relative;width:640px;height:330px">
+   <div class="bubble" style="width:260px;height:90px;left:40px;top:20px;transform:rotate(-6deg)"><div class="bd">99+</div></div>
+   <div class="bubble" style="width:230px;height:84px;right:20px;top:70px;transform:rotate(5deg)"><div class="bd">47</div></div>
+   <div class="bubble" style="width:250px;height:88px;left:90px;top:130px;transform:rotate(3deg)"><div class="bd">99+</div></div>
+   <div class="bubble" style="width:200px;height:80px;right:60px;top:200px;transform:rotate(-4deg)"><div class="bd">12</div></div>
+   <div class="bubble" style="width:230px;height:84px;left:30px;top:240px;transform:rotate(6deg)"><div class="bd">99+</div></div>
+ </div>`,
+
+ dues:`<div style="position:relative;width:600px;height:330px;display:flex;align-items:center;justify-content:center">
+   <div style="width:420px;background:#fff;border-radius:16px;box-shadow:0 26px 50px rgba(80,30,10,.2);padding:26px 30px">
+     <div style="font-size:24px;font-weight:900;color:#1f2937;letter-spacing:1px;border-bottom:3px solid #e2e8f0;padding-bottom:12px;margin-bottom:8px">PARTY LEDGER</div>
+     <div style="display:flex;justify-content:space-between;font-size:28px;font-weight:700;color:#334155;padding:12px 0;border-bottom:1px solid #f1f5f9"><span>Sharma &amp; Co</span><span style="color:#dc2626">${RUP} ?</span></div>
+     <div style="display:flex;justify-content:space-between;font-size:28px;font-weight:700;color:#334155;padding:12px 0;border-bottom:1px solid #f1f5f9"><span>Verma Const.</span><span style="color:#dc2626">${RUP} ?</span></div>
+     <div style="display:flex;justify-content:space-between;font-size:28px;font-weight:700;color:#334155;padding:12px 0"><span>Patel Traders</span><span style="color:#dc2626">${RUP} ?</span></div>
+   </div>
+   <div class="tagq" style="right:-6px;top:-6px">?</div>
+ </div>`,
+
+ trust:`<div style="position:relative;width:620px;height:330px;display:flex;align-items:center;justify-content:center;gap:36px">
+   <div style="font-size:180px;line-height:1;filter:drop-shadow(0 18px 26px rgba(80,30,10,.25))">${'\ud83d\udc77'}</div>
+   <div class="ibadge"><div class="n">29</div><div class="t">YEARS ON SITE</div></div>
+   <div style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:40px;letter-spacing:10px">${'\ud83c\uddee\ud83c\uddf3'}</div>
+ </div>`,
+};
+
 const DATA = [
  {slug:'profit', chip:'Contractors running 3+ sites', head:`Know your loss <r>before</r> the project ends`,
-  pts:['Received, spent &amp; due — every site, today','A red flag the day a site starts bleeding','Work done vs. all your costs, live','One screen. All sites. No diary.'],
-  bait:'Site Profit Calculator', baitSub:'Enter 3 numbers, see your real margin', kw:'“PROFIT”'},
- {slug:'rabill', chip:'Doing RA / BOQ billing', head:`Your ₹20 lakh is stuck in a <r>measurement book</r>`,
-  pts:['Measurements → RA bill in minutes','Daily site work flows into the bill','No re-measure, re-type, re-check','Bill the client while the work is fresh'],
+  pts:['Received, spent &amp; due — every site, today','A red flag the day a site starts bleeding','Work done vs. all your costs, live'],
+  bait:'Site Profit Calculator', baitSub:'Enter 3 numbers, see your margin', kw:'“PROFIT”'},
+ {slug:'rabill', chip:'Doing RA / BOQ billing', head:`Your ${RUP}20 lakh is stuck in a <r>measurement book</r>`,
+  pts:['Measurements → RA bill in minutes','Daily site work flows into the bill','Bill the client while the work is fresh'],
   bait:'RA Bill + Abstract format', baitSub:'Ready to use — sent to you', kw:'“BILL”'},
  {slug:'labour', chip:'Labour &amp; sub-contractors', head:`Still marking attendance in a <r>diary?</r>`,
-  pts:['Tap P · A · H · OT for each worker','Wages &amp; advances auto-calculated','No wage fights at month-end','Works offline, right on site'],
+  pts:['Tap P · A · H · OT for each worker','Wages &amp; advances auto-calculated','No wage fights at month-end'],
   bait:'14-day full trial', baitSub:'Put one site’s labour on it', kw:'“LABOUR”'},
  {slug:'scan', chip:'Material purchase', head:`Still typing every supplier bill <r>by hand?</r>`,
-  pts:['Snap the bill — we fill it in','Vendor, bill no, items &amp; rates auto-read','Check once, save. No typing','Straight into your cost sheet'],
+  pts:['Snap the bill — we fill it in','Vendor, bill no, items &amp; rates auto-read','Check once, save. No typing'],
   bait:'Scan your first 5 bills', baitSub:'See it type itself in', kw:'“SCAN”'},
  {slug:'material', chip:'Builders &amp; developers', head:`Material <r>walks off</r> your site every week`,
-  pts:['Every delivery logged on a GRN','Every bag issued &amp; transfer tracked','Site-wise stock, checked from home','Catch the leak before it’s a crore'],
+  pts:['Every delivery logged on a GRN','Every bag issued &amp; transfer tracked','Catch the leak before it’s a crore'],
   bait:'Site Material-Leak Audit', baitSub:'Of one project — on us', kw:'“STOCK”'},
  {slug:'gst', chip:'Stressed about GST &amp; accounts', head:`Your CA is <r>angry</r> with you every month`,
-  pts:['Payment In, Out &amp; TDS — tracked right','GST-ready bills, nothing missed','Party ledgers that self-balance','Hand your CA clean data'],
+  pts:['Payment In, Out &amp; TDS — tracked right','GST-ready bills, nothing missed','Hand your CA clean data'],
   bait:'GST bill format + TDS tracker', baitSub:'Both sheets, free', kw:'“GST”'},
  {slug:'cost', chip:'Engineers &amp; estimators', head:`You quoted 18% profit. <r>Where did it go?</r>`,
-  pts:['BOQ rate vs. actual cost, side by side','Margin on work done — not guesses','Catch the loss-making item in time','Profit + cash position, two clean numbers'],
+  pts:['BOQ rate vs. actual cost, side by side','Margin on work done — not guesses','Catch the loss-making item in time'],
   bait:'BOQ-vs-Actual cost sheet', baitSub:'Template, yours free', kw:'“COST”'},
  {slug:'chaos', chip:'Running sites on WhatsApp groups', head:`Running 5 sites from <r>5 WhatsApp groups?</r>`,
-  pts:['Budget, progress, dues — one app','No more photos &amp; bills lost in chat','Everyone sees the same live number','Your whole business in your pocket'],
+  pts:['Budget, progress, dues — one app','No more photos &amp; bills lost in chat','Your whole business in your pocket'],
   bait:'14-day full trial', baitSub:'Move one site in 10 minutes', kw:'“SITES”'},
  {slug:'dues', chip:'Owed money you can’t track', head:`Who owes you money <r>right now?</r>`,
-  pts:['Client, supplier &amp; labour ledgers auto-balanced','See who owes you, who you owe','Follow up before the money goes cold','One tap: full party statement'],
+  pts:['Client, supplier &amp; labour ledgers auto-balanced','See who owes you, who you owe','One tap: full party statement'],
   bait:'“Who Owes Me” ledger template', baitSub:'Free download', kw:'“DUES”'},
  {slug:'trust', chip:'For old-school contractors', head:`Built by a contractor with <r>29 years on site</r>`,
-  pts:['Made for Indian site reality','Simple enough for your site engineer','Hindi-English, offline, any phone','Not a foreign tool that doesn’t fit'],
+  pts:['Made for Indian site reality','Simple enough for your site engineer','Hindi-English, offline, any phone'],
   bait:'10-minute personal demo', baitSub:'On your own site’s numbers', kw:'“DEMO”'},
 ];
 const i = Math.max(1, Math.min(10, parseInt(new URLSearchParams(location.search).get('i')||'1',10))) - 1;
@@ -78,12 +214,12 @@ const D = DATA[i];
 const $ = id => document.getElementById(id);
 $('chip').innerHTML = D.chip;
 $('head').innerHTML = D.head;
+$('stage').innerHTML = VIS[D.slug] || '';
 $('pts').innerHTML = D.pts.map(p=>`<div class="pt"><div class="ck">✓</div><div class="tx">${p}</div></div>`).join('');
 $('bt').innerHTML = D.bait + '<small>'+D.baitSub+'</small>';
 $('kw').innerHTML = D.kw;
-// auto-fit the headline to the width (max 4 lines look): shrink if it would overflow its area
-let fs = 74; const el = $('head');
-const fits = () => { el.style.fontSize = fs+'px'; return el.scrollHeight <= 320; };
-while(!fits() && fs > 50) fs -= 2;
+let fs = 66; const el = $('head');
+const fits = () => { el.style.fontSize = fs+'px'; return el.scrollHeight <= 160; };
+while(!fits() && fs > 46) fs -= 2;
 window.__slug = D.slug;
 </script></body></html>
