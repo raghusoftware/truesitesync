@@ -151,6 +151,8 @@
     .crm-ft{padding:12px 18px;border-top:1px solid #e2e8f0;display:flex;gap:8px;justify-content:flex-end}
     .crm-save{padding:10px 18px;background:#059669;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
     .crm-save:disabled{opacity:.6}
+    .crm-demo{border:1px solid #ddd6fe;background:#faf5ff;border-radius:10px;padding:10px 12px}
+    .crm-gcal{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#2563eb;text-decoration:none}
     .crm-hist{border-top:1px dashed #e2e8f0;padding-top:10px}
     .crm-h-item{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
     .crm-h-ic{width:24px;text-align:center}
@@ -315,6 +317,8 @@ function deriveIntel(data) {
 function renderAttention() {
   const el = document.getElementById('attnStrip'); if (!el || !_intel) return;
   const s = _data.stats||{}, r = _intel.risk, items = [];
+  const dt = crmDemosToday();
+  if (dt) items.push(['#7c3aed','<b>'+dt+'</b> demo'+(dt>1?'s':'')+' booked for today','follow','See']);
   const due = crmDueCount();
   if (due) items.push(['#2563eb','<b>'+due+'</b> follow-up'+(due>1?'s':'')+' due today','follow','Open']);
   if (s.errors24h) items.push(['#dc2626','<b>'+s.errors24h+'</b> app error'+(s.errors24h>1?'s':'')+' in last 24h','support','Triage']);
@@ -676,6 +680,23 @@ const CRM_ST_L = Object.fromEntries(CRM_ST);
 const CRM_TYPES = [['call','📞','Call'],['whatsapp','💬','WhatsApp'],['demo','🎥','Demo'],['email','✉️','Email'],['note','📝','Note']];
 const CRM_IC = { call:'📞', whatsapp:'💬', demo:'🎥', email:'✉️', note:'📝', status:'🔁' };
 const _cf = { f:'todo', src:'all', q:'' };
+const DEMO_MODES = [['meet','Google Meet / video call'],['phone','Phone call'],['office','At our office'],['site','At their site / office']];
+const DEMO_MODE_L = Object.fromEntries(DEMO_MODES);
+const fmtDemo = d => d ? new Date(d).toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}) : '';
+/** Google Calendar "add event" link, filled in — the user taps Save once. */
+function gcalUrl(c, at, mins, mode, extra) {
+  const st = new Date(at), en = new Date(st.getTime() + (mins || 30) * 60000);
+  const g = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const details = ['True Site Sync demo', 'Contact: ' + c.name + (c.company ? ' (' + c.company + ')' : ''),
+    c.phone ? 'Phone: ' + c.phone : '', c.phone && waLink(c.phone) ? 'WhatsApp: ' + waLink(c.phone) : '', c.email ? 'Email: ' + c.email : '',
+    mode ? 'How: ' + (DEMO_MODE_L[mode] || mode) : '', c.notes.length ? 'Their request: ' + c.notes.join(' · ') : '', extra || ''].filter(Boolean).join('\n');
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+    + '&text=' + encodeURIComponent('Demo: ' + c.name + (c.company ? ' — ' + c.company : '') + ' (True Site Sync)')
+    + '&dates=' + g(st) + '/' + g(en)
+    + '&details=' + encodeURIComponent(details)
+    + '&location=' + encodeURIComponent(mode ? (DEMO_MODE_L[mode] || '') : '');
+}
+const localDT = d => { const x = new Date(d); const z = new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString(); return [z.slice(0, 10), z.slice(11, 16)]; };
 const phoneKey = p => { const d = String(p||'').replace(/[^0-9]/g,''); return d.length >= 10 ? 'p:'+d.slice(-10) : ''; };
 const mailKey = e => { const m = String(e||'').trim().toLowerCase(); return m.includes('@') ? 'e:'+m : ''; };
 const todayISO = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
@@ -719,6 +740,7 @@ function buildContacts() {
     c.dnd = !!c.crm?.dnd;
     c.next = c.crm?.next_at || null;
     c.last = (c.crm?.log || [])[0] || null;
+    c.demoAt = c.crm?.demo_at || null; c.demoMin = c.crm?.demo_min || 30; c.demoMode = c.crm?.demo_mode || 'meet';
     if (!c.name) c.name = (c.email || '').split('@')[0] || c.phone || 'Unknown';
   });
   return list;
@@ -735,13 +757,17 @@ function crmTag(phone, email) {
   if (r.dnd) return '<span class="crm-dnd-tag">🚫 Do not contact</span>';
   return ' <span class="crm-st crm-'+r.status+'" style="margin-left:4px">'+esc(CRM_ST_L[r.status]||r.status)+'</span>';
 }
+function crmDemosToday() {
+  const t = todayISO();
+  return (_data?.crm || []).filter(r => !r.dnd && r.status === 'demo_booked' && r.demo_at && localDT(r.demo_at)[0] === t).length;
+}
 function crmDueCount() {
   const t = todayISO();
   return (_data?.crm || []).filter(r => !r.dnd && r.status !== 'customer' && r.next_at && r.next_at <= t).length;
 }
 
 const CRM_FILTERS = [
-  ['todo','To do'], ['due','Due today'], ['new','Never contacted'], ['interested','Interested / demo'],
+  ['todo','To do'], ['due','Due today'], ['demos','Upcoming demos 📅'], ['new','Never contacted'], ['interested','Interested / demo'],
   ['customer','Customers'], ['dnd','Not interested 🚫'], ['all','All'],
 ];
 function crmMatch(c, f, t) {
@@ -752,6 +778,7 @@ function crmMatch(c, f, t) {
   if (c.status === 'customer') return false;
   if (f === 'todo') return !c.next || c.next <= t;
   if (f === 'due') return !!c.next && c.next <= t;
+  if (f === 'demos') return c.status === 'demo_booked' && !!c.demoAt && localDT(c.demoAt)[0] >= t;
   if (f === 'new') return !c.last;
   if (f === 'interested') return ['interested','demo_booked','demo_done'].includes(c.status);
   return true;
@@ -765,6 +792,7 @@ function renderFollow() {
     && (!q || [c.name, c.company, c.phone, c.email].some(v => String(v||'').toLowerCase().includes(q))));
   const rows = base.filter(c => crmMatch(c, _cf.f, t));
   rows.sort((a, b) => {
+    if (_cf.f === 'demos') return tms(a.demoAt) - tms(b.demoAt);
     const ad = a.next && a.next <= t, bd = b.next && b.next <= t;
     if (ad !== bd) return ad ? -1 : 1;
     if (ad && bd && a.next !== b.next) return a.next < b.next ? -1 : 1;
@@ -788,10 +816,12 @@ function renderFollow() {
       : '<span style="color:#cbd5e1;font-size:11px">Not contacted yet</span>';
     let due = '<span style="color:#cbd5e1">—</span>';
     if (c.dnd) due = '<span class="crm-dnd-tag" style="margin:0">🚫 Don\'t contact</span>';
+    else if (c.status === 'demo_booked' && c.demoAt) { const dd = localDT(c.demoAt)[0], past = tms(c.demoAt) < Date.now(); due = '<span class="crm-due" style="color:'+(past?'#dc2626':dd===t?'#d97706':'#7c3aed')+'">🎥 '+(dd===t?'Today, '+new Date(c.demoAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):fmtDemo(c.demoAt))+'</span><div class="sub">'+esc(DEMO_MODE_L[c.demoMode]||'')+'</div><a class="crm-gcal" href="'+gcalUrl(c, c.demoAt, c.demoMin, c.demoMode)+'" target="_blank" rel="noopener">📅 Google Calendar</a>'; }
     else if (c.next) { const od = c.next < t, td = c.next === t; due = '<span class="crm-due" style="color:'+(od?'#dc2626':td?'#d97706':'#475569')+'">'+(td?'Today':od?'Overdue · ':'')+(td?'':fmtDate(c.next))+'</span>'; }
     const acts = c.dnd ? '<button class="abtn" onclick="crmOpen('+i+')">View / undo</button>'
       : (tel ? '<a class="abtn abtn-blue" href="tel:'+esc(tel)+'" onclick="crmOpen('+i+',\'call\')">📞 Call</a>' : '')
       + (wa ? '<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener" onclick="crmOpen('+i+',\'whatsapp\')">💬 WhatsApp</a>' : '')
+      + '<button class="abtn" onclick="crmOpen('+i+',null,true)">📅 Book demo</button>'
       + '<button class="abtn" onclick="crmOpen('+i+')">✏️ Log</button>';
     h += '<tr class="'+(c.dnd?'crm-row-dnd':'')+'"><td><div class="user-name">'+esc(c.name)+'</div>'
       + (c.company ? '<div class="user-org">'+esc(c.company)+'</div>' : '')
@@ -810,9 +840,9 @@ function crmKeepFocus() {
 }
 
 let _crmCur = null;
-function crmOpen(i, type) {
+function crmOpen(i, type, book) {
   const c = (window._crmRows || [])[i]; if (!c) return;
-  _crmCur = { c, type: type || 'call' };
+  _crmCur = { c, type: type || (book ? 'note' : 'call') };
   crmClose();
   const hist = (c.crm?.log || []).map(e => '<div class="crm-h-item"><div class="crm-h-ic">'+(CRM_IC[e.type]||'•')+'</div><div style="flex:1"><div>'+esc(e.text || ({call:'Called',whatsapp:'WhatsApp sent',demo:'Demo given',email:'Email sent',note:'Note'}[e.type]||''))+'</div><div class="crm-h-meta">'+fmtDT(e.at)+(e.by?' · '+esc(String(e.by).split('@')[0]):'')+'</div></div></div>').join('');
   const notes = c.notes.length ? '<div class="sub" style="margin-top:4px">From their form: '+esc(c.notes.join(' · ').slice(0,200))+'</div>' : '';
@@ -824,14 +854,26 @@ function crmOpen(i, type) {
     + '<div class="crm-bd">'
     + '<div><div class="crm-lbl">What did you do?</div><div class="crm-types" id="crmTypes">'+CRM_TYPES.map(([k, ic, l]) => '<button class="crm-type'+(k===_crmCur.type?' on':'')+'" data-t="'+k+'" onclick="crmPick(\''+k+'\')">'+ic+' '+l+'</button>').join('')+'</div></div>'
     + '<div><div class="crm-lbl">What happened?</div><textarea class="crm-in" id="crmText" rows="2" placeholder="e.g. No answer / Asked to call after Diwali / Wants pricing for 3 sites"></textarea></div>'
-    + '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><div class="crm-lbl">Status</div><select class="crm-in" id="crmStatus" onchange="crmStatusChanged()">'+CRM_ST.map(([k, l]) => '<option value="'+k+'"'+(k===c.status?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><div class="crm-lbl">Status</div><select class="crm-in" id="crmStatus" onchange="crmStatusChanged()">'+CRM_ST.map(([k, l]) => '<option value="'+k+'"'+(k===(book?'demo_booked':c.status)?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
     + '<div style="flex:1;min-width:150px"><div class="crm-lbl">Next follow-up</div><input type="date" class="crm-in" id="crmNext" value="'+(c.next||'')+'"></div></div>'
     + '<div class="crm-quick">'+[['Tomorrow',1],['In 3 days',3],['In a week',7],['In 2 weeks',14],['In a month',30]].map(([l, n]) => '<button onclick="crmSetNext('+n+')">'+l+'</button>').join('')+'<button onclick="crmSetNext(null)">No date</button></div>'
+    + crmDemoBoxHTML(c, book)
     + '<label class="crm-dndbox"><input type="checkbox" id="crmDnd"'+(c.dnd?' checked':'')+' onchange="crmDndChanged()"> 🚫 Not interested — do not contact again</label>'
     + (hist ? '<div class="crm-hist"><div class="crm-lbl">History ('+c.crm.log.length+')</div>'+hist+'</div>' : '<div class="sub">No contact logged yet.</div>')
     + '</div><div class="crm-ft"><button class="abtn" style="padding:10px 14px;font-size:12px" onclick="crmClose()">Cancel</button><button class="crm-save" id="crmSaveBtn" onclick="crmSave()">Save</button></div></div>';
   document.body.appendChild(ov);
   setTimeout(() => document.getElementById('crmText')?.focus(), 50);
+}
+function crmDemoBoxHTML(c, book) {
+  const show = book || c.status === 'demo_booked';
+  const [d, tm] = c.demoAt ? localDT(c.demoAt) : [addDaysISO(1), '11:00'];
+  return '<div id="crmDemoBox" class="crm-demo"'+(show?'':' hidden')+'><div class="crm-lbl" style="color:#7c3aed">🎥 Demo booking</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" class="crm-in" id="crmDemoDate" value="'+d+'" style="flex:1;min-width:140px"><input type="time" class="crm-in" id="crmDemoTime" value="'+tm+'" step="900" style="flex:1;min-width:110px"></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select class="crm-in" id="crmDemoMin" style="flex:1;min-width:110px">'+[[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour'],[90,'1½ hours']].map(([v,l]) => '<option value="'+v+'"'+(v==c.demoMin?' selected':'')+'>'+l+'</option>').join('')+'</select>'
+    + '<select class="crm-in" id="crmDemoMode" style="flex:2;min-width:160px">'+DEMO_MODES.map(([k,l]) => '<option value="'+k+'"'+(k===c.demoMode?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
+    + '<div class="sub" style="margin-top:6px">Google Calendar opens when you save — tap <b>Save</b> there once.</div>'
+    + (c.demoAt ? '<a class="crm-gcal" href="'+gcalUrl(c, c.demoAt, c.demoMin, c.demoMode)+'" target="_blank" rel="noopener">📅 Add the booked demo ('+esc(fmtDemo(c.demoAt))+') to Google Calendar again</a>' : '')
+    + '</div>';
 }
 function crmClose() { document.getElementById('crmOv')?.remove(); }
 function crmPick(t) {
@@ -844,12 +886,13 @@ function crmPick(t) {
 function crmSetNext(n) { document.getElementById('crmNext').value = n == null ? '' : addDaysISO(n); }
 function crmStatusChanged() {
   const v = document.getElementById('crmStatus').value, d = document.getElementById('crmDnd');
+  const box = document.getElementById('crmDemoBox'); if (box) box.hidden = v !== 'demo_booked';
   if (v === 'not_interested') { d.checked = true; crmSetNext(null); }
   else if (d.checked) d.checked = false;
 }
 function crmDndChanged() {
   const d = document.getElementById('crmDnd'), st = document.getElementById('crmStatus');
-  if (d.checked) { st.value = 'not_interested'; crmSetNext(null); }
+  if (d.checked) { st.value = 'not_interested'; crmSetNext(null); const box = document.getElementById('crmDemoBox'); if (box) box.hidden = true; }
   else if (st.value === 'not_interested') st.value = 'contacted';
 }
 
@@ -859,10 +902,24 @@ async function crmSave() {
   const text = document.getElementById('crmText').value.trim();
   const status = document.getElementById('crmStatus').value;
   const dnd = document.getElementById('crmDnd').checked;
-  const next_at = dnd ? null : (document.getElementById('crmNext').value || null);
+  let next_at = dnd ? null : (document.getElementById('crmNext').value || null);
+  // Demo booking: date + time, length, how. New or changed bookings open Google Calendar.
+  let demo = null, calWin = null;
+  if (status === 'demo_booked' && !dnd) {
+    const dd = document.getElementById('crmDemoDate').value, tt = document.getElementById('crmDemoTime').value;
+    if (!dd || !tt) { alert('Pick the demo date and time.'); return; }
+    const at = new Date(dd + 'T' + tt);
+    demo = { at: at.toISOString(), min: parseInt(document.getElementById('crmDemoMin').value) || 30, mode: document.getElementById('crmDemoMode').value };
+    next_at = dd;
+    const changed = !c.demoAt || tms(c.demoAt) !== at.getTime() || c.demoMin !== demo.min || c.demoMode !== demo.mode || c.status !== 'demo_booked';
+    if (changed) calWin = window.open(gcalUrl(c, demo.at, demo.min, demo.mode, text ? 'Note: ' + text : ''), '_blank');
+    demo.changed = changed;
+  }
   const touched = text || ['call','whatsapp','demo','email'].includes(_crmCur.type);
   let entry = null;
-  if (touched) entry = { type: _crmCur.type, text };
+  const bookTxt = demo?.changed ? 'Demo booked for ' + fmtDemo(demo.at) + ' · ' + (DEMO_MODE_L[demo.mode] || '') : '';
+  if (touched) entry = { type: _crmCur.type, text: [text, bookTxt].filter(Boolean).join(' — ') };
+  else if (bookTxt) entry = { type: 'note', text: '📅 ' + bookTxt };
   else if (status !== c.status || dnd !== c.dnd) entry = { type: 'status', text: dnd ? 'Marked not interested — do not contact' : 'Status → ' + (CRM_ST_L[status] || status) };
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
@@ -871,7 +928,8 @@ async function crmSave() {
     const res = await fetch(SB_URL + '/functions/v1/admin-data', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ op: 'crm_save', key: c.key, name: c.name, status, dnd, next_at, entry }),
+      body: JSON.stringify(Object.assign({ op: 'crm_save', key: c.key, name: c.name, status, dnd, next_at, entry },
+        demo ? { demo_at: demo.at, demo_min: demo.min, demo_mode: demo.mode } : {})),
     });
     const out = await res.json();
     if (!res.ok || out.error) throw new Error(out.error || ('Error ' + res.status));

@@ -38,6 +38,13 @@ Deno.serve(async (req: Request) => {
       if (typeof body.dnd === 'boolean') row.dnd = body.dnd;
       if (row.status === 'not_interested') row.dnd = true;
       if ('next_at' in body) row.next_at = /^\d{4}-\d{2}-\d{2}$/.test(String(body.next_at || '')) ? body.next_at : null;
+      if ('demo_at' in body) {
+        const t = body.demo_at ? new Date(String(body.demo_at)) : null;
+        row.demo_at = t && !isNaN(t.getTime()) ? t.toISOString() : null;
+      }
+      if ('demo_min' in body) row.demo_min = Math.min(240, Math.max(15, parseInt(body.demo_min) || 30));
+      if ('demo_mode' in body) row.demo_mode = ['meet', 'phone', 'office', 'site'].includes(body.demo_mode) ? body.demo_mode : null;
+      if (row.dnd) row.demo_at = null;
       const e = body.entry;
       if (e && typeof e === 'object') {
         const TYPES = ['call', 'whatsapp', 'demo', 'email', 'note', 'status'];
