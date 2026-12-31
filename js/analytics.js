@@ -14,6 +14,8 @@
  *   calculator_use     first change to any calculator on a page
  *   template_download  free Excel template / pack downloaded from /resources/templates/
  *   template_to_trial  trial link clicked on a template page (also sends trial_click)
+ *   whatsapp_click     any wa.me / WhatsApp link (incl. the floating button); ref = page slug
+ *   phone_click        any tel: link
  */
 (function () {
   var GA4_ID = 'G-PJHSGJHVRQ';
@@ -58,6 +60,11 @@
       return;
     }
     if (tpl && /(^|\/)app\.html/.test(href)) window.tssTrack('template_to_trial', Object.assign({ template: tpl }, where));
+    if (/wa\.me\/|api\.whatsapp\.com/.test(href)) {
+      window.tssTrack('whatsapp_click', Object.assign({ cta_location: a.getAttribute('data-cta') || 'inline' }, where));
+      return;
+    }
+    if (href.indexOf('tel:') === 0) { window.tssTrack('phone_click', where); return; }
     if (a.classList.contains('dl-btn')) {
       window.tssTrack('app_download_click', Object.assign({ platform: a.classList.contains('windows') ? 'windows' : 'other' }, where));
     } else if (href.indexOf('play.google.com') !== -1) {
