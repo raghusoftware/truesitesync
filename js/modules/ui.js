@@ -594,7 +594,7 @@ export function calcBOQRow(input) {
   const rate = parseFloat(row.querySelector('.boq-rate')?.value) || 0;
   const amt = qty * rate;
   const amtEl = row.querySelector('.boq-amt');
-  if (amtEl) amtEl.value = amt ? getCurrencySymbol() + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '';
+  if (amtEl) amtEl.value = amt ? getCurrencySymbol() + amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
   _calcBOQTotals();
 }
 
@@ -610,7 +610,7 @@ function _calcBOQTotals() {
     subtotal += amt;
     gstTotal += amt * gstPct / 100;
   });
-  const fmt = (v) => getCurrencySymbol() + v.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const fmt = (v) => getCurrencySymbol() + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const el = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
   el('boqTotalQty', totalQty ? totalQty.toLocaleString('en-IN') : '0');
   el('boqTotalAmt', fmt(subtotal));
@@ -1100,7 +1100,7 @@ window._openPaymentsSection = function(dir) {
         <td class="px-3 py-2 font-bold text-slate-800">${r.party}</td>
         <td class="px-3 py-2"><span style="font-size:10px;font-weight:600;background:${color}12;color:${color};padding:2px 8px;border-radius:6px;">${r.source}</span></td>
         <td class="px-3 py-2 text-slate-400">${r.ref || '—'}</td>
-        <td class="px-3 py-2 text-right font-bold" style="color:${color};">${cur}${r.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td class="px-3 py-2 text-right font-bold" style="color:${color};">${cur}${r.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         <td class="px-3 py-2 text-center"><button onclick="_deletePartyTx('${r._src}','${r._id}');_openPaymentsSection('${dir}')" style="font-size:10px;color:#dc2626;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;padding:2px 6px;cursor:pointer;">✕</button></td>
       </tr>`).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">No transactions.</td></tr>'}
       </tbody></table>
@@ -4348,7 +4348,7 @@ export function generateAbstractFromSheet() {
     finalItems.push({ ...d, amount: amt });
     tbody.innerHTML += `<tr><td class="p-2 border font-mono">${d.code || '-'}</td><td class="p-2 border">${d.desc}</td><td class="p-2 border text-slate-400 text-xs">${d.ref}</td><td class="p-2 border text-right">${d.qty.toFixed(3)} ${d.uom}</td><td class="p-2 border text-right">${getCurrencySymbol()}${d.rate.toFixed(2)}</td><td class="p-2 border text-right font-bold">${getCurrencySymbol()}${amt.toFixed(2)}</td></tr>`;
   }
-  document.getElementById('absModalTotal').textContent = getCurrencySymbol() + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  document.getElementById('absModalTotal').textContent = getCurrencySymbol() + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   state.pendingAbstractData = { id: 'A_' + Date.now(), abstractNum: `ABS-${Date.now().toString().slice(-4)}`, clientId: cId, projectId: sheet.projectId, sheetId: sId, sheetNum: sheet.sheetNum, date: document.getElementById('sheetDate').value, area: sheet.area || 'N/A', totalAmount: totalAmt, items: finalItems, isInvoiced: false, linkedInvoice: null };
   document.getElementById('abstractModal').classList.remove('hidden');
 }
@@ -4542,7 +4542,7 @@ window._createAbstractFromSelected = function () {
     finalItems.push({ code: d.code, desc: d.desc, uom: d.uom, qty: d.qty, rate: d.rate, ref, boqIndex: d.boqIndex, amount: amt });
     tbody.innerHTML += `<tr><td class="p-2 border font-mono">${d.code || '-'}</td><td class="p-2 border">${d.desc}</td><td class="p-2 border text-slate-400 text-xs">${ref}</td><td class="p-2 border text-right">${d.qty.toFixed(3)} ${d.uom || ''}</td><td class="p-2 border text-right">${getCurrencySymbol()}${d.rate.toFixed(2)}</td><td class="p-2 border text-right font-bold">${getCurrencySymbol()}${amt.toFixed(2)}</td></tr>`;
   }
-  document.getElementById('absModalTotal').textContent = getCurrencySymbol() + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  document.getElementById('absModalTotal').textContent = getCurrencySymbol() + totalAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   state.pendingAbstractData = {
     id: 'A_' + Date.now(), abstractNum: `ABS-${Date.now().toString().slice(-4)}`,
     clientId: cId, projectId: sheets[0].projectId,
@@ -4756,7 +4756,7 @@ export function renderAbstractsList() {
           <div class="flex items-center gap-4 flex-shrink-0">
             <div class="text-right">
               <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">Amount</p>
-              <p class="text-lg font-extrabold text-slate-800 whitespace-nowrap">${getCurrencySymbol()}${a.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+              <p class="text-lg font-extrabold text-slate-800 whitespace-nowrap">${getCurrencySymbol()}${a.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             </div>
             <div class="flex items-center gap-2 pl-4 border-l border-slate-200">
               <button onclick="_showAbsDropdown(this,'absDD_${a.id}',document.getElementById('absTpl_${a.id}').innerHTML)" class="px-3 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-500 inline-flex items-center gap-1.5 shadow-sm">
@@ -4982,7 +4982,12 @@ export function generateFinalInvoice() {
   const cId = document.getElementById('billingClientSelect').value;
   const checkedBoxes = Array.from(document.querySelectorAll('.billing-checkbox:checked')).map(cb => cb.value);
   if (checkedBoxes.length === 0) return showToast('Select abstract to bill', 'error');
-  const math = calculateLiveBill();
+  const m0 = calculateLiveBill();
+  // Store money rounded to paise; the preview's raw floats (e.g. GST 51842.9808) must not reach the ledger.
+  const r2 = v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
+  const math = Object.fromEntries(Object.entries(m0).map(([k, v]) => [k, /Pct$/.test(k) ? v : r2(v)]));
+  math.netPayable = r2(math.total - math.retentionAmt - math.tdsAmt - math.advanceRec - math.ld);
+  math.totalDeductions = r2(math.retentionAmt + math.tdsAmt + math.advanceRec + math.ld);
   const invNum = `INV-${Date.now().toString().slice(-4)}`;
   const invData = { id: 'INV_' + Date.now(), invoiceNum: invNum, status: 'Final', clientId: cId, date: new Date().toISOString().split('T')[0], abstractIds: checkedBoxes, subtotal: math.subtotal, gstType: math.type, taxAmount: math.tax, totalAmount: math.total,
     retentionPct: math.retentionPct, retentionAmt: math.retentionAmt, tdsPct: math.tdsPct, tdsAmt: math.tdsAmt, advanceRec: math.advanceRec, ld: math.ld, totalDeductions: math.totalDeductions, netPayable: math.netPayable };
@@ -5001,7 +5006,7 @@ export function renderInvoiceHistory() {
   state.invoices.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(inv => {
     const c = state.clients.find(x => x.id === inv.clientId);
     const isCancelled = inv.status === 'Cancelled';
-    container.innerHTML += `<div class="bg-white border rounded-xl shadow-sm p-5 border-l-4 ${isCancelled ? 'border-l-red-500 opacity-70' : 'border-l-green-500'}"><div class="flex justify-between items-center mb-2"><h3 class="font-extrabold ${isCancelled ? 'text-red-600 line-through' : 'text-slate-800'} text-lg cursor-pointer hover:underline" onclick="openInvoiceInfo('${inv.id}')">${inv.invoiceNum}</h3><span class="text-xs font-bold text-slate-500">${inv.date}</span></div><p class="font-bold text-slate-700 mb-2">${c ? c.name : 'Unknown'}</p><div class="space-y-1 mb-4 text-sm"><div class="flex justify-between border-t pt-1 mt-1 text-slate-800 font-extrabold"><span>Total:</span><span class="${isCancelled ? 'text-red-500' : 'text-green-700'}">${getCurrencySymbol()}${inv.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div></div><div class="flex gap-2 mt-3"><button onclick="exportInvoicePDF('${inv.id}')" class="flex-1 bg-slate-800 text-white py-1.5 rounded font-bold text-xs hover:bg-slate-700 transition">🖨️ Print</button>${!isCancelled ? `<button onclick="cancelInvoice('${inv.id}')" class="flex-1 bg-red-50 text-red-600 py-1.5 rounded font-bold hover:bg-red-100 text-xs">Cancel</button>` : `<span class="flex-1 text-center font-bold text-red-500 text-xs py-1.5">CANCELLED</span>`}<button onclick="deleteInvoice('${inv.id}')" class="px-3 bg-slate-100 text-slate-600 py-1.5 rounded font-bold hover:bg-slate-200 text-xs">Del</button></div></div>`;
+    container.innerHTML += `<div class="bg-white border rounded-xl shadow-sm p-5 border-l-4 ${isCancelled ? 'border-l-red-500 opacity-70' : 'border-l-green-500'}"><div class="flex justify-between items-center mb-2"><h3 class="font-extrabold ${isCancelled ? 'text-red-600 line-through' : 'text-slate-800'} text-lg cursor-pointer hover:underline" onclick="openInvoiceInfo('${inv.id}')">${inv.invoiceNum}</h3><span class="text-xs font-bold text-slate-500">${inv.date}</span></div><p class="font-bold text-slate-700 mb-2">${c ? c.name : 'Unknown'}</p><div class="space-y-1 mb-4 text-sm"><div class="flex justify-between border-t pt-1 mt-1 text-slate-800 font-extrabold"><span>Total:</span><span class="${isCancelled ? 'text-red-500' : 'text-green-700'}">${getCurrencySymbol()}${(+inv.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div></div><div class="flex gap-2 mt-3"><button onclick="exportInvoicePDF('${inv.id}')" class="flex-1 bg-slate-800 text-white py-1.5 rounded font-bold text-xs hover:bg-slate-700 transition">🖨️ Print</button>${!isCancelled ? `<button onclick="cancelInvoice('${inv.id}')" class="flex-1 bg-red-50 text-red-600 py-1.5 rounded font-bold hover:bg-red-100 text-xs">Cancel</button>` : `<span class="flex-1 text-center font-bold text-red-500 text-xs py-1.5">CANCELLED</span>`}<button onclick="deleteInvoice('${inv.id}')" class="px-3 bg-slate-100 text-slate-600 py-1.5 rounded font-bold hover:bg-slate-200 text-xs">Del</button></div></div>`;
   });
 }
 
@@ -5036,7 +5041,7 @@ window.renderFinalAccount = function () {
   const d = _finalAccountData(cId);
   if (!d.invs.length) { panel.innerHTML = '<span class="text-slate-400">No invoices for this client yet.</span>'; return; }
   const cur = getCurrencySymbol();
-  const m = v => cur + (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const m = v => cur + (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const row = (lbl, val, o = {}) => `<div class="flex justify-between py-1.5 ${o.border ? 'border-t border-slate-200 mt-1 pt-2' : ''} ${o.strong ? 'font-extrabold text-base' : ''}"${o.color ? ` style="color:${o.color}"` : ''}><span>${lbl}</span><span style="font-variant-numeric:tabular-nums">${o.sign || ''}${m(val)}</span></div>`;
   panel.innerHTML = `<div class="max-w-lg text-slate-700">
     ${row('Cumulative Work Value', d.workValue)}
@@ -5063,7 +5068,7 @@ window.printFinalAccount = function () {
   const client = state.clients.find(c => c.id === cId);
   const proj = state.projects.find(p => p.id === client?.projectId);
   const cur = getCurrencySymbol();
-  const m = v => cur + ' ' + (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const m = v => cur + ' ' + (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const line = (lbl, val, o = {}) => `<tr class="${o.cls || ''}"><td>${esc(lbl)}</td><td class="r">${o.sign || ''}${m(val)}</td></tr>`;
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Final Account — ${esc(client?.name || '')}</title>
@@ -5129,7 +5134,7 @@ export function openInvoiceInfo(id) {
   if (!inv) return;
   document.getElementById('invInfoTitle').textContent = `Invoice: ${inv.invoiceNum} ${inv.status === 'Cancelled' ? '(CANCELLED)' : ''}`;
   const cur = getCurrencySymbol();
-  const m = v => cur + (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const m = v => cur + (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hasDed = (inv.totalDeductions || 0) > 0 || inv.netPayable != null;
   const dedRow = (lbl, v) => (Number(v) || 0) > 0 ? `<p class="text-rose-600"><b>Less ${lbl}:</b> -${m(v)}</p>` : '';
   document.getElementById('invInfoContent').innerHTML =
