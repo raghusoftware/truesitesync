@@ -23,7 +23,7 @@ import { state, saveAllData } from './state.js';
 import { showToast, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getCurrencySymbol } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { getCurrentUser } from './rbac.js';
-import * as CR from './crmCalc.js?v=1.0.1';
+import * as CR from './crmCalc.js?v=1.0.2';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -43,6 +43,10 @@ const opts = (list, sel) => list.map(x => `<option${x === sel ? ' selected' : ''
 const leads = () => arr('leads').filter(l => !l.deleted);
 const tenders = () => arr('tenders').filter(t => !t.deleted);
 const contracts = () => arr('contracts').filter(c => !c.deleted);
+const commissions = () => arr('commissions').filter(c => !c.deleted);
+const comSettings = () => (state.crmSettings ||= {});
+const comEnabled = () => (comSettings().commission?.enabled) !== false;
+const canApproveCom = () => { try { return ['Admin', 'CEO', 'Owner', 'Sales Manager'].includes(getCurrentUser()?.role); } catch { return false; } };
 const leadBy = id => arr('leads').find(l => l.id === id);
 const tenderBy = id => arr('tenders').find(t => t.id === id);
 const clientName = id => (state.clients || []).find(c => c.id === id)?.name || '';
@@ -58,7 +62,7 @@ const STAGE_BADGE = { New: '', Contacted: '', Qualified: 'warn', 'Site visit': '
 const T_BADGE = { Identified: '', 'Documents bought': '', 'Preparing bid': 'warn', Submitted: 'warn', Opened: 'warn', Won: 'ok', Lost: 'bad', Dropped: '' };
 const MODES = ['Call', 'Site visit', 'Meeting', 'WhatsApp', 'Email', 'Other'];
 
-let _tab = 'leads', _lead = '', _tender = '', _quote = '', _contract = '', _stage = 'open', _q = '';
+let _tab = 'leads', _lead = '', _tender = '', _quote = '', _contract = '', _stage = 'open', _q = '', _comMonth = '';
 
 /* ── Daily reminder: overdue follow-ups, tender deadlines, contract expiries ── */
 function checkReminders() {
@@ -79,8 +83,8 @@ export function renderCrmDesk() {
   const tab = (k, l) => `<button type="button" class="sp-tab${_tab === k ? ' on' : ''}" role="tab" aria-selected="${_tab === k}" onclick="window._crTab('${k}')">${l}</button>`;
   root.innerHTML = `<div class="sp cr">
     <header class="sp-head"><div><h2>Sales &amp; Tenders</h2><small>Leads, follow-ups, tenders, quotes and contracts</small></div></header>
-    <div class="sp-tabs cc-tabs" role="tablist">${tab('leads', 'Leads')}${tab('fu', 'Follow-ups' + (due ? ` (${due})` : ''))}${tab('tenders', 'Tenders')}${tab('quotes', 'Quotes')}${tab('contracts', 'Contracts')}${tab('analysis', 'Analysis')}</div>
-    <div>${({ leads: leadsTab, fu: fuTab, tenders: tendersTab, quotes: quotesTab, contracts: contractsTab, analysis: analysisTab }[_tab] || leadsTab)()}</div></div>`;
+    <div class="sp-tabs cc-tabs" role="tablist">${tab('leads', 'Leads')}${tab('fu', 'Follow-ups' + (due ? ` (${due})` : ''))}${tab('tenders', 'Tenders')}${tab('quotes', 'Quotes')}${tab('commission', 'Commissions')}${tab('contracts', 'Contracts')}${tab('analysis', 'Analysis')}</div>
+    <div>${({ leads: leadsTab, fu: fuTab, tenders: tendersTab, quotes: quotesTab, commission: commissionsTab, contracts: contractsTab, analysis: analysisTab }[_tab] || leadsTab)()}</div></div>`;
 }
 window.renderCrmDesk = renderCrmDesk;
 window._crTab = k => { _tab = k; _lead = _tender = _quote = _contract = ''; renderCrmDesk(); };
@@ -191,10 +195,21 @@ const ensureClient = l => {
 };
 window._crWon = id => {
   const l = leadBy(id); if (!l) return;
+  const cmPrev = CR.commissionFor(l, comSettings());
   modal(`Won · ${l.name}`, `<div class="sp-form"><label class="sp-f"><span>Final order value</span><input id="crWv" type="number" inputmode="decimal" value="${esc(l.estimatedValue || '')}"></label>
+    ${comEnabled() && cmPrev.amount > 0 ? `<p class="sp-note">💰 Commission to <b>${esc(l.owner || '—')}</b>: <b>${money(cmPrev.amount)}</b> (${cmPrev.rate}% of the final value) — recorded in <b>Commissions</b> as Pending for approval.</p>` : ''}
     <p class="sp-note">The lead becomes a client (if not already). Convert the approved estimate to an order + project from Estimates.</p></div>`, 'Mark won', () => {
-    ensureClient(l); (l.history ||= []).push({ at: new Date().toISOString(), by: who(), text: `Won at ${money(v('crWv'))}` });
-    Object.assign(l, { status: 'Won', estimatedValue: N(v('crWv')) || l.estimatedValue, closedAt: today(), probability: '' }); touch(l);
+    const finalVal = N(v('crWv')) || l.estimatedValue;
+    ensureClient(l); (l.history ||= []).push({ at: new Date().toISOString(), by: who(), text: `Won at ${money(finalVal)}` });
+    Object.assign(l, { status: 'Won', estimatedValue: finalVal, closedAt: today(), probability: '' }); touch(l);
+    // Auto-create the salesperson commission (once per lead) — see Commissions tab.
+    if (comEnabled()) {
+      const cm = CR.commissionFor({ owner: l.owner, estimatedValue: finalVal }, comSettings());
+      if (cm.amount > 0 && !commissions().some(x => x.leadId === l.id)) {
+        const rec = { id: uid('com'), leadId: l.id, leadNo: l.leadNo, client: l.name, owner: l.owner || '', base: cm.base, rate: cm.rate, amount: cm.amount, month: today().slice(0, 7), status: 'Pending', createdAt: new Date().toISOString() };
+        window.stampCreate?.(rec); arr('commissions').push(rec);
+      }
+    }
     closeFormModal(); save(); showToast('Marked won 🎉', 'success');
   });
 };
@@ -230,6 +245,54 @@ window._crEstimateSaved = e => {
 };
 window._crLeadsXls = () => xlsx([['Lead no', 'Date', 'Client', 'Contact', 'Phone', 'Email', 'Type', 'Location', 'Value', 'Source', 'Campaign', 'Owner', 'Stage', 'Chance %', 'Next follow-up', 'Next action', 'Lost reason', 'Notes'],
   ...leads().map(l => [l.leadNo, l.date, l.name, l.contactPerson || '', l.phone || '', l.email || '', l.projectType || '', l.location || '', N(l.estimatedValue), l.source || '', l.campaign || '', l.owner || '', l.status, CR.probOf(l), l.followUpDate || '', l.nextAction || '', l.lostReason || '', l.notes || ''])], 'Leads', `Leads_${today()}.xlsx`, [11, 11, 24, 16, 13, 20, 14, 14, 12, 14, 12, 14, 11, 8, 12, 18, 18, 30]);
+
+/* ── Commissions (sales incentive on Won deals) ──────────────────────────── */
+function commissionsTab() {
+  const mgr = canApproveCom(), me = who();
+  const all = commissions();
+  const scoped = mgr ? all : all.filter(c => (c.owner || '') === me);
+  const months = [...new Set(all.map(c => c.month).filter(Boolean))].sort().reverse();
+  if (!_comMonth) _comMonth = months[0] || today().slice(0, 7);
+  const month = _comMonth;
+  const list = (month === 'all' ? scoped : scoped.filter(c => c.month === month)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const S = CR.commissionSummary(scoped, month === 'all' ? {} : { month });
+  const rate = CR.commissionRate(comSettings(), '');
+  const badge = s => s === 'Paid' ? 'ok' : s === 'Approved' ? 'warn' : '';
+  return `<div class="cc-kpis"><div class="cc-kpi"><small>Pending approval</small><b>${money(S.tot.pending)}</b><span>${S.tot.count} commission${S.tot.count === 1 ? '' : 's'}</span></div>
+      <div class="cc-kpi warn"><small>Approved, to pay</small><b>${money(S.tot.approved)}</b></div>
+      <div class="cc-kpi ok"><small>Paid</small><b>${money(S.tot.paid)}</b></div></div>
+    <div class="iv-bar"><label class="sp-f"><span>Month</span><select onchange="window._crComMonth(this.value)"><option value="all"${month === 'all' ? ' selected' : ''}>All months</option>${months.map(m => `<option${m === month ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+      <div class="pr-actions" style="margin:0">${mgr ? `<button type="button" class="sp-btn ghost" onclick="window._crComSettings()">⚙ Commission rate (${rate}%)</button>` : ''}<button type="button" class="sp-btn ghost" onclick="window._crComXls()">⬇ Excel</button></div></div>
+    ${S.rows.length ? `<h3 class="py-h3">By salesperson</h3><div class="cc-table-wrap"><table class="cc-tbl"><thead><tr><th>Salesperson</th><th>Deals</th><th>Pending</th><th>Approved</th><th>Paid</th><th>Total</th></tr></thead><tbody>
+      ${S.rows.map(r => `<tr><td data-l="Salesperson"><b>${esc(r.owner)}</b></td><td data-l="Deals">${r.count}</td><td data-l="Pending">${money(r.pending)}</td><td data-l="Approved">${money(r.approved)}</td><td data-l="Paid">${money(r.paid)}</td><td data-l="Total"><b>${money(r.total)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+    <h3 class="py-h3">Commissions ${month === 'all' ? '' : '· ' + esc(month)}</h3>
+    ${list.length ? list.map(c => `<div class="sp-card md-m"><div class="sp-card-t"><b>${esc(c.owner || '—')} · ${money(c.amount)}</b><span class="sp-badge ${badge(c.status)}">${esc(c.status)}</span></div>
+      <small>${esc(c.leadNo || '')} · ${esc(c.client || '')} · ${c.rate}% of ${money(c.base)} · ${esc(c.month)}</small>
+      ${mgr ? `<div class="pr-actions">${c.status === 'Pending' ? `<button type="button" class="sp-btn sm" onclick="window._crComApprove('${c.id}')">Approve</button>` : ''}${c.status === 'Approved' ? `<button type="button" class="sp-btn sm" onclick="window._crComPay('${c.id}')">Mark paid</button>` : ''}${c.status === 'Paid' ? `<button type="button" class="sp-btn sm ghost" onclick="window._crComUnpay('${c.id}')">Undo paid</button>` : ''}<button type="button" class="sp-btn sm ghost" onclick="window._crComDel('${c.id}')">Remove</button></div>` : ''}</div>`).join('')
+    : `<div class="sp-empty"><b>No commissions ${month === 'all' ? 'yet' : 'this month'}</b><p>When a lead is marked <b>Won</b>, the salesperson's commission is added here automatically for approval and payout.</p></div>`}`;
+}
+window._crComMonth = m => { _comMonth = m; renderCrmDesk(); };
+window._crComApprove = id => { if (!canApproveCom()) return showToast('Only a manager can approve', 'warning'); const c = commissions().find(x => x.id === id); if (!c) return; c.status = 'Approved'; c.approvedAt = new Date().toISOString(); c.approvedBy = who(); touch(c); save(); showToast('Approved', 'success'); };
+window._crComPay = id => { if (!canApproveCom()) return showToast('Only a manager can mark paid', 'warning'); const c = commissions().find(x => x.id === id); if (!c) return; c.status = 'Paid'; c.paidAt = new Date().toISOString(); c.paidBy = who(); touch(c); save(); showToast('Marked paid', 'success'); };
+window._crComUnpay = id => { if (!canApproveCom()) return; const c = commissions().find(x => x.id === id); if (!c) return; c.status = 'Approved'; delete c.paidAt; touch(c); save(); };
+window._crComDel = id => { if (!canApproveCom()) return showToast('Only a manager can remove', 'warning'); const c = arr('commissions').find(x => x.id === id); if (!c || !confirm('Remove this commission record?')) return; c.deleted = true; touch(c); save(); };
+window._crComSettings = () => {
+  if (!canApproveCom()) return showToast('Only a manager can change the rate', 'warning');
+  const c = comSettings().commission || {}, U = users();
+  modal('Commission settings', `<div class="sp-form">
+    <label class="iv-chk"><input id="crCmEn" type="checkbox"${(c.enabled !== false) ? ' checked' : ''}> Add a commission automatically when a lead is Won</label>
+    <label class="sp-f"><span>Default rate (% of order value)</span><input id="crCmDef" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(c.defaultRate ?? CR.COMMISSION_DEFAULT_RATE)}"></label>
+    <p class="sp-note">Per-salesperson override (blank = use default):</p>
+    ${U.map((u, i) => `<label class="sp-f"><span>${esc(u)}</span><input id="crCmU${i}" type="number" inputmode="decimal" min="0" step="0.1" value="${esc((c.byOwner || {})[u] ?? '')}" placeholder="${esc(c.defaultRate ?? CR.COMMISSION_DEFAULT_RATE)}%"></label>`).join('')}
+  </div>`, 'Save', () => {
+    const byOwner = {};
+    U.forEach((u, i) => { const val = document.getElementById('crCmU' + i)?.value?.trim(); if (val !== '' && val != null) byOwner[u] = N(val); });
+    comSettings().commission = { enabled: document.getElementById('crCmEn')?.checked !== false, defaultRate: N(v('crCmDef')), byOwner };
+    closeFormModal(); save(); showToast('Saved', 'success');
+  });
+};
+window._crComXls = () => xlsx([['Month', 'Lead no', 'Client', 'Salesperson', 'Base value', 'Rate %', 'Commission', 'Status', 'Approved', 'Paid'],
+  ...commissions().filter(c => canApproveCom() || (c.owner || '') === who()).map(c => [c.month || '', c.leadNo || '', c.client || '', c.owner || '', N(c.base), N(c.rate), N(c.amount), c.status, c.approvedAt ? c.approvedAt.slice(0, 10) : '', c.paidAt ? c.paidAt.slice(0, 10) : ''])], 'Commissions', `Commissions_${today()}.xlsx`, [9, 11, 24, 16, 14, 8, 13, 10, 12, 12]);
 
 /* ── Follow-ups ───────────────────────────────────────────────────────────── */
 function fuTab() {

@@ -98,6 +98,45 @@ export function lossAnalysis({ leads = [], tenders = [], estimates = [] }) {
   return { rows: rows.sort((a, b) => b.date.localeCompare(a.date)), byReason: Object.values(by).sort((a, b) => b.count - a.count || b.value - a.value), avgGapPct: gaps.length ? Math.round(gaps.reduce((s, x) => s + x, 0) / gaps.length * 10) / 10 : null };
 }
 
+// ── Sales commission / incentive ────────────────────────────────────────────
+// A salesperson earns a commission when their lead is Won. The rate is a
+// percentage of the won order value, set per salesperson (owner) or by a
+// workspace default. Records move Pending → Approved → Paid; the per-owner
+// summary is what feeds the payroll payout.
+export const COMMISSION_DEFAULT_RATE = 1; // % of won value
+export const COMMISSION_STATUSES = ['Pending', 'Approved', 'Paid'];
+
+/** Resolve the commission % for an owner: per-owner override, else default. */
+export function commissionRate(settings = {}, owner = '') {
+  const c = settings.commission || {};
+  const byOwner = c.byOwner || {};
+  if (owner && byOwner[owner] != null && byOwner[owner] !== '') return n(byOwner[owner]);
+  return (c.defaultRate != null && c.defaultRate !== '') ? n(c.defaultRate) : COMMISSION_DEFAULT_RATE;
+}
+
+/** Commission for a won lead: { base, rate, amount } (amount rounded to ₹). */
+export function commissionFor(lead = {}, settings = {}) {
+  const base = n(lead.estimatedValue);
+  const rate = commissionRate(settings, lead.owner);
+  return { base, rate, amount: Math.max(0, Math.round(base * rate / 100)) };
+}
+
+/** Per-owner commission totals, optionally for one YYYY-MM month. */
+export function commissionSummary(commissions = [], { month } = {}) {
+  const C = commissions.filter(c => c && !c.deleted && (!month || c.month === month));
+  const byOwner = {};
+  C.forEach(c => {
+    const o = (byOwner[c.owner || '—'] ||= { owner: c.owner || '—', count: 0, pending: 0, approved: 0, paid: 0, total: 0 });
+    o.count++; o.total += n(c.amount);
+    if (c.status === 'Paid') o.paid += n(c.amount);
+    else if (c.status === 'Approved') o.approved += n(c.amount);
+    else o.pending += n(c.amount);
+  });
+  const rows = Object.values(byOwner).sort((a, b) => b.total - a.total);
+  const tot = rows.reduce((s, o) => ({ count: s.count + o.count, pending: s.pending + o.pending, approved: s.approved + o.approved, paid: s.paid + o.paid, total: s.total + o.total }), { count: 0, pending: 0, approved: 0, paid: 0, total: 0 });
+  return { rows, tot };
+}
+
 // ── Tenders ─────────────────────────────────────────────────────────────────
 export const TENDER_STATUS = ['Identified', 'Documents bought', 'Preparing bid', 'Submitted', 'Opened', 'Won', 'Lost', 'Dropped'];
 export const TENDER_OPEN = ['Identified', 'Documents bought', 'Preparing bid', 'Submitted', 'Opened'];
