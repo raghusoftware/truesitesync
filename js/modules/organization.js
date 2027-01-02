@@ -881,7 +881,7 @@ export function renderPlanBilling() {
   container.innerHTML = banner +
     _cycleToggleHtml('plan') +
     `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">${cards}</div>` +
-    `<p style="font-size:11px;color:#94a3b8;margin-top:18px;text-align:center;">Secure payment via Razorpay · Pay for 1, 3, 6 or 12 months · GST invoice provided.</p>`;
+    `<p style="font-size:11px;color:#94a3b8;margin-top:18px;text-align:center;">Secure payment via Razorpay · Pay for 1, 3, 6 or 12 months.</p>`;
 }
 
 // ══════════════════════════════════════════
@@ -950,7 +950,7 @@ function _showTrialPaywall(s) {
         <button onclick="window.__trialRefresh && window.__trialRefresh(this)" style="padding:10px 18px;background:#ef8420;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">I’ve already paid — Refresh</button>
         <button onclick="window._rbacLogout && window._rbacLogout()" style="padding:10px 18px;background:#fff;color:#dc2626;border:1px solid #fecaca;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">Logout</button>
       </div>
-      <p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:14px;">Secure payment via Razorpay · Pay for 1, 3, 6 or 12 months · GST invoice provided.</p>
+      <p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:14px;">Secure payment via Razorpay · Pay for 1, 3, 6 or 12 months.</p>
     </div>`;
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';
