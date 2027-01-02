@@ -104,3 +104,23 @@ test('computeAbstractRows handles empty items', () => {
   assert.equal(rows.length, 0);
   assert.equal(totals.grandTotalAmt, 0);
 });
+
+// ── deductions in measurement sheets ───────────────────────
+import { isBillableEntry, dropNonPositiveGroups } from '../js/modules/abstractCalc.js';
+
+test('isBillableEntry keeps deduction rows (negative qty) and drops empty ones', () => {
+  assert.equal(isBillableEntry({ code: '4.1', qty: 52.44 }), true);
+  assert.equal(isBillableEntry({ code: '4.1', qty: -3.478 }), true);
+  assert.equal(isBillableEntry({ code: '4.1', qty: 0 }), false);
+  assert.equal(isBillableEntry({ code: '', description: '', qty: 5 }), false);
+  assert.equal(isBillableEntry({ code: '4.1', qty: 'abc' }), false);
+});
+
+test('deductions reduce the grouped quantity to the sheet total', () => {
+  const entries = [{ code: '4.1', qty: 52.44 }, { code: '4.1', qty: -3.478 }, { code: '5.1', qty: -2 }];
+  const g = {};
+  entries.filter(isBillableEntry).forEach(e => { g[e.code] = g[e.code] ? { qty: g[e.code].qty + e.qty } : { qty: e.qty }; });
+  dropNonPositiveGroups(g);
+  assert.equal(g['4.1'].qty, 48.962);
+  assert.equal('5.1' in g, false);   // only a deduction: nothing to bill
+});

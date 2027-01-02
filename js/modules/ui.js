@@ -4,7 +4,7 @@ import { settledAmount, deductionTotal } from './deductions.js';
 import { computeAnalytics } from './analyticsCalc.js';
 import { mountDeductions, applyDeductionsTo } from './deductionsUI.js';
 import { showToast, getAllLocations, populateDropdowns, refreshPurchaseDropdowns, setDateFields, getCompanyHeaderForPDF, getCurrencySymbol, getPdfCurrency, pdfMoney, mobileSavePDF, mobileSaveXLSX, getTerm, formatINR } from './utils.js';
-import { lookupBoqItem } from './abstractCalc.js';
+import { lookupBoqItem, isBillableEntry, dropNonPositiveGroups } from './abstractCalc.js';
 import { projectBoqRate } from './estimateCalc.js';
 import { BBS_UNIT_WEIGHTS } from './constants.js';
 import { computePurchaseTotal } from './purchaseCalc.js';
@@ -4234,7 +4234,7 @@ export function convertSheetToEstimate() {
   const grouped = {};
   s.entries.forEach(e => {
     const key = e.code || e.description;
-    if (key && e.qty > 0) {
+    if (isBillableEntry(e)) {
       if (grouped[key]) grouped[key].qty += e.qty;
       else {
         const rate = projectBoqRate(proj, e) ?? (cItems[e.code] ? parseFloat(cItems[e.code].rate) || 0 : 0);
@@ -4242,6 +4242,7 @@ export function convertSheetToEstimate() {
       }
     }
   });
+  dropNonPositiveGroups(grouped);
   window.createNewEstimate();
   // Remember the source measurement so the saved estimate links back to it —
   // this drives the sheet's "Converted to Estimate" status (derived, not a flag).
@@ -4271,11 +4272,12 @@ export function directInvoiceFromSheet() {
   const grouped = {};
   s.entries.forEach(e => {
     const key = e.code || e.description;
-    if (key && e.qty > 0) {
+    if (isBillableEntry(e)) {
       if (grouped[key]) grouped[key].qty += e.qty;
       else grouped[key] = { code: e.code, desc: e.description, uom: e.uom, qty: e.qty, rate: cItems[e.code] ? parseFloat(cItems[e.code].rate) : 0, ref: s.sheetNum };
     }
   });
+  dropNonPositiveGroups(grouped);
   let totalAmt = 0; let totalQty = 0; const finalItems = [];
   for (const k in grouped) { const d = grouped[k]; const amt = d.qty * d.rate; totalAmt += amt; totalQty += d.qty; finalItems.push({ ...d, amount: amt }); }
   const absData = { id: 'A_' + Date.now(), abstractNum: `ABS-${Date.now().toString().slice(-4)}`, clientId: cId, sheetId: s.id, sheetNum: s.sheetNum, date: document.getElementById('sheetDate').value, area: s.area || 'N/A', totalAmount: totalAmt, items: finalItems, isInvoiced: false, linkedInvoice: null };
@@ -4320,7 +4322,7 @@ export function generateAbstractFromSheet() {
   const grouped = {};
   sheet.entries.forEach(e => {
     const key = e.code || e.description;
-    if (key && e.qty > 0) {
+    if (isBillableEntry(e)) {
       let rate = 0;
       const boqItem = _lookupBoqItem(proj, e.boqIndex);
       if (boqItem) {
@@ -4332,6 +4334,7 @@ export function generateAbstractFromSheet() {
       else grouped[key] = { code: e.code, desc: e.description, uom: e.uom, qty: e.qty, rate, ref: sheet.sheetNum, boqIndex: e.boqIndex };
     }
   });
+  dropNonPositiveGroups(grouped);
   if (!Object.keys(grouped).length) return showToast('No billable items found. Add item codes/quantities first.', 'error');
   const client = state.clients.find(c => c.id === cId);
   const clientName = client?.name || proj?.clientName || proj?.name || 'Client';
@@ -4394,7 +4397,7 @@ function _absGroupFromSheets(sheets, proj, cItems) {
   sheets.forEach(sheet => {
     (sheet.entries || []).forEach(e => {
       const key = e.code || e.description;
-      if (!key || !(e.qty > 0)) return;
+      if (!isBillableEntry(e)) return;
       let rate = 0;
       const boqItem = _lookupBoqItem(proj, e.boqIndex);
       if (boqItem) rate = parseFloat(boqItem.rate) || 0;
@@ -4403,7 +4406,7 @@ function _absGroupFromSheets(sheets, proj, cItems) {
       else grouped[key] = { code: e.code, desc: e.description, uom: e.uom, qty: e.qty, rate, _refs: new Set([sheet.sheetNum]), boqIndex: e.boqIndex };
     });
   });
-  return grouped;
+  return dropNonPositiveGroups(grouped);
 }
 
 /** Measurement sheets in this project that can still be put on an abstract. */

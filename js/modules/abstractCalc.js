@@ -35,6 +35,28 @@ export function lookupBoqItem(proj, ref) {
   return null;
 }
 
+/**
+ * A measurement row that counts towards billing: it has a code or description and a
+ * non-zero quantity. Deduction rows (openings, overlaps) have a NEGATIVE quantity and
+ * must be included so they reduce the item's total, exactly as the sheet's own total does.
+ */
+export function isBillableEntry(e) {
+  const q = Number(e?.qty);
+  return !!(e && (e.code || e.description) && Number.isFinite(q) && q !== 0);
+}
+
+/**
+ * Drop grouped items whose net quantity is zero or less after deductions (nothing to
+ * bill), rounding the net to 3 decimals. Mutates and returns the same object.
+ */
+export function dropNonPositiveGroups(grouped) {
+  for (const k of Object.keys(grouped || {})) {
+    const q = Math.round((Number(grouped[k].qty) || 0) * 1000) / 1000;
+    if (q > 0) grouped[k].qty = q; else delete grouped[k];
+  }
+  return grouped;
+}
+
 /** Stable key used to match the same line item across abstracts. */
 export function abstractItemKey(item) {
   return item.boqIndex ?? item.code ?? item.desc;
