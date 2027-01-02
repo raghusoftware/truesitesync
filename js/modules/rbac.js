@@ -144,6 +144,15 @@ const DEFAULT_ROLES = {
   Engineer: { permissions: [
     'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView', 'procurementView', 'receivingView',
   ]},
+  // Sales team roles — scoped to the lead pipeline and quoting, not site/finance.
+  // A Salesperson works their own leads and raises estimates; a Sales Manager
+  // also sees sale orders, proforma invoices and incoming payments (collections).
+  Salesperson: { permissions: [
+    'projectDashboard', 'crmView', 'estimatesView', 'salesLedgerView', 'reportsView',
+  ]},
+  'Sales Manager': { permissions: [
+    'projectDashboard', 'crmView', 'estimatesView', 'saleOrderView', 'proformaInvoiceView', 'salesLedgerView', 'paymentInView', 'reportsView',
+  ]},
 };
 
 // Roles allowed to convert a measurement sheet into an Abstract ("Bill to

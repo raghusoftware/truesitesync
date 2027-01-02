@@ -98,7 +98,7 @@ import './modules/accountsDesk.js?v=1.0.0';
 import './modules/payroll.js?v=1.0.0';
 import './modules/machineDesk.js?v=1.0.0';
 import './modules/inventoryDesk.js?v=1.0.0';
-import './modules/crmDesk.js?v=1.0.0';
+import './modules/crmDesk.js?v=1.0.1';
 import './modules/qsDesk.js?v=1.0.0';
 import './modules/ownerDesk.js?v=1.0.1';
 import './modules/wps.js?v=1.0.2';
@@ -147,7 +147,7 @@ import {
   _ensureRbacUser,
   renderUsersRolesPanel, openUserForm, saveUser, deleteUser, closeUserForm,
   togglePermission, toggleGroupPermissions
-} from './modules/rbac.js?v=1.6.110';
+} from './modules/rbac.js?v=1.6.111';
 import {
   THEMES, getThemeList, getActiveThemeId, setActiveTheme, renderWithTheme,
   getPrintSettings as getPrintSettingsTheme, getMargins, fmtINR, numWords

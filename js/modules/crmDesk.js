@@ -23,7 +23,7 @@ import { state, saveAllData } from './state.js';
 import { showToast, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getCurrencySymbol } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { getCurrentUser } from './rbac.js';
-import * as CR from './crmCalc.js?v=1.0.0';
+import * as CR from './crmCalc.js?v=1.0.1';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -105,7 +105,7 @@ function leadsTab() {
     <div class="pr-actions"><button type="button" class="sp-btn" onclick="window._crLead()">+ New lead</button><button type="button" class="sp-btn ghost" onclick="window._crLeadsXls()">⬇ Excel</button></div>
     ${L.length ? L.map(l => { const fu = l.followUpDate ? CR.daysBetween(today(), l.followUpDate) : null;
       return `<button type="button" class="sp-card md-m" onclick="window._crOpenLead('${l.id}')"><div class="sp-card-t"><b>${esc(l.name)}</b><span class="sp-badge ${STAGE_BADGE[l.status] || ''}">${esc(l.status)}</span></div>
-      <small>${esc(l.leadNo)} · ${esc(l.projectType || '')}${l.location ? ' · ' + esc(l.location) : ''} · ${money(l.estimatedValue)} · ${esc(l.source || '')}</small>
+      <small>${esc(l.leadNo)} · ${esc(l.projectType || '')}${l.location ? ' · ' + esc(l.location) : ''} · ${money(l.estimatedValue)} · ${esc(l.source || '')}${l.campaign ? ' · 📣 ' + esc(l.campaign) : ''}</small>
       <small>${l.contactPerson ? '👤 ' + esc(l.contactPerson) + ' · ' : ''}${esc(l.owner || '')}${CR.isOpen(l) && l.followUpDate ? ` · <b class="${fu < 0 ? 'iv-bad' : fu === 0 ? 'iv-warn' : ''}">Next: ${esc(l.nextAction || 'follow up')} ${fu < 0 ? `(${-fu}d late)` : fu === 0 ? 'today' : nice(l.followUpDate)}</b>` : ''}</small></button>`; }).join('')
     : `<div class="sp-empty"><b>No leads here</b><p>Add every enquiry — calls, referrals, architects, tender portals — and follow it to Won or Lost.</p></div>`}`;
 }
@@ -119,14 +119,15 @@ window._crLead = id => {
       <label class="sp-f"><span>Location</span><input id="crLl" value="${esc(l?.location || '')}"></label></div>
     <div class="sp-2"><label class="sp-f"><span>Estimated value</span><input id="crLv" type="number" inputmode="decimal" min="0" value="${esc(l?.estimatedValue ?? '')}"></label>
       <label class="sp-f"><span>Source</span><select id="crLs">${opts(CR.SOURCES, l?.source || 'Referral')}</select></label></div>
-    <div class="sp-2"><label class="sp-f"><span>Owner</span><select id="crLo">${opts(users(), l?.owner || who())}</select></label>
+    <label class="sp-f"><span>Campaign / keyword</span><input id="crLcp" list="crCampaigns" value="${esc(l?.campaign || '')}" placeholder="e.g. PROFIT, SCAN — the ad keyword they messaged"><datalist id="crCampaigns">${CR.CAMPAIGNS.map(x => `<option>${esc(x)}</option>`).join('')}</datalist></label>
+    <div class="sp-2"><label class="sp-f"><span>Owner (salesperson)</span><select id="crLo">${opts(users(), l?.owner || who())}</select></label>
       <label class="sp-f"><span>Stage</span><select id="crLst">${opts(CR.STAGES.filter(s => s !== 'Lost' && s !== 'Won'), l?.status || 'New')}</select></label></div>
     <div class="sp-2"><label class="sp-f"><span>Next follow-up</span><input id="crLf" type="date" value="${esc(l?.followUpDate || new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10))}"></label>
       <label class="sp-f"><span>Next action</span><input id="crLa" value="${esc(l?.nextAction || '')}" placeholder="Call back, site visit, send quote"></label></div>
     <label class="sp-f"><span>Notes / requirement</span><textarea id="crLno" rows="2">${esc(l?.notes || '')}</textarea></label></div>`, l ? 'Save' : 'Add lead', () => {
     const name = v('crLn'); if (!name) return showToast('Enter the client or company name', 'warning');
     if (v('crLe') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('crLe'))) return showToast('Email looks wrong', 'warning');
-    const f = { name, contactPerson: v('crLc'), phone: v('crLp'), email: v('crLe'), projectType: v('crLt'), location: v('crLl'), estimatedValue: N(v('crLv')), source: v('crLs'), owner: v('crLo'), followUpDate: v('crLf'), nextAction: v('crLa'), notes: v('crLno') };
+    const f = { name, contactPerson: v('crLc'), phone: v('crLp'), email: v('crLe'), projectType: v('crLt'), location: v('crLl'), estimatedValue: N(v('crLv')), source: v('crLs'), campaign: v('crLcp').toUpperCase(), owner: v('crLo'), followUpDate: v('crLf'), nextAction: v('crLa'), notes: v('crLno') };
     if (l) { if (l.status !== v('crLst') && CR.isOpen(l)) { (l.history ||= []).push({ at: new Date().toISOString(), by: who(), text: `Stage ${l.status} → ${v('crLst')}` }); l.status = v('crLst'); } Object.assign(l, f); touch(l); }
     else {
       const dup = leads().find(x => CR.isOpen(x) && ((f.phone && x.phone === f.phone) || x.name.toLowerCase() === name.toLowerCase()));
@@ -142,7 +143,7 @@ function leadDetail(l) {
   const ests = (state.estimates || []).filter(e => (l.estimateIds || []).includes(e.id) || (l.clientId && e.clientId === l.clientId));
   return `<button type="button" class="prw-link" onclick="window._crBack()">‹ All leads</button>
     <div class="sp-card"><div class="sp-card-t"><b>${esc(l.name)}</b><span class="sp-badge ${STAGE_BADGE[l.status] || ''}">${esc(l.status)}</span></div>
-      <small>${esc(l.leadNo)} · since ${nice(l.date)} · ${esc(l.source || '')} · owner ${esc(l.owner || '')}</small>
+      <small>${esc(l.leadNo)} · since ${nice(l.date)} · ${esc(l.source || '')}${l.campaign ? ' · 📣 ' + esc(l.campaign) : ''} · owner ${esc(l.owner || '')}</small>
       <small>${esc(l.projectType || '')}${l.location ? ' · ' + esc(l.location) : ''} · <b>${money(l.estimatedValue)}</b> · ${CR.probOf(l)}% chance</small>
       ${l.contactPerson || l.phone || l.email ? `<small>👤 ${esc(l.contactPerson || '')} ${l.phone ? `· <a class="prw-link" href="tel:${esc(l.phone)}">${esc(l.phone)}</a> · <a class="prw-link" href="https://wa.me/${esc(String(l.phone).replace(/\D/g, '').replace(/^(\d{10})$/, '91$1'))}" target="_blank" rel="noopener">WhatsApp</a>` : ''} ${l.email ? `· <a class="prw-link" href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}</small>` : ''}
       ${l.notes ? `<p class="sp-note">${esc(l.notes)}</p>` : ''}
@@ -227,8 +228,8 @@ window._crEstimateSaved = e => {
     (l.history ||= []).push({ at: new Date().toISOString(), by: who(), text: `Estimate ${e.estNum} ${money(e.total)}` }); touch(l);
   } catch {}
 };
-window._crLeadsXls = () => xlsx([['Lead no', 'Date', 'Client', 'Contact', 'Phone', 'Email', 'Type', 'Location', 'Value', 'Source', 'Owner', 'Stage', 'Chance %', 'Next follow-up', 'Next action', 'Lost reason', 'Notes'],
-  ...leads().map(l => [l.leadNo, l.date, l.name, l.contactPerson || '', l.phone || '', l.email || '', l.projectType || '', l.location || '', N(l.estimatedValue), l.source || '', l.owner || '', l.status, CR.probOf(l), l.followUpDate || '', l.nextAction || '', l.lostReason || '', l.notes || ''])], 'Leads', `Leads_${today()}.xlsx`, [11, 11, 24, 16, 13, 20, 14, 14, 12, 14, 14, 11, 8, 12, 18, 18, 30]);
+window._crLeadsXls = () => xlsx([['Lead no', 'Date', 'Client', 'Contact', 'Phone', 'Email', 'Type', 'Location', 'Value', 'Source', 'Campaign', 'Owner', 'Stage', 'Chance %', 'Next follow-up', 'Next action', 'Lost reason', 'Notes'],
+  ...leads().map(l => [l.leadNo, l.date, l.name, l.contactPerson || '', l.phone || '', l.email || '', l.projectType || '', l.location || '', N(l.estimatedValue), l.source || '', l.campaign || '', l.owner || '', l.status, CR.probOf(l), l.followUpDate || '', l.nextAction || '', l.lostReason || '', l.notes || ''])], 'Leads', `Leads_${today()}.xlsx`, [11, 11, 24, 16, 13, 20, 14, 14, 12, 14, 12, 14, 11, 8, 12, 18, 18, 30]);
 
 /* ── Follow-ups ───────────────────────────────────────────────────────────── */
 function fuTab() {

@@ -32,7 +32,12 @@ export function nextNo(list, field, prefix, pad = 4) {
 // ── Leads & pipeline ────────────────────────────────────────────────────────
 export const STAGES = ['New', 'Contacted', 'Qualified', 'Site visit', 'Quoted', 'Negotiation', 'Won', 'Lost'];
 export const STAGE_PROB = { New: 10, Contacted: 20, Qualified: 40, 'Site visit': 50, Quoted: 60, Negotiation: 75, Won: 100, Lost: 0 };
-export const SOURCES = ['Referral', 'Walk-in', 'Website', 'Phone', 'Social media', 'Architect / consultant', 'Repeat client', 'Tender portal', 'Other'];
+export const SOURCES = ['Referral', 'Walk-in', 'Website', 'WhatsApp', 'Phone', 'Social media', 'Instagram / ad', 'Architect / consultant', 'Repeat client', 'Tender portal', 'Other'];
+// Marketing campaign keywords. These mirror the WhatsApp click-to-chat keywords
+// on the ad creatives, so a lead can be attributed to the campaign that pulled
+// it (the basis for cost-per-lead / cost-per-booking reporting later). Free text
+// is allowed too — this list only prefills the picker.
+export const CAMPAIGNS = ['PROFIT', 'SCAN', 'LABOUR', 'MATERIAL', 'GST', 'COST', 'CHAOS', 'DUES', 'TRUST'];
 export const LOSS_REASONS = ['Price too high', 'Lost to competitor', 'Timeline', 'Scope / design changed', 'Client dropped the project', 'Budget not approved', 'No response', 'Technical / eligibility', 'Other'];
 export const isOpen = l => !['Won', 'Lost'].includes(l.status);
 export const probOf = l => (l.probability !== '' && l.probability != null && Number.isFinite(parseFloat(l.probability))) ? n(l.probability) : (STAGE_PROB[l.status] ?? 10);
