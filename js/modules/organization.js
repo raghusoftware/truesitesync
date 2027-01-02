@@ -20,6 +20,53 @@ const PLANS = {
   enterprise: { name: 'Enterprise', seats: 50, projects: 100, price: 50000, label: '₹50,000/yr' },
 };
 
+// ── Billing cycles ──────────────────────────────────────────────────────────
+// Users can pay for 1 / 3 / 6 / 12 months. The 12-month column equals the plan's
+// annual price; shorter cycles cost proportionally more per month (committing
+// longer saves money). These amounts MUST stay identical to the server-side
+// table in the razorpay-order edge function — they are what gets charged.
+const CYCLE_PRICES = {
+  solo:       { 1: 240,  3: 685,   6: 1295,  12: 2400  },
+  starter:    { 1: 510,  3: 1450,  6: 2750,  12: 5100  },
+  business:   { 1: 1200, 3: 3420,  6: 6480,  12: 12000 },
+  pro:        { 1: 2400, 3: 6840,  6: 12960, 12: 24000 },
+  enterprise: { 1: 5000, 3: 14250, 6: 27000, 12: 50000 },
+};
+const CYCLES = [
+  { m: 1,  label: '1 Month',   save: 0  },
+  { m: 3,  label: '3 Months',  save: 5  },
+  { m: 6,  label: '6 Months',  save: 10 },
+  { m: 12, label: '12 Months', save: 17 },
+];
+let _billingCycle = 12; // default to the best-value yearly plan
+function _cycleMeta(m) { return CYCLES.find(c => c.m === m) || CYCLES[3]; }
+function _cyclePrice(id, m) { return (CYCLE_PRICES[id] || {})[m] || 0; }
+function _perMonth(id, m) { return Math.round(_cyclePrice(id, m) / m); }
+function _cycleTermLabel(m) { return m === 1 ? 'for 1 month' : `for ${m} months`; }
+
+/** The 1/3/6/12-month selector shown above the plan cards. `surface` tells the
+ *  setter which view to re-render after the cycle changes. */
+function _cycleToggleHtml(surface) {
+  return `<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;background:#f1f5f9;padding:5px;border-radius:12px;max-width:520px;margin:0 auto 18px;">`
+    + CYCLES.map(c => {
+        const active = c.m === _billingCycle;
+        return `<button onclick="_orgSetCycle(${c.m},'${surface}')" style="flex:1;min-width:104px;padding:9px 6px;border:none;border-radius:9px;cursor:pointer;font-size:12px;font-weight:700;line-height:1.2;${active ? 'background:#fff;color:#0f172a;box-shadow:0 2px 6px rgba(0,0,0,.12);' : 'background:transparent;color:#64748b;'}">${c.label}<span style="display:block;font-size:9px;font-weight:800;color:${c.save ? '#16a34a' : '#cbd5e1'};">${c.save ? 'Save ' + c.save + '%' : 'standard'}</span></button>`;
+      }).join('')
+    + `</div>`;
+}
+
+/** Price block for one plan card at the currently selected cycle. */
+function _priceBlockHtml(id, size) {
+  const m = _billingCycle;
+  const price = _cyclePrice(id, m);
+  const per = _perMonth(id, m);
+  const meta = _cycleMeta(m);
+  const big = size === 'lg';
+  return `<div style="font-size:${big ? 26 : 22}px;font-weight:900;color:#2563eb;">₹${price.toLocaleString('en-IN')}</div>`
+    + `<div style="font-size:11px;color:#94a3b8;margin:2px 0;">${_cycleTermLabel(m)}${m > 1 ? ` · ₹${per.toLocaleString('en-IN')}/mo` : ''}</div>`
+    + (meta.save ? `<div style="display:inline-block;font-size:10px;font-weight:800;color:#16a34a;background:#dcfce7;border-radius:20px;padding:2px 9px;margin-bottom:8px;">Save ${meta.save}% vs monthly</div>` : '<div style="height:8px;"></div>');
+}
+
 let _currentOrg = null;
 let _orgMembers = [];
 let _orgInvites = [];
@@ -357,13 +404,16 @@ function _buyFromWebsiteHtml(org) {
 window._openPricingWebsite = _openPricingWebsite;
 
 /** Open Razorpay checkout for plan upgrade */
-export async function upgradePlan(planId) {
+export async function upgradePlan(planId, cycle = _billingCycle) {
   if (_isNativeAndroid()) { _openPricingWebsite(); return; }
   const sb = getSupabase();
   if (!sb || !_currentOrg) return;
 
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { showToast('Please login first', 'error'); return; }
+
+  // Only 1 / 3 / 6 / 12-month cycles are valid; fall back to yearly.
+  const months = [1, 3, 6, 12].includes(Number(cycle)) ? Number(cycle) : 12;
 
   // Create order via edge function
   const res = await fetch(`${SUPABASE_URL}/functions/v1/razorpay-order`, {
@@ -372,7 +422,7 @@ export async function upgradePlan(planId) {
       'Authorization': `Bearer ${session.access_token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ plan_id: planId, org_id: _currentOrg.id }),
+    body: JSON.stringify({ plan_id: planId, org_id: _currentOrg.id, cycle: months }),
   });
 
   const order = await res.json();
@@ -628,10 +678,11 @@ export function renderBillingPanel() {
   const currentPlan = _currentOrg.plan || 'free';
 
   let html = `
-    <div style="margin-bottom:20px;">
+    <div style="margin-bottom:16px;">
       <h4 style="font-size:14px;font-weight:700;color:#1e293b;margin:0 0 4px;">Choose Your Plan</h4>
       <p style="font-size:12px;color:#64748b;margin:0;">Upgrade to unlock more seats and projects.</p>
     </div>
+    ${_cycleToggleHtml('billing')}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:24px;">`;
 
   Object.entries(PLANS).forEach(([id, plan]) => {
@@ -641,8 +692,9 @@ export function renderBillingPanel() {
       <div style="background:#fff;border:${isCurrent ? '2px solid #ef8420' : '1px solid #e5e7eb'};border-radius:12px;padding:20px;text-align:center;${isCurrent ? 'box-shadow:0 0 0 3px rgba(239,132,32,.15);' : ''}">
         ${isCurrent ? '<div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#ef8420;margin-bottom:6px;letter-spacing:1px;">Current Plan</div>' : ''}
         <h4 style="font-size:16px;font-weight:800;color:#1e293b;margin:0 0 4px;">${plan.name}</h4>
-        <div style="font-size:22px;font-weight:900;color:#2563eb;margin:8px 0;">${plan.price ? '₹' + plan.price.toLocaleString('en-IN') : 'Free'}</div>
-        <p style="font-size:11px;color:#94a3b8;margin:0 0 12px;">${plan.price ? 'per year' : '6-day trial'}</p>
+        ${id === 'free'
+          ? '<div style="font-size:22px;font-weight:900;color:#2563eb;margin:8px 0;">Free</div><p style="font-size:11px;color:#94a3b8;margin:0 0 12px;">6-day trial</p>'
+          : '<div style="margin:8px 0 4px;">' + _priceBlockHtml(id) + '</div>'}
         <div style="font-size:11px;color:#64748b;margin-bottom:4px;">✓ ${plan.seats} team seats</div>
         <div style="font-size:11px;color:#64748b;margin-bottom:12px;">✓ ${plan.projects} projects</div>
         ${isCurrent ? '<span style="font-size:11px;color:#ef8420;font-weight:600;">Active</span>' :
@@ -817,8 +869,8 @@ export function renderPlanBilling() {
     return `<div style="background:#fff;border:${isCurrent ? '2px solid #ef8420' : '1px solid #e5e7eb'};border-radius:14px;padding:24px;text-align:center;${popular ? 'box-shadow:0 8px 24px -8px rgba(37,99,235,.25);' : ''}">
       ${popular ? '<div style="font-size:9px;font-weight:800;color:#2563eb;letter-spacing:1px;margin-bottom:6px;">MOST POPULAR</div>' : ''}
       <h4 style="font-size:17px;font-weight:800;color:#1e293b;margin:0 0 6px;">${plan.name}</h4>
-      <div style="font-size:26px;font-weight:900;color:#2563eb;">₹${plan.price.toLocaleString('en-IN')}<span style="font-size:12px;color:#94a3b8;font-weight:600;">/yr</span></div>
-      <div style="font-size:12px;color:#64748b;margin:14px 0 4px;">✓ ${plan.seats} team seat${plan.seats === 1 ? '' : 's'}</div>
+      ${_priceBlockHtml(id, 'lg')}
+      <div style="font-size:12px;color:#64748b;margin:10px 0 4px;">✓ ${plan.seats} team seat${plan.seats === 1 ? '' : 's'}</div>
       ${id === 'solo' ? '' : `<div style="font-size:12px;color:#64748b;margin-bottom:18px;">✓ ${plan.projects} projects</div>`}
       ${isCurrent
         ? '<div style="font-size:12px;font-weight:700;color:#ef8420;padding:10px;">✓ Current Plan</div>'
@@ -827,8 +879,9 @@ export function renderPlanBilling() {
   }).join('');
 
   container.innerHTML = banner +
+    _cycleToggleHtml('plan') +
     `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">${cards}</div>` +
-    `<p style="font-size:11px;color:#94a3b8;margin-top:18px;text-align:center;">Secure payment via Razorpay · Annual billing · GST invoice provided.</p>`;
+    `<p style="font-size:11px;color:#94a3b8;margin-top:18px;text-align:center;">Secure payment via Razorpay · Pay for 1, 3, 6 or 12 months · GST invoice provided.</p>`;
 }
 
 // ══════════════════════════════════════════
@@ -870,8 +923,8 @@ function _showTrialPaywall(s) {
     return `<div style="background:#fff;border:${popular ? '2px solid #2563eb' : '1px solid #e5e7eb'};border-radius:12px;padding:16px;text-align:center;">
       ${popular ? '<div style="font-size:9px;font-weight:800;color:#2563eb;letter-spacing:1px;margin-bottom:4px;">MOST POPULAR</div>' : ''}
       <h4 style="font-size:15px;font-weight:800;color:#1e293b;margin:0 0 4px;">${p.name}</h4>
-      <div style="font-size:20px;font-weight:900;color:#2563eb;">₹${p.price.toLocaleString('en-IN')}<span style="font-size:11px;color:#94a3b8;font-weight:600;">/yr</span></div>
-      <div style="font-size:11px;color:#64748b;margin:8px 0 2px;">✓ ${p.seats} seat${p.seats === 1 ? '' : 's'}</div>
+      ${_priceBlockHtml(id)}
+      <div style="font-size:11px;color:#64748b;margin:4px 0 2px;">✓ ${p.seats} seat${p.seats === 1 ? '' : 's'}</div>
       ${id === 'solo' ? '' : `<div style="font-size:11px;color:#64748b;margin-bottom:12px;">✓ ${p.projects} projects</div>`}
       <button onclick="window._orgUpgrade && window._orgUpgrade('${id}')" style="width:100%;padding:10px;background:#2563eb;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">Buy Now</button>
     </div>`;
@@ -891,12 +944,13 @@ function _showTrialPaywall(s) {
             : 'Your team’s free trial has ended. Please ask your account owner/admin to upgrade so your team can continue.'}
         </p>
       </div>
+      ${admin ? _cycleToggleHtml('paywall') : ''}
       ${admin ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;margin-bottom:18px;">${cards}</div>` : ''}
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
         <button onclick="window.__trialRefresh && window.__trialRefresh(this)" style="padding:10px 18px;background:#ef8420;color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">I’ve already paid — Refresh</button>
         <button onclick="window._rbacLogout && window._rbacLogout()" style="padding:10px 18px;background:#fff;color:#dc2626;border:1px solid #fecaca;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">Logout</button>
       </div>
-      <p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:14px;">Secure payment via Razorpay · Annual billing · GST invoice provided.</p>
+      <p style="font-size:11px;color:#94a3b8;text-align:center;margin-top:14px;">Secure payment via Razorpay · Pay for 1, 3, 6 or 12 months · GST invoice provided.</p>
     </div>`;
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';
@@ -931,6 +985,12 @@ export function bindOrgWindowFunctions() {
   window._orgChangeRole = updateMemberRole;
   window._orgCancelInvite = cancelInvite;
   window._orgUpgrade = upgradePlan;
+  window._orgSetCycle = function (m, surface) {
+    _billingCycle = [1, 3, 6, 12].includes(Number(m)) ? Number(m) : 12;
+    if (surface === 'paywall') { _hideTrialPaywall(); _showTrialPaywall(getTrialStatus()); }
+    else if (surface === 'billing') renderBillingPanel();
+    else renderPlanBilling();
+  };
   window._orgBuySeats = () => {
     const count = parseInt(document.getElementById('extraSeatsCount')?.value) || 5;
     buyExtraSeats(count);

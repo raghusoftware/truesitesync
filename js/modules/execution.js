@@ -1288,7 +1288,7 @@ window._staffForm = function (id) {
 };
 async function _staffFillUsers(s) {
   try {
-    const org = await import('./organization.js?v=1.6.69');
+    const org = await import('./organization.js?v=1.6.70');
     const members = (await org.loadOrgMembers()) || [];
     const sel = document.getElementById('stfUser'); if (!sel || !members.length) return;   // offline: keep the current link
     const taken = {}; (state.staffMaster || []).forEach(x => { if (x.userId && x.id !== s?.id) taken[x.userId] = x.name; });
