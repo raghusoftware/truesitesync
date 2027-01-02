@@ -8,7 +8,7 @@
  * Pure rules (titles, tabs, filters, progress) live in shellCalc.js.
  */
 import { state, saveAllData } from './state.js';
-import * as SC from './shellCalc.js?v=1.0.20';
+import * as SC from './shellCalc.js?v=1.0.21';
 import { computeAnalytics } from './analyticsCalc.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -308,6 +308,7 @@ export function renderWorkspace() {
       { icon: '📥', label: 'Receiving & Returns', view: 'receivingView', when: () => !shop, run: () => window._rvOpen?.('') },
       { icon: '📈', label: 'Rates & Suppliers', view: 'vendorInsightView', when: () => !shop, run: () => window._viOpen?.() },
       { icon: '🛒', label: 'Purchase Bills', view: 'purchaseBillsView' },
+      { icon: '🧾', label: 'Contractor Bills', view: 'contractorBillsView', when: () => !shop && window.builderNavVisible?.() },
       // Business-level store management: every store, with a store picker in each form.
       { icon: '🏬', label: 'Central Store', view: 'inventoryView', when: () => !shop, run: () => window._openCentralStore?.() },
       { icon: '🧮', label: 'Stock Control', view: 'invDeskView', when: () => !shop },

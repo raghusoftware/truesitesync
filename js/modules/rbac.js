@@ -38,6 +38,7 @@ export const ACCESS_MODULES = [
   { id: 'estimatesView', label: 'Estimates', group: 'Sale' },
   { id: 'crmView', label: 'Leads & Tenders (leads, follow-ups, tenders, quote revisions, contracts)', group: 'Sale' },
   { id: 'unitsView', label: 'Units & Bookings (builder: flats/plots inventory, buyers, collections)', group: 'Sale' },
+  { id: 'contractorBillsView', label: 'Contractor Bills (builder: certify RA bills, deductions, net payable)', group: 'Purchase' },
   { id: 'qsView', label: 'Quality & Safety (tests, CAPA, permits, toolbox talks, PPE, JSA, audits)', group: 'Project' },
   { id: 'complianceView', label: 'Compliance register (licences, policies, certificates expiry)', group: 'Business' },
   { id: 'ownerView', label: 'Owner Cockpit (all-project health, alerts, approvals, people, targets)', group: 'Business' },
