@@ -171,7 +171,7 @@ export function populateDropdowns() {
         ? '<option value="">-- No Project (Overhead) --</option>'
         : '<option value="">-- Select Client / Project --</option>';
       state.clients.forEach(c => {
-        el.innerHTML += `<option value="${c.id}">${c.name} - ${c.projectName}</option>`;
+        el.innerHTML += `<option value="${c.id}">${c.name}${c.projectName ? ' - ' + c.projectName : ''}</option>`;
       });
       el.value = val;
     }

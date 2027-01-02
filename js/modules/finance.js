@@ -61,7 +61,7 @@ export function calcEstimateTotal() {
   }));
   const { subTotal, discountAmount, total } = estimateTotals(items,
     document.getElementById('estDiscountType')?.value, document.getElementById('estDiscount')?.value);
-  const money = (n) => getCurrencySymbol() + n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const money = (n) => getCurrencySymbol() + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   set('estSubTotalVal', money(subTotal));
   set('estDiscountVal', '− ' + money(discountAmount));
@@ -96,7 +96,7 @@ export function calculateLiveBill() {
   const netPayable = gross - totalDeductions;
 
   const sym = getCurrencySymbol();
-  const money = v => sym + v.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const money = v => sym + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setTxt('billPreviewSub', money(subtotal));
   setTxt('billPreviewTax', money(tax));
@@ -398,7 +398,7 @@ function _renderAccountTxns() {
   html += '</tbody></table>';
   document.getElementById('acctTxnsContainer').innerHTML = html;
   const cb = document.getElementById('acctClosingBal');
-  cb.textContent = `${cur}${Math.abs(bal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}${bal < 0 ? ' (Dr)' : ''}`;
+  cb.textContent = `${cur}${Math.abs(bal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${bal < 0 ? ' (Dr)' : ''}`;
   cb.className = `text-xl font-extrabold ${bal < 0 ? 'text-red-400' : 'text-green-400'}`;
 }
 
@@ -652,7 +652,7 @@ export function renderReports() {
         matCost += (tx.qty * (pTx ? pTx.rate : 0));
       }
     });
-    if (billed > 0 || matCost > 0) profBody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${c.name}</td><td class="px-3 py-2 text-right font-bold text-blue-700">${getCurrencySymbol()}${billed.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-bold text-red-600">${getCurrencySymbol()}${matCost.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-extrabold text-green-700">${getCurrencySymbol()}${(billed - matCost).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+    if (billed > 0 || matCost > 0) profBody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${c.name}</td><td class="px-3 py-2 text-right font-bold text-blue-700">${getCurrencySymbol()}${billed.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-bold text-red-600">${getCurrencySymbol()}${matCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-extrabold text-green-700">${getCurrencySymbol()}${(billed - matCost).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
   });
   const cSiteId = document.getElementById('repConsSite').value;
   const consBody = document.getElementById('reportConsBody');
@@ -666,7 +666,7 @@ export function renderReports() {
   });
   for (const k in consMap) {
     const rm = state.rawMaterials.find(x => x.id === k);
-    if (rm) consBody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${rm.name}</td><td class="px-3 py-2 text-center">${rm.unit}</td><td class="px-3 py-2 text-right font-bold text-slate-700">${consMap[k].qty.toFixed(2)}</td><td class="px-3 py-2 text-right font-bold text-orange-700">${getCurrencySymbol()}${consMap[k].val.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+    if (rm) consBody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${rm.name}</td><td class="px-3 py-2 text-center">${rm.unit}</td><td class="px-3 py-2 text-right font-bold text-slate-700">${consMap[k].qty.toFixed(2)}</td><td class="px-3 py-2 text-right font-bold text-orange-700">${getCurrencySymbol()}${consMap[k].val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
   }
   const purBody = document.getElementById('reportPurBody');
   purBody.innerHTML = '';
@@ -675,7 +675,7 @@ export function renderReports() {
   allBills.forEach(b => {
     const v = state.vendors.find(x => x.id === b.vendorId);
     const c = allLocs.find(x => x.id === b.siteId);
-    purBody.innerHTML += `<tr><td class="px-3 py-2">${b.date}</td><td class="px-3 py-2 font-bold text-blue-700">${b.billNo}</td><td class="px-3 py-2 font-bold">${v ? v.name : '-'}</td><td class="px-3 py-2">${c ? c.name : '-'}</td><td class="px-3 py-2 text-right font-extrabold text-slate-800">${getCurrencySymbol()}${b.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+    purBody.innerHTML += `<tr><td class="px-3 py-2">${b.date}</td><td class="px-3 py-2 font-bold text-blue-700">${b.billNo}</td><td class="px-3 py-2 font-bold">${v ? v.name : '-'}</td><td class="px-3 py-2">${c ? c.name : '-'}</td><td class="px-3 py-2 text-right font-extrabold text-slate-800">${getCurrencySymbol()}${b.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
   });
 }
 
@@ -687,9 +687,9 @@ export function renderMasterClientList() {
     const billed = state.abstracts.filter(a => a.clientId === c.id).reduce((s, a) => s + a.totalAmount, 0) + state.invoices.filter(i => i.clientId === c.id && i.status !== 'Cancelled').reduce((s, i) => s + i.taxAmount, 0);
     const paid = state.paymentsIn.filter(p => p.clientId === c.id).reduce((s, p) => s + settledAmount(p), 0);
     totalBilled += billed; totalReceived += paid; totalBal += (billed - paid);
-    tbody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${c.name}</td><td class="px-3 py-2 text-right">${getCurrencySymbol()}${billed.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right text-green-600">${getCurrencySymbol()}${paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-bold text-blue-700">${getCurrencySymbol()}${(billed - paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+    tbody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${c.name}</td><td class="px-3 py-2 text-right">${getCurrencySymbol()}${billed.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right text-green-600">${getCurrencySymbol()}${paid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-bold text-blue-700">${getCurrencySymbol()}${(billed - paid).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
   });
-  tbody.innerHTML += `<tr class="bg-slate-100 border-t-2 border-slate-300"><td class="px-3 py-3 font-extrabold text-right">GRAND TOTAL:</td><td class="px-3 py-3 text-right font-extrabold">${getCurrencySymbol()}${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-green-700">${getCurrencySymbol()}${totalReceived.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-blue-800">${getCurrencySymbol()}${totalBal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+  tbody.innerHTML += `<tr class="bg-slate-100 border-t-2 border-slate-300"><td class="px-3 py-3 font-extrabold text-right">GRAND TOTAL:</td><td class="px-3 py-3 text-right font-extrabold">${getCurrencySymbol()}${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-green-700">${getCurrencySymbol()}${totalReceived.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-blue-800">${getCurrencySymbol()}${totalBal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
 }
 
 export function renderMasterVendorList() {
@@ -701,9 +701,9 @@ export function renderMasterVendorList() {
     state.vendorMaterials.filter(m => m.vendorId === v.id).forEach(m => { sup += (m.totalAmount || parseFloat(m.amount) || 0); });
     const paid = state.vendorPayments.filter(p => p.vendorId === v.id).reduce((s, p) => s + settledAmount(p), 0);
     totalSup += sup; totalPaid += paid; totalBal += (sup - paid);
-    tbody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${v.name}</td><td class="px-3 py-2 text-right text-red-600">${getCurrencySymbol()}${sup.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right text-green-600">${getCurrencySymbol()}${paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-bold text-orange-700">${getCurrencySymbol()}${(sup - paid).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+    tbody.innerHTML += `<tr><td class="px-3 py-2 font-bold">${v.name}</td><td class="px-3 py-2 text-right text-red-600">${getCurrencySymbol()}${sup.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right text-green-600">${getCurrencySymbol()}${paid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-2 text-right font-bold text-orange-700">${getCurrencySymbol()}${(sup - paid).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
   });
-  tbody.innerHTML += `<tr class="bg-slate-100 border-t-2 border-slate-300"><td class="px-3 py-3 font-extrabold text-right">GRAND TOTAL:</td><td class="px-3 py-3 text-right font-extrabold text-red-700">${getCurrencySymbol()}${totalSup.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-green-700">${getCurrencySymbol()}${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-orange-800">${getCurrencySymbol()}${totalBal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>`;
+  tbody.innerHTML += `<tr class="bg-slate-100 border-t-2 border-slate-300"><td class="px-3 py-3 font-extrabold text-right">GRAND TOTAL:</td><td class="px-3 py-3 text-right font-extrabold text-red-700">${getCurrencySymbol()}${totalSup.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-green-700">${getCurrencySymbol()}${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="px-3 py-3 text-right font-extrabold text-orange-800">${getCurrencySymbol()}${totalBal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>`;
 }
 
 export function exportMasterList(type) {
