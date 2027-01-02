@@ -137,6 +137,38 @@ export function commissionSummary(commissions = [], { month } = {}) {
   return { rows, tot };
 }
 
+// ── Marketing campaigns & ROI ────────────────────────────────────────────────
+// A campaign has a keyword (the one people message on the ad, e.g. PROFIT) and a
+// spend. Leads carry that same keyword (captured on the lead form), so we can
+// roll spend → leads → won revenue into cost-per-lead and cost-per-booking.
+export const CAMPAIGN_CHANNELS = ['Instagram', 'WhatsApp', 'Facebook', 'Google', 'YouTube', 'Referral program', 'Print / hoarding', 'Field / exhibition', 'Other'];
+
+export function campaignROI({ campaigns = [], leads = [] }) {
+  const L = leads.filter(l => l && !l.deleted);
+  const byKw = {};
+  L.forEach(l => { const k = String(l.campaign || '').toUpperCase(); if (k) (byKw[k] ||= []).push(l); });
+  const rows = campaigns.filter(c => c && !c.deleted).map(c => {
+    const kw = String(c.keyword || '').toUpperCase();
+    const ls = byKw[kw] || [];
+    const won = ls.filter(l => l.status === 'Won');
+    const wonValue = won.reduce((s, l) => s + n(l.estimatedValue), 0);
+    const spend = n(c.spend);
+    return {
+      id: c.id, name: c.name || kw, keyword: kw, channel: c.channel || '',
+      spend, leads: ls.length, won: won.length, wonValue,
+      costPerLead: ls.length ? Math.round(spend / ls.length) : null,
+      costPerWon: won.length ? Math.round(spend / won.length) : null,
+      roas: spend > 0 ? Math.round(wonValue / spend * 10) / 10 : null,
+      convPct: ls.length ? Math.round(won.length / ls.length * 100) : null,
+    };
+  }).sort((a, b) => b.wonValue - a.wonValue || b.leads - a.leads);
+  const tracked = new Set(campaigns.filter(c => c && !c.deleted).map(c => String(c.keyword || '').toUpperCase()).filter(Boolean));
+  const untracked = L.filter(l => { const k = String(l.campaign || '').toUpperCase(); return !k || !tracked.has(k); }).length;
+  const tot = rows.reduce((s, r) => ({ spend: s.spend + r.spend, leads: s.leads + r.leads, won: s.won + r.won, wonValue: s.wonValue + r.wonValue }), { spend: 0, leads: 0, won: 0, wonValue: 0 });
+  const totals = { ...tot, untracked, costPerLead: tot.leads ? Math.round(tot.spend / tot.leads) : null, costPerWon: tot.won ? Math.round(tot.spend / tot.won) : null, roas: tot.spend > 0 ? Math.round(tot.wonValue / tot.spend * 10) / 10 : null };
+  return { rows, totals };
+}
+
 // ── Tenders ─────────────────────────────────────────────────────────────────
 export const TENDER_STATUS = ['Identified', 'Documents bought', 'Preparing bid', 'Submitted', 'Opened', 'Won', 'Lost', 'Dropped'];
 export const TENDER_OPEN = ['Identified', 'Documents bought', 'Preparing bid', 'Submitted', 'Opened'];

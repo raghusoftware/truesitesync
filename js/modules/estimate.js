@@ -15,7 +15,7 @@ import { setupEstimateEditor, readEstimateDocFields } from './estimateDocUI.js?v
 import { nextDocNo } from './docNumbering.js?v=1.0.0';
 import { estimateStatus, duplicateEstimate, STATUSES } from './estimateDoc.js?v=1.1.1';
 import { attachSwipe, swipeHandled, closeSwipe } from './swipeRow.js?v=1.0.0';
-import { snapshot, contentChanged } from './crmCalc.js?v=1.0.2';
+import { snapshot, contentChanged } from './crmCalc.js?v=1.0.3';
 
 // Estimate numbers follow Settings → Auto-Numbering (prefix + padded counter), never reusing one.
 function _estSeqCfg() { const c = (state.autoNumbering || {}).estimate || {}; return { prefix: c.prefix ?? 'EST-', nextNum: c.nextNum ?? 1, digits: c.digits ?? 4 }; }

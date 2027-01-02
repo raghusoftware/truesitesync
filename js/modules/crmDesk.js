@@ -23,7 +23,7 @@ import { state, saveAllData } from './state.js';
 import { showToast, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getCurrencySymbol } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { getCurrentUser } from './rbac.js';
-import * as CR from './crmCalc.js?v=1.0.2';
+import * as CR from './crmCalc.js?v=1.0.3';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -47,6 +47,8 @@ const commissions = () => arr('commissions').filter(c => !c.deleted);
 const comSettings = () => (state.crmSettings ||= {});
 const comEnabled = () => (comSettings().commission?.enabled) !== false;
 const canApproveCom = () => { try { return ['Admin', 'CEO', 'Owner', 'Sales Manager'].includes(getCurrentUser()?.role); } catch { return false; } };
+const campaigns = () => arr('campaigns').filter(c => !c.deleted);
+const canManageCampaigns = () => { try { return ['Admin', 'CEO', 'Owner', 'Sales Manager', 'Marketing'].includes(getCurrentUser()?.role); } catch { return false; } };
 const leadBy = id => arr('leads').find(l => l.id === id);
 const tenderBy = id => arr('tenders').find(t => t.id === id);
 const clientName = id => (state.clients || []).find(c => c.id === id)?.name || '';
@@ -83,8 +85,8 @@ export function renderCrmDesk() {
   const tab = (k, l) => `<button type="button" class="sp-tab${_tab === k ? ' on' : ''}" role="tab" aria-selected="${_tab === k}" onclick="window._crTab('${k}')">${l}</button>`;
   root.innerHTML = `<div class="sp cr">
     <header class="sp-head"><div><h2>Sales &amp; Tenders</h2><small>Leads, follow-ups, tenders, quotes and contracts</small></div></header>
-    <div class="sp-tabs cc-tabs" role="tablist">${tab('leads', 'Leads')}${tab('fu', 'Follow-ups' + (due ? ` (${due})` : ''))}${tab('tenders', 'Tenders')}${tab('quotes', 'Quotes')}${tab('commission', 'Commissions')}${tab('contracts', 'Contracts')}${tab('analysis', 'Analysis')}</div>
-    <div>${({ leads: leadsTab, fu: fuTab, tenders: tendersTab, quotes: quotesTab, commission: commissionsTab, contracts: contractsTab, analysis: analysisTab }[_tab] || leadsTab)()}</div></div>`;
+    <div class="sp-tabs cc-tabs" role="tablist">${tab('leads', 'Leads')}${tab('fu', 'Follow-ups' + (due ? ` (${due})` : ''))}${tab('tenders', 'Tenders')}${tab('quotes', 'Quotes')}${tab('commission', 'Commissions')}${tab('campaigns', 'Campaigns')}${tab('contracts', 'Contracts')}${tab('analysis', 'Analysis')}</div>
+    <div>${({ leads: leadsTab, fu: fuTab, tenders: tendersTab, quotes: quotesTab, commission: commissionsTab, campaigns: campaignsTab, contracts: contractsTab, analysis: analysisTab }[_tab] || leadsTab)()}</div></div>`;
 }
 window.renderCrmDesk = renderCrmDesk;
 window._crTab = k => { _tab = k; _lead = _tender = _quote = _contract = ''; renderCrmDesk(); };
@@ -293,6 +295,43 @@ window._crComSettings = () => {
 };
 window._crComXls = () => xlsx([['Month', 'Lead no', 'Client', 'Salesperson', 'Base value', 'Rate %', 'Commission', 'Status', 'Approved', 'Paid'],
   ...commissions().filter(c => canApproveCom() || (c.owner || '') === who()).map(c => [c.month || '', c.leadNo || '', c.client || '', c.owner || '', N(c.base), N(c.rate), N(c.amount), c.status, c.approvedAt ? c.approvedAt.slice(0, 10) : '', c.paidAt ? c.paidAt.slice(0, 10) : ''])], 'Commissions', `Commissions_${today()}.xlsx`, [9, 11, 24, 16, 14, 8, 13, 10, 12, 12]);
+
+/* ── Campaigns & ROI (marketing spend → leads → won revenue) ──────────────── */
+function campaignsTab() {
+  const mgr = canManageCampaigns();
+  const R = CR.campaignROI({ campaigns: campaigns(), leads: leads() });
+  const T = R.totals;
+  const roasCls = r => r == null ? '' : r >= 3 ? 'ok' : r >= 1 ? 'warn' : 'bad';
+  return `<div class="cc-kpis"><div class="cc-kpi"><small>Spend</small><b>${money(T.spend)}</b><span>${T.leads} lead${T.leads === 1 ? '' : 's'}${T.untracked ? ` · ${T.untracked} untracked` : ''}</span></div>
+      <div class="cc-kpi"><small>Cost / lead</small><b>${T.costPerLead == null ? '—' : money(T.costPerLead)}</b></div>
+      <div class="cc-kpi"><small>Cost / booking</small><b>${T.costPerWon == null ? '—' : money(T.costPerWon)}</b><span>${T.won} won</span></div>
+      <div class="cc-kpi ${roasCls(T.roas)}"><small>Return on spend</small><b>${T.roas == null ? '—' : T.roas + '×'}</b><span>${money(T.wonValue)} won value</span></div></div>
+    <div class="pr-actions">${mgr ? `<button type="button" class="sp-btn" onclick="window._crCampaign()">+ New campaign</button>` : ''}<button type="button" class="sp-btn ghost" onclick="window._crCampXls()">⬇ Excel</button></div>
+    ${R.rows.length ? `<div class="cc-table-wrap"><table class="cc-tbl"><thead><tr><th>Campaign</th><th>Spend</th><th>Leads</th><th>Cost/lead</th><th>Won</th><th>Won value</th><th>Cost/booking</th><th>Return</th></tr></thead><tbody>
+      ${R.rows.map(r => `<tr><td data-l="Campaign"><b>${esc(r.name)}</b>${mgr ? ` <a class="prw-link" onclick="window._crCampaign('${r.id}')">edit</a> · <a class="prw-link" onclick="window._crCampDel('${r.id}')">remove</a>` : ''}<br><small>${r.channel ? esc(r.channel) + ' · ' : ''}📣 ${esc(r.keyword)}</small></td><td data-l="Spend">${money(r.spend)}</td><td data-l="Leads">${r.leads}</td><td data-l="Cost/lead">${r.costPerLead == null ? '—' : money(r.costPerLead)}</td><td data-l="Won">${r.won}${r.convPct != null ? ` <small>(${r.convPct}%)</small>` : ''}</td><td data-l="Won value">${money(r.wonValue)}</td><td data-l="Cost/booking">${r.costPerWon == null ? '—' : money(r.costPerWon)}</td><td data-l="Return"><b class="${roasCls(r.roas) === 'bad' ? 'iv-bad' : ''}">${r.roas == null ? '—' : r.roas + '×'}</b></td></tr>`).join('')}</tbody></table></div>
+      <p class="sp-note">Cost / booking = spend ÷ deals won. Return = won order value ÷ spend. Add the ad keyword (e.g. PROFIT) to each lead so it counts here.${T.untracked ? ` <b>${T.untracked}</b> lead${T.untracked === 1 ? '' : 's'} have no matching campaign keyword.` : ''}</p>`
+    : `<div class="sp-empty"><b>No campaigns yet</b><p>Add each ad or campaign with its spend and keyword (PROFIT, SCAN…). Every lead that messaged that keyword then rolls up here as cost-per-lead and cost-per-booking.</p></div>`}`;
+}
+window._crCampaign = id => {
+  if (!canManageCampaigns()) return showToast('Only a manager or marketing can edit campaigns', 'warning');
+  const c = id ? campaigns().find(x => x.id === id) : null;
+  modal(c ? 'Edit campaign' : 'New campaign', `<div class="sp-form">
+    <label class="sp-f"><span>Campaign name *</span><input id="crCpN" value="${esc(c?.name || '')}" placeholder="Jan Instagram — Profit reel"></label>
+    <div class="sp-2"><label class="sp-f"><span>Keyword *</span><input id="crCpK" list="crCpKw" value="${esc(c?.keyword || '')}" placeholder="PROFIT"><datalist id="crCpKw">${CR.CAMPAIGNS.map(x => `<option>${esc(x)}</option>`).join('')}</datalist></label>
+      <label class="sp-f"><span>Channel</span><select id="crCpC">${opts(CR.CAMPAIGN_CHANNELS, c?.channel || 'Instagram')}</select></label></div>
+    <div class="sp-2"><label class="sp-f"><span>Spend</span><input id="crCpS" type="number" inputmode="decimal" min="0" value="${esc(c?.spend ?? '')}"></label>
+      <label class="sp-f"><span>Run dates</span><input id="crCpD" value="${esc(c?.dates || '')}" placeholder="1–31 Jan"></label></div>
+    <label class="sp-f"><span>Note</span><input id="crCpNo" value="${esc(c?.note || '')}"></label></div>`, c ? 'Save' : 'Add campaign', () => {
+    if (!v('crCpN')) return showToast('Name the campaign', 'warning');
+    if (!v('crCpK')) return showToast('Enter the keyword people message (e.g. PROFIT)', 'warning');
+    const f = { name: v('crCpN'), keyword: v('crCpK').toUpperCase(), channel: v('crCpC'), spend: N(v('crCpS')), dates: v('crCpD'), note: v('crCpNo') };
+    if (c) { Object.assign(c, f); touch(c); } else { const r = { id: uid('camp'), ...f, createdAt: new Date().toISOString() }; window.stampCreate?.(r); arr('campaigns').push(r); }
+    closeFormModal(); save(); showToast('Saved', 'success');
+  });
+};
+window._crCampDel = id => { if (!canManageCampaigns()) return; const c = arr('campaigns').find(x => x.id === id); if (!c || !confirm('Remove this campaign? Leads keep their keyword.')) return; c.deleted = true; touch(c); save(); };
+window._crCampXls = () => { const R = CR.campaignROI({ campaigns: campaigns(), leads: leads() }); xlsx([['Campaign', 'Keyword', 'Channel', 'Spend', 'Leads', 'Cost/lead', 'Won', 'Conv %', 'Won value', 'Cost/booking', 'Return x'],
+  ...R.rows.map(r => [r.name, r.keyword, r.channel, r.spend, r.leads, r.costPerLead ?? '', r.won, r.convPct ?? '', r.wonValue, r.costPerWon ?? '', r.roas ?? ''])], 'Campaign ROI', `Campaign_ROI_${today()}.xlsx`, [24, 12, 14, 12, 8, 12, 7, 8, 14, 14, 9]); };
 
 /* ── Follow-ups ───────────────────────────────────────────────────────────── */
 function fuTab() {
