@@ -1488,6 +1488,7 @@ export function switchView(viewId) {
   if (viewId === 'machDeskView') window.renderMachineDesk?.();
   if (viewId === 'invDeskView') window.renderInventoryDesk?.();
   if (viewId === 'crmView') window.renderCrmDesk?.();
+  if (viewId === 'unitsView') window.renderBuilderDesk?.();
   if (viewId === 'qsView') window.renderQsDesk?.();
   if (viewId === 'complianceView') window.renderCompliance?.();
   if (viewId === 'ownerView') window.renderOwnerDesk?.();

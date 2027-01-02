@@ -37,6 +37,7 @@ export const ACCESS_MODULES = [
   { id: 'deliveryChallanView', label: 'Delivery Challans', group: 'Sale' },
   { id: 'estimatesView', label: 'Estimates', group: 'Sale' },
   { id: 'crmView', label: 'Leads & Tenders (leads, follow-ups, tenders, quote revisions, contracts)', group: 'Sale' },
+  { id: 'unitsView', label: 'Units & Bookings (builder: flats/plots inventory, buyers, collections)', group: 'Sale' },
   { id: 'qsView', label: 'Quality & Safety (tests, CAPA, permits, toolbox talks, PPE, JSA, audits)', group: 'Project' },
   { id: 'complianceView', label: 'Compliance register (licences, policies, certificates expiry)', group: 'Business' },
   { id: 'ownerView', label: 'Owner Cockpit (all-project health, alerts, approvals, people, targets)', group: 'Business' },
@@ -151,7 +152,7 @@ const DEFAULT_ROLES = {
     'projectDashboard', 'crmView', 'estimatesView', 'salesLedgerView', 'reportsView',
   ]},
   'Sales Manager': { permissions: [
-    'projectDashboard', 'crmView', 'estimatesView', 'saleOrderView', 'proformaInvoiceView', 'salesLedgerView', 'paymentInView', 'reportsView',
+    'projectDashboard', 'crmView', 'unitsView', 'estimatesView', 'saleOrderView', 'proformaInvoiceView', 'salesLedgerView', 'paymentInView', 'reportsView',
   ]},
 };
 
