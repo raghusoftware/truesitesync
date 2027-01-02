@@ -56,7 +56,7 @@ const _childrenOf = {
     'expensesView', 'purchaseAssetsView', 'vendorView',
   ],
   // Finance
-  financeHubView: ['partiesLedgerView', 'accountsManagerView', 'cashFlowView', 'costProfitView'],
+  financeHubView: ['partiesLedgerView', 'accountsManagerView', 'cashFlowView', 'costProfitView', 'acctDeskView'],
   // (Workspace / Master tiles that open a leaf directly come back to their tab — see parentOf)
   // System / masters
   systemHubView: ['itemsMasterView', 'masterData', 'planBillingView', 'settingsView', 'recycleBinView'],
@@ -76,15 +76,17 @@ let _tabOrigin = null; // { view, tab }
 // Screens reachable from several menus remember which menu opened them, so Back
 // returns there (e.g. Finance → Payments → Back = Finance, not the Business tab).
 // Only menu-like screens are remembered as origins, so Back can never ping-pong.
-const MULTI_ENTRY = new Set(['paymentsHubView']);
+const MULTI_ENTRY = new Set(['paymentsHubView', 'analyticsView', 'staffAttView', 'procurementView', 'receivingView', 'reportsView', 'subcontractorsView', 'guaranteesView', 'wpsView', 'calcView', 'invDeskView', 'machDeskView', 'inventoryView', 'equipmentView', 'complianceView', 'payrollView']);   // Staff Attendance: Business tab, project home or End of Day   // Dashboard: Business tab or a project's money strip
 const MENU_ORIGINS = new Set(['workspaceView', 'financeHubView', 'salesHubView', 'purchaseHubView', 'projectDashboard',
-  'partiesLedgerView', 'pettyCashView', 'accountsManagerView', 'bizHomeView', 'projectsHome', 'cashFlowView']);
+  'partiesLedgerView', 'pettyCashView', 'accountsManagerView', 'bizHomeView', 'projectsHome', 'cashFlowView', 'executionView', 'labourView', 'inventoryView', 'equipmentView', 'masterView']);
 const _origin = {};      // view → the menu it was opened from
 function parentOf(viewId) {
   if (!viewId || viewId === HOME_VIEW || viewId === 'bizHomeView') return null;
   if (viewId === 'workspaceView' || viewId === 'masterView') return HOME_VIEW;
   if (_origin[viewId] && document.getElementById(_origin[viewId])) return _origin[viewId];
   if (_tabOrigin && _tabOrigin.view === viewId) return _tabOrigin.tab;
+  // A measurement sheet always goes back to the Measurement List (not the project home).
+  if (viewId === 'entrySheet') return 'measurementListView';
   // Project modules return to the project's home while a project is open
   if (PROJECT_VIEWS.has(viewId) && viewId !== 'projectDashboard' && window.state?.currentProjectId) return 'projectDashboard';
   return VIEW_PARENT[viewId] || HOME_VIEW;
@@ -145,23 +147,64 @@ function closeModal(el) {
   if (getComputedStyle(el).display !== 'none') el.style.display = 'none';
 }
 
+/* Full-screen forms (Sale / Purchase invoice, payments, orders, returns …) are
+ * fixed panels over the current view, not views of their own. Back must close
+ * the panel itself — walking the view tree underneath left the form on screen
+ * ("Back does nothing") until the root's press-again-to-exit closed the app. */
+const FORM_PANELS = '[id$="FormPanel"]';
+function topFormPanel() {
+  let best = null, bestZ = -1;
+  document.querySelectorAll(FORM_PANELS).forEach(el => {
+    if (el.classList.contains('hidden')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return;
+    const z = parseInt(cs.zIndex) || 0;
+    if (z >= bestZ) { bestZ = z; best = el; }
+  });
+  return best;
+}
+/** Close a form panel the same way its own Cancel / ✕ does; ask first if the user typed into it. */
+function closeFormPanel(el) {
+  if (el.dataset.dirty && !window.confirm('Discard this unsaved entry?')) return;
+  if (typeof el.__onBack === 'function') el.__onBack();
+  else if (el.id === 'purchaseFormPanel' && typeof window.closePurchaseFormPanel === 'function') window.closePurchaseFormPanel();
+  else if (typeof window.closeFullScreenForm === 'function') window.closeFullScreenForm(el.id);
+  else el.classList.add('hidden');
+  if (!el.classList.contains('hidden')) el.classList.add('hidden');      // whatever the closer did, it's gone
+  document.body.style.overflow = '';
+}
+/** Mark a form "dirty" on real typing; forget it whenever the panel is hidden (saved / cancelled). */
+function trackFormEdits() {
+  const mark = (e) => { if (!e.isTrusted) return; const p = e.target.closest?.(FORM_PANELS); if (p) p.dataset.dirty = '1'; };
+  document.addEventListener('input', mark, true);
+  document.addEventListener('change', mark, true);
+  const mo = new MutationObserver(recs => recs.forEach(r => { if (r.target.classList.contains('hidden')) delete r.target.dataset.dirty; }));
+  document.querySelectorAll(FORM_PANELS).forEach(el => mo.observe(el, { attributes: true, attributeFilter: ['class'] }));
+}
+
 let _lastBack = 0;
 
 /**
  * Unified back handler. Priority:
- *   modal → drawer → fullscreen sheet → view history → exit (double-press).
+ *   modal → full-screen form → drawer → fullscreen sheet → view tree → exit (double-press).
  * Returns true if it handled the event (caller should preventDefault).
  */
 export function handleBack() {
   // 1. Close the top-most open modal
   const modal = topVisibleModal();
   if (modal) { closeModal(modal); return true; }
+  // 1b. Close an open full-screen form (back to the list / submenu it was opened from)
+  const form = topFormPanel();
+  if (form) { closeFormPanel(form); return true; }
+  // 1c. Overlay sheets opened over a screen (party statement, worker profile)
+  try { if (window._pstClose?.()) return true; } catch {}
+  try { if (window._wpClose?.()) return true; } catch {}
   // 2. Close the slide-in sidebar drawer
   if (sidebarOpen()) { closeSidebar(); return true; }
 
   // 3. Leave a full-screen sheet (e.g. measurement entry)
   const sheet = document.querySelector('.fullscreen-sheet');
-  if (sheet) { goBackView(); return true; }
+  if (sheet) { _leaveCurrent(); return true; }
 
   // 3a. Chat: thread panel → conversation → channel list
   try { if (window.chatHandleBack?.()) return true; } catch {}
@@ -181,6 +224,12 @@ export function handleBack() {
   _lastBack = now;
   if (typeof window.showToast === 'function') window.showToast('Press back again to exit', 'info');
   return true;
+}
+
+/** Leave the current screen the way its own close button does (measurement sheet: save prompt + BBS flush). */
+function _leaveCurrent() {
+  if (window.__currentViewId === 'entrySheet' && typeof window._leaveSheet === 'function') { window._leaveSheet(); return; }
+  goBackView();
 }
 
 /** Go UP one level in the menu tree (leaf → hub → Home), not back through history. */
@@ -215,6 +264,8 @@ const PROJECT_VIEWS = new Set([
   'projectDashboard','planningView','microPlanView','execEngineView','scheduleBuilderView','issuesView','executionView',
   'labourView','equipmentView','inventoryView','recipeView','assetsView',
   'measurementListView','abstractsView','pettyCashView','documentsView','entrySheet',
+  // project modules added later — Back returns to the project's menu, not All Projects
+  'qsView','inspectView','siteActionsView','photosView','docControlView','costCtrlView','variationsView','chatView',
 ]);
 function currentNav() { return TABS; }
 
@@ -267,11 +318,23 @@ function highlightBottomNav() {
 async function setupStatusBar() {
   const SB = window.Capacitor?.Plugins?.StatusBar;
   if (!SB) return;
-  try {
-    await SB.setOverlaysWebView({ overlay: false });
-    await SB.setBackgroundColor({ color: '#0f172a' });
-    if (SB.setStyle) await SB.setStyle({ style: 'LIGHT' }); // light icons on dark bar
-  } catch {}
+  // The app bar is a red→orange gradient; make the system status bar the SAME
+  // red so the two read as one solid band (no navy strip, no content bleeding
+  // into the status area). overlay:false keeps the WebView below the status bar
+  // so a scrolled card can never paint over the clock. Style 'DARK' = white
+  // icons (Capacitor's naming is inverted: Dark = light content for dark bars).
+  const apply = async () => {
+    try {
+      await SB.setOverlaysWebView({ overlay: false });
+      await SB.setBackgroundColor({ color: '#c2321f' });
+      if (SB.setStyle) await SB.setStyle({ style: 'DARK' });
+    } catch {}
+  };
+  await apply();
+  // Re-assert shortly after boot (the plugin can be set before the native bar is
+  // ready) and whenever the app returns to the foreground.
+  setTimeout(apply, 600);
+  try { window.Capacitor?.Plugins?.App?.addListener?.('resume', apply); } catch {}
 }
 
 /* ───────────────────────── Init ───────────────────────── */
@@ -281,6 +344,7 @@ export function initMobileShell() {
   if (_inited) return;
   _inited = true;
 
+  trackFormEdits();
   // Bottom nav (CSS keeps it hidden on ≥769px)
   buildBottomNav();
   highlightBottomNav();
@@ -331,6 +395,7 @@ if (typeof window !== 'undefined') {
   // Generic "back" for in-view back buttons: go UP one level in the menu tree
   // (leaf → hub → Home), matching the hardware back button.
   window._navBack = function () {
+    if (window.__currentViewId === 'entrySheet') { _leaveCurrent(); return; }
     try { if (window.shellCloseSection?.()) return; } catch {}
     if (parentOf(window.__currentViewId)) goBackView();
     else if (typeof window.switchView === 'function') window.switchView(HOME_VIEW);

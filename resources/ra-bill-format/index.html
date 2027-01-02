@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RA Bill Format: Running Account Bill Format with Example</title>
+<title>RA Bill Format in Excel: Free Download with Worked Example</title>
 <meta name="description" content="RA bill format for civil work: running account bill columns (CPWA Form 26), the deductions in order, a worked example and a live calculator you can use now.">
 <meta name="keywords" content="RA bill format, running account bill format, RA bill format in excel, RA bill format for civil work, CPWA form 26, running account bill deductions, RA bill kaise banaye">
 <meta name="robots" content="index, follow">
@@ -28,6 +28,8 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://truesitesync.com/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://truesitesync.com/resources/"}, {"@type": "ListItem", "position": 3, "name": "RA Bill Format", "item": "https://truesitesync.com/resources/ra-bill-format/"}]}
 </script>
 <script src="/js/analytics.js" defer></script>
+<script src="/js/wa-float.js" defer></script>
+<style>.tpl{background:#fff;border:2px solid #0e1a13;border-radius:16px;padding:20px;margin:6px 0 10px}.tpl h2{margin-top:0}.tpl ul{margin:8px 0 14px}.tpl .small{font-size:13px;color:#64748b;margin-top:10px}.bridge{background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:16px 18px;margin:14px 0}.bridge strong{display:block;margin-bottom:4px}.tbl{overflow-x:auto}.note{font-size:13px;color:#64748b}@media(prefers-color-scheme:dark){.tpl,.bridge{background:transparent}}</style>
 </head>
 <body>
 <nav><div class="nav-inner">
@@ -45,6 +47,14 @@
 </div></header>
 
 <main class="wrap">
+
+  <section class="block tpl" id="download">
+    <h2>📥 Free download: RA bill format in Excel</h2>
+    <ul><li>Up-to-date, previous and this-bill quantities and amounts</li><li>GST, retention, income-tax TDS, GST TDS and BOCW cess as editable percentages</li><li>Advance and other recoveries, and net payable</li><li>A filled RA bill 3 example with % of BOQ per item</li></ul>
+    <a class="btn btn-pri" href="/resources/templates/ra-bill-format.xlsx" download data-template="ra">Download Excel (.xlsx, 11 KB)</a>
+    <p class="small">No email or sign-up needed. Opens in Excel, Google Sheets and WPS Office. Free to use, copy and share.</p>
+  </section>
+  <div class="bridge"><strong>Skip the spreadsheet.</strong> True Site Sync carries previous quantities forward and builds the RA bill straight from your measurement book. <a href="/app.html?utm_source=template_page&amp;utm_campaign=ra" data-template="ra">Start a free 6-day trial →</a></div>
 
   <section class="block" style="border-top:none">
     <h2>What is the format of an RA bill?</h2>
@@ -148,6 +158,6 @@
 <footer><div class="wrap">© <span id="yr"></span> True Site Sync · <a href="/">Home</a> · <a href="/solutions/">Solutions</a> · <a href="/#pricing">Pricing</a> · <a href="https://play.google.com/store/apps/details?id=com.truesitesync.app" rel="noopener">True Site Sync on Google Play</a></div></footer>
 <script>document.getElementById('yr').textContent=new Date().getFullYear();</script>
 <script>(function(){const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');const num=id=>parseFloat(document.getElementById(id).value)||0;function c(){const tb=Math.max(0,num('aU')-num('aP'));const g=tb*num('aG')/100,gross=tb+g;const d=[['Retention',tb*num('aR')/100],['Income-tax TDS',tb*num('aT')/100],['GST TDS',tb*num('aS')/100],['Labour cess',tb*num('aC')/100],['Advance recovery',num('aM')],['Other / LD',num('aX')]].filter(x=>x[1]>0);const tot=d.reduce((s,x)=>s+x[1],0);document.getElementById('aOut').innerHTML='This bill: <b>'+inr(tb)+'</b> · GST '+inr(g)+' · gross <b>'+inr(gross)+'</b><br>'+d.map(x=>x[0]+' −'+inr(x[1])).join(' · ')+'<br>Total deductions: '+inr(tot)+'<br>Net payable: <b>'+inr(gross-tot)+'</b>';}['aU','aP','aG','aR','aT','aS','aC','aM','aX'].forEach(i=>document.getElementById(i).addEventListener('input',c));c();})();</script>
-<script src="/js/site-nav.js?v=4" defer></script>
+<script src="/js/site-nav.js?v=6" defer></script>
 </body>
 </html>

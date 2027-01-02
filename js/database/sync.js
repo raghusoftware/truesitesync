@@ -316,8 +316,11 @@ async function _resolveOrg() {
       }
 
       if (!_orgId) {
-        let email = null; try { const { data: u } = await sb.auth.getUser(); email = u?.user?.email || null; } catch {}
-        const nm = (email || 'My Company').split('@')[0];
+        let email = null, dn = null;
+        try { const { data: u } = await sb.auth.getUser(); email = u?.user?.email || null; dn = u?.user?.user_metadata?.display_name || null; } catch {}
+        // Same name organization.js/app.js use, so whichever first-login path wins
+        // the (server-deduplicated) race, the company is named after the person.
+        const nm = dn ? dn + "'s Team" : (email || 'My Company').split('@')[0];
         const { data: newOrg, error } = await sb.rpc('create_org_with_owner', { p_name: nm, p_email: email });
         if (!error && newOrg) _orgId = newOrg;
         else console.warn('[sync] org create failed:', error && error.message);
@@ -598,6 +601,11 @@ function _accessToken() {
  * hidden or closed so the last edit is never stuck in the debounce window.
  * Uses fetch keepalive so the request survives page unload.
  */
+// Keys this device holds only PART of (petty cash for a restricted user — state.js scope).
+// They must only ever be saved through the server-side merge, never a raw overwrite.
+const _mergeOnly = new Set();
+export function setMergeOnly(key, on) { if (on) _mergeOnly.add(key); else _mergeOnly.delete(key); }
+
 export function flushPendingSaves() {
   const userId = _uid();
   const token = _accessToken();
@@ -614,11 +622,13 @@ export function flushPendingSaves() {
   };
 
   for (const key of Object.keys(_pendingValues)) {
+    if (_mergeOnly.has(key)) continue;   // leave it queued for the normal merging push
     if (_pendingSaves[key]) { clearTimeout(_pendingSaves[key]); delete _pendingSaves[key]; }
     add(key, _pendingValues[key]);
     delete _pendingValues[key];
   }
   for (const key of [..._dirtyKeys]) {
+    if (_mergeOnly.has(key)) continue;
     try {
       const raw = localStorage.getItem(_localStorageKey(key));
       if (raw !== null) add(key, JSON.parse(raw));
@@ -638,7 +648,7 @@ export function flushPendingSaves() {
         'Prefer': 'resolution=merge-duplicates'
       },
       body: JSON.stringify(rows)
-    }).then(() => { _dirtyKeys.clear(); }).catch(() => {});
+    }).then(() => { rows.forEach(r => _dirtyKeys.delete(r.module_name)); }).catch(() => {});
   } catch {}
 }
 
@@ -700,6 +710,23 @@ export async function syncPullAll() {
 
     const result = {};
     data.forEach(row => { result[row.module_name] = { data: row.payload, updatedAt: row.updated_at }; });
+    // Petty-cash privacy (db/petty_cash_privacy.sql): when RLS hides the org copy of these keys
+    // from this user, read the part they may see. Rows still visible → nothing extra is called.
+    for (const k of ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin']) {
+      if (result[k]) continue;
+      try {
+        const { data: d, error: e } = await sb.rpc('petty_scoped', { p_org: orgId, p_module: k });
+        if (!e && d && d.payload != null) result[k] = { data: d.payload, updatedAt: d.updated_at };
+      } catch {}
+    }
+    // Staff attendance privacy (db/staff_attendance_privacy.sql): same pattern for staff records.
+    for (const k of ['staffPunches', 'staffAttendance', 'staffFaces', 'staffLeaves']) {
+      if (result[k]) continue;
+      try {
+        const { data: d, error: e } = await sb.rpc('staff_scoped', { p_org: orgId, p_module: k });
+        if (!e && d && d.payload != null) result[k] = { data: d.payload, updatedAt: d.updated_at };
+      } catch {}
+    }
     return result;
   } catch { return null; }
 }

@@ -10,6 +10,7 @@
  * ═══════════════════════════════════════════════════════════
  */
 import { state, saveAllData, saveKey, saveKeyReplace, recordPermanentDeletions } from './state.js';
+import * as stateMod from './state.js';
 import { showToast } from './utils.js';
 
 /**
@@ -52,6 +53,9 @@ window.recycleDelete = recycleDelete;
 
 /** Restore a binned item back into its source array. */
 export async function restoreFromBin(binId) {
+  // A device that holds only part of the bin (petty-cash privacy) can't rewrite the shared bin,
+  // so the restored record would be deleted again by its bin entry. An admin restores instead.
+  if (stateMod.isKeyPartial?.('recycleBin')) { showToast('Ask an admin to restore this — your account sees only part of the recycle bin', 'warning'); return; }
   const bin = state.recycleBin || [];
   const i = bin.findIndex(e => e.binId === binId);
   if (i < 0) return;

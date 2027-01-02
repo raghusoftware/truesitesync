@@ -83,6 +83,20 @@ set search_path = public
 as $$
 declare new_org uuid; base text; sl text;
 begin
+  -- On first login two client paths (sync.js and organization.js/app.js) both
+  -- auto-create a workspace at the same moment, which gave most new users two
+  -- companies. Serialise per user and, if this user already got a workspace in
+  -- the last 10 minutes, return that one instead of making a duplicate. A
+  -- deliberate "create new company" later on still creates a new org.
+  if auth.uid() is not null then
+    perform pg_advisory_xact_lock(hashtext('create_org_with_owner:' || auth.uid()::text));
+    select m.org_id into new_org
+      from public.org_members m join public.organizations o on o.id = m.org_id
+     where m.user_id = auth.uid() and m.is_active
+       and o.created_at > now() - interval '10 minutes'
+     order by m.joined_at asc limit 1;
+    if new_org is not null then return new_org; end if;
+  end if;
   base := lower(regexp_replace(coalesce(nullif(p_name,''),'org'), '[^a-zA-Z0-9]+', '-', 'g'));
   base := trim(both '-' from base);
   if base = '' then base := 'org'; end if;

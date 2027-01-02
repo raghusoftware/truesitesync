@@ -15,6 +15,12 @@ import { toBaseQty } from './units.js';
 import { showToast, getCurrencySymbol, amountToWordsCur, getTaxConfig, getTerm } from './utils.js';
 import { _openFullScreenForm, _populateClientSelect, closeFullScreenForm } from './formHelpers.js';
 import { GST_STATE } from './constants.js?v=1.1.0';
+import { groupByMonth } from './pendingGroups.js?v=1.0.0';
+import { pendingMonthsHTML, mountTaxScope, autoTaxScope, syncTaxScopeFromLines } from './billPickers.js?v=1.0.1';
+import { rulesFor, applyDeductions } from './billingRules.js?v=1.0.0';
+import { openAmounts } from './cashForecast.js?v=2.0.4';
+import { txCard, txMount } from './txList.js?v=1.1.0';
+import './docExcel.js?v=1.0.0';
 
 let _siItemDebounce = null;  // (was undeclared in ui.js — fixed here)
 
@@ -71,6 +77,7 @@ function _populateSIProjectSelect() {
 
 // ── Project change handler ──
 export function onSIProjectChange() {
+  setTimeout(_siApplyRules, 0);
   const projId = document.getElementById('siFormProject')?.value;
   const clientSel = document.getElementById('siFormClient');
   const woSel = document.getElementById('siFormWO');
@@ -381,9 +388,52 @@ export function searchSIPO() {
 }
 
 // ── Client change handler ──
+/** New invoice: due date = invoice date + the client's payment terms (Net days), until the user edits it. */
+function _siAutoDue() {
+  const dueEl = document.getElementById('siFormDueDate'), dateEl = document.getElementById('siFormDate');
+  if (!dueEl || dueEl.dataset.manual || document.getElementById('saleInvoiceFormPanel')?.dataset.editId) return;
+  if (!dueEl.dataset.wired) {
+    dueEl.dataset.wired = '1';
+    dueEl.addEventListener('input', () => { dueEl.dataset.manual = '1'; });
+    dateEl?.addEventListener('change', _siAutoDue);
+  }
+  const client = state.clients.find(c => c.id === document.getElementById('siFormClient')?.value);
+  const rule = rulesFor(state, { projectId: document.getElementById('siFormProject')?.value || '', clientId: client?.id || '' });
+  const days = rule.termsDays != null ? +rule.termsDays : (+state.cashFlowSettings?.creditDays || 30);
+  const d = new Date((dateEl?.value || new Date().toISOString().slice(0, 10)) + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  dueEl.value = d.toISOString().slice(0, 10);
+  dueEl.title = rule.termsDays != null ? `${rule.source.terms === 'project' ? 'Project' : client?.name || 'Client'}: ${days ? 'Net ' + days : 'Immediate'}` : `Default ${days} days`;
+}
+
+/** Fill TDS % / Retention % from the project's (else client's) Billing & compliance rules, until the user edits them. */
+function _siApplyRules() {
+  const tEl = document.getElementById('siFormTdsPct'), rEl = document.getElementById('siFormRetPct'); if (!tEl || !rEl) return;
+  const rule = rulesFor(state, { projectId: document.getElementById('siFormProject')?.value || '', clientId: _siRealClientId() });
+  if (!tEl.dataset.touched) tEl.value = rule.tdsPct || 0;
+  if (!rEl.dataset.touched) rEl.value = rule.retentionPct || 0;
+  const src = [rule.source.tds, rule.source.retention].filter(Boolean);
+  const lbl = document.getElementById('siDedSrc');
+  if (lbl) lbl.textContent = src.includes('project') ? 'from the project rules' : src.length ? 'from the client rules' : 'no rules set — enter if the client deducts';
+  _siAutoDue();
+  calcSIFormTotal();
+}
+/** The real client id (project-client options resolve to the project's client). */
+function _siRealClientId() {
+  const v = document.getElementById('siFormClient')?.value || '';
+  if (v.startsWith('proj_client_')) return (state.projects || []).find(p => p.id === v.slice(12))?.clientId || '';
+  return v;
+}
+
 export function onSIClientChange() {
+  setTimeout(_siApplyRules, 0);
   const clientId = document.getElementById('siFormClient')?.value;
   const client = state.clients.find(c => c.id === clientId);
+  _siAutoDue();
+  if (getTaxConfig().mode === 'gst') {
+    autoTaxScope(document.getElementById('siFormDefType'), state.companyProfile?.GST, client?.gst, 'Client',
+      { editing: !!document.getElementById('saleInvoiceFormPanel')?.dataset.editId });
+  }
   // ── Buyer (Bill-To) info chip: GSTIN / state / address ──
   const info = document.getElementById('siFormBuyerInfo');
   if (info) {
@@ -437,7 +487,7 @@ export function loadSIPendingItems() {
   }).forEach(a => {
     const totalAmt = (a.items || []).reduce((s, item) => s + ((item.totalQty || item.qty || 0) * (item.rate || 0)), 0);
     const _ref = a.abstractNum || a.id;
-    rows.push({ source: _ref, desc: `Civil Work as per Annexure (Ref: ${_ref})`, hsn: '', qty: 1, rate: totalAmt, unit: 'LS', abstractId: a.id, abstractNum: _ref });
+    rows.push({ source: _ref, desc: `Civil Work as per Annexure (Ref: ${_ref})`, hsn: '', qty: 1, rate: totalAmt, unit: 'LS', abstractId: a.id, abstractNum: _ref, date: a.date || '' });
   });
   if (!rows.length) { panel.classList.add('hidden'); tbody.innerHTML = ''; return; }
   // Check which abstracts are already added to the invoice
@@ -445,23 +495,35 @@ export function loadSIPendingItems() {
   const siTbody = document.getElementById('siFormTableBody');
   if (siTbody) Array.from(siTbody.rows).forEach(r => { if (r.dataset.abstractId) addedAbstracts.add(r.dataset.abstractId); });
   panel.classList.remove('hidden');
-  tbody.innerHTML = rows.map((r, i) => {
-    const alreadyAdded = addedAbstracts.has(r.abstractId);
-    return `<tr class="hover:bg-blue-50/60 text-xs ${alreadyAdded ? 'opacity-50' : ''}">
-    <td class="px-3 py-2 text-blue-600 font-bold whitespace-nowrap">${r.source}</td>
-    <td class="px-3 py-2 font-medium text-slate-700">${r.desc}</td>
-    <td class="px-3 py-2 text-slate-400 font-mono text-[10px]">${r.hsn}</td>
-    <td class="px-3 py-2 text-right font-bold">${r.qty}</td>
-    <td class="px-3 py-2 text-right">${getCurrencySymbol()}${parseFloat(r.rate).toLocaleString('en-IN')}</td>
-    <td class="px-3 py-2 text-right font-bold text-slate-800">${getCurrencySymbol()}${(r.qty * r.rate).toLocaleString('en-IN')}</td>
-    <td class="px-3 py-2 text-center">${alreadyAdded
-      ? '<span class="text-green-600 font-bold text-[10px]">✓ Added</span>'
-      : `<button onclick="addSIPendingItem(${i})" class="bg-blue-500 text-white px-2.5 py-1 rounded text-[10px] font-bold hover:bg-blue-600 transition">+ Add</button>`
-    }</td>
-  </tr>`;
-  }).join('');
-  window._siPendingRows = rows;
+  // Oldest first under month headers (same component as the purchase GRN picker).
+  const groups = groupByMonth(rows, r => r.date);
+  const sorted = groups.flatMap(g => g.items);          // addSIPendingItem(i) indexes this order
+  const cur = getCurrencySymbol();
+  const money = n => cur + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const _dmy = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || '—'); };
+  tbody.innerHTML = pendingMonthsHTML('siPending', groups, {
+    money, sum: r => r.qty * r.rate,
+    rowHTML: r => {
+      const i = sorted.indexOf(r);
+      const added = addedAbstracts.has(r.abstractId);
+      return `<div class="pg-row${added ? ' done' : ''}">
+        <span class="pg-date">${_dmy(r.date)}</span>
+        <span class="pg-main"><b>${r.desc}</b><small><span class="pg-no">${r.source}</span>${r.hsn ? ' · ' + r.hsn : ''}</small></span>
+        <span class="pg-amt">${money(r.qty * r.rate)}</span>
+        ${added ? '<span class="pg-added">✓ Added</span>'
+          : `<button type="button" class="pg-add" onclick="addSIPendingItem(${i})">+ Add</button>`}
+      </div>`;
+    },
+  });
+  window._siPendingRows = sorted;
 }
+
+/** Header tax scope → every line, then re-total. */
+window._siApplyTaxScope = function () {
+  const v = document.getElementById('siFormDefType')?.value; if (!v) return;
+  document.querySelectorAll('#siFormTableBody .si-item-taxtype').forEach(el => { el.value = v; });
+  calcSIFormTotal();
+};
 
 export function addSIPendingItem(idx) {
   const rows = window._siPendingRows || [];
@@ -523,7 +585,7 @@ function _siRowHTML(num, data = {}) {
   const units = ['Nos','M3','M2','RMT','SqFt','CuFt','Bag','KG','Ton','Ltr','Set','Lot','LS','Box','Pair','Trip','Day','Hour'];
   const unitOpts = units.map(u => `<option value="${u}" ${u === (data.unit || 'Nos') ? 'selected' : ''}>${u}</option>`).join('');
   const _tx = getTaxConfig();
-  const taxType = data.taxType || _tx.defaultType;
+  const taxType = data.taxType || document.getElementById('siFormDefType')?.value || _tx.defaultType;
   const taxTypeOpts = _tx.types
     .map(o => `<option value="${o.v}" ${o.v === taxType ? 'selected' : ''}>${o.l}</option>`).join('');
   const s = 'border:1px solid #e2e8f0;border-radius:4px;outline:none;';
@@ -581,6 +643,9 @@ function _renumberSIRows() {
 window._renumberSIRows = _renumberSIRows;
 
 export function openSaleInvoiceForm(editId) {
+  // A cancelled invoice is a closed audit record — show it, never edit it.
+  const _cx = editId ? (state.saleInvoices || []).find(i => i.id === editId) : null;
+  if (_cx && _cx.status === 'Cancelled') { showToast(`${_cx.invoiceNo || 'This invoice'} is cancelled — it can be viewed, not edited`, 'info'); viewSaleInvoiceInfo(editId); return; }
   _populateSIProjectSelect();
   _populateClientSelect('siFormClient');
   const woSel = document.getElementById('siFormWO');
@@ -590,6 +655,15 @@ export function openSaleInvoiceForm(editId) {
   // Stash the editing id on the panel so saveSaleInvoiceForm can detect edit mode.
   const panelEl = document.getElementById('saleInvoiceFormPanel');
   if (panelEl) panelEl.dataset.editId = editId || '';
+  // Tax scope for all lines (options follow the country's tax rules).
+  const typeSel = document.getElementById('siFormDefType');
+  if (typeSel) {
+    const _tx = getTaxConfig();
+    typeSel.innerHTML = _tx.types.map(o => `<option value="${o.v}">${o.l}</option>`).join('');
+    typeSel.value = _tx.defaultType;
+    delete typeSel.dataset.userPicked; delete typeSel.dataset.mixed;
+    mountTaxScope(typeSel, { label: getTaxConfig().mode === 'gst' ? 'GST' : 'Tax' });
+  }
 
   // If editing, prefill EVERY field from the existing invoice. Otherwise defaults.
   const existing = editId ? (state.saleInvoices || []).find(i => i.id === editId) : null;
@@ -609,6 +683,7 @@ export function openSaleInvoiceForm(editId) {
     setEl('siFormState', existing.stateOfSupply);
     setEl('siFormTCS', existing.tcsPct || 0);
     const roundEl = document.getElementById('siFormRoundOff'); if (roundEl) roundEl.checked = existing.roundOff !== false;
+    ['siFormTdsPct', 'siFormRetPct'].forEach((id, k) => { const el = document.getElementById(id); if (el) { el.value = +(k ? existing.retentionPct : existing.tdsPct) || 0; el.dataset.touched = '1'; } });
     const gstPctEl = document.getElementById('siFormGstPct'); if (gstPctEl) gstPctEl.value = existing.gstPct != null ? existing.gstPct : '18';
     // Client + WO need the project to repopulate dependent dropdowns first.
     const clEl = document.getElementById('siFormClient'); if (clEl) clEl.value = existing.clientId || '';
@@ -624,13 +699,14 @@ export function openSaleInvoiceForm(editId) {
     document.getElementById('siFormDate').value = today;
     document.getElementById('siFormNo').value = nextInvoiceNumber();
     const dueEl = document.getElementById('siFormDueDate');
-    if (dueEl) { const d = new Date(); d.setDate(d.getDate() + 30); dueEl.value = d.toISOString().split('T')[0]; }
+    if (dueEl) { delete dueEl.dataset.manual; _siAutoDue(); }
     ['siFormPO','siFormPODate','siFormDelivery','siFormNotes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     const projSel = document.getElementById('siFormProject'); if (projSel) projSel.value = '';
     const idEl = document.getElementById('siFormPOId'); if (idEl) idEl.value = '';
     const termsEl = document.getElementById('siFormTerms'); if (termsEl) termsEl.value = '';
     const stateEl = document.getElementById('siFormState'); if (stateEl) stateEl.value = '';
     const tcsEl = document.getElementById('siFormTCS'); if (tcsEl) tcsEl.value = '0';
+    ['siFormTdsPct', 'siFormRetPct'].forEach(id => { const el = document.getElementById(id); if (el) { el.value = '0'; delete el.dataset.touched; } });
     const roundEl = document.getElementById('siFormRoundOff'); if (roundEl) roundEl.checked = true;
     const gstPctEl = document.getElementById('siFormGstPct'); if (gstPctEl) gstPctEl.value = '18';
     setSIPayMode('Credit');
@@ -700,6 +776,7 @@ export function addSIFormRow(count = 1) {
 }
 
 export function calcSIFormTotal() {
+  syncTaxScopeFromLines(document.getElementById('siFormDefType'), [...document.querySelectorAll('#siFormTableBody .si-item-taxtype')].map(e => e.value));
   const tbody = document.getElementById('siFormTableBody');
   if (!tbody) return;
   let grossTotal = 0, totalQty = 0, totalDiscount = 0, totalLineTax = 0, rowCount = 0;
@@ -772,6 +849,14 @@ export function calcSIFormTotal() {
   if (roundEl?.checked) { roundAmt = Math.round(grand) - grand; grand = Math.round(grand); }
   setT('siFormRoundAmt', roundAmt !== 0 ? (roundAmt > 0 ? '+' : '') + roundAmt.toFixed(2) : '0.00');
   setT('siFormTotal', getCurrencySymbol() + grand.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
+  // Client deductions (TDS + retention on the taxable value) → net receivable
+  const ded = applyDeductions({ taxable: taxableAmount, tax: totalLineTax, tcs: tcsAmt, roundOff: roundAmt,
+    tdsPct: parseFloat(document.getElementById('siFormTdsPct')?.value) || 0, retentionPct: parseFloat(document.getElementById('siFormRetPct')?.value) || 0 });
+  const box = document.getElementById('siDedBox');
+  if (box) {
+    box.classList.toggle('on', ded.deductions > 0);
+    setT('siFormTdsAmt', '−' + fmt(ded.tds)); setT('siFormRetAmt', '−' + fmt(ded.retention)); setT('siFormNet', fmt(ded.net));
+  }
   const words = document.getElementById('siFormAmountWords');
   if (words) words.textContent = grand > 0 ? amountToWordsCur(grand) : '—';
 }
@@ -887,6 +972,11 @@ export function saveSaleInvoiceForm() {
     notes: document.getElementById('siFormNotes')?.value || '',
     grossTotal, totalDiscount, taxableAmount, itemTax: totalLineTax,
     gstPct, gstAmount, tcsPct, tcsAmount, roundOff, roundAmt,
+    ...(() => {
+      const d = applyDeductions({ taxable: taxableAmount, tax: totalLineTax, tcs: tcsAmount, roundOff: roundAmt,
+        tdsPct: parseFloat(document.getElementById('siFormTdsPct')?.value) || 0, retentionPct: parseFloat(document.getElementById('siFormRetPct')?.value) || 0 });
+      return { tdsPct: d.tdsPct, tdsAmt: d.tds, retentionPct: d.retentionPct, retentionAmt: d.retention, netReceivable: d.net };
+    })(),
     subtotal: taxableAmount, total: grand, status: existing ? (existing.status || 'Active') : 'Active',
     linkedAbstractIds: existing ? (existing.linkedAbstractIds || [...linkedAbstracts]) : [...linkedAbstracts]
   };
@@ -997,54 +1087,170 @@ export function saveSaleInvoiceForm() {
   if (typeof window.renderPartyTransactions === 'function') { try { window.renderPartyTransactions(); } catch {} }
 }
 export function renderSaleInvoices() {
-  // Populate filters
+  // Filters (shared with the old RA-invoice ledger, which now renders through here too).
   const cfEl = document.getElementById('slFilterClient');
-  if (cfEl && cfEl.options.length <= 1) state.clients.forEach(c => cfEl.innerHTML += `<option value="${c.id}">${c.name}</option>`);
-  const search = (document.getElementById('slSearch')?.value || '').toLowerCase();
-  const cFilter = document.getElementById('slFilterClient')?.value || '';
-  const sFilter = document.getElementById('slFilterStatus')?.value || '';
+  if (cfEl) { const keep = cfEl.value; cfEl.innerHTML = '<option value="">All Clients</option>' + (state.clients || []).map(c => `<option value="${c.id}">${_esc(c.name)}</option>`).join(''); cfEl.value = keep; }
+  const stEl = document.getElementById('slFilterStatus');
+  if (stEl && !stEl.dataset.v2) { stEl.dataset.v2 = '1'; const keep = stEl.value; stEl.innerHTML = '<option value="">All Status</option>' + ['Unpaid', 'Partial', 'Overdue', 'Paid', 'Cancelled'].map(x => `<option value="${x}">${x}</option>`).join(''); stEl.value = keep; }
+  const search = (document.getElementById('slSearch')?.value || '').toLowerCase().trim();
+  const cFilter = cfEl?.value || '';
+  const sFilter = stEl?.value || '';
   const fromD = document.getElementById('slFromDate')?.value || '';
   const toD = document.getElementById('slToDate')?.value || '';
-  let invoices = [...(state.saleInvoices || [])];
-  invoices = invoices.filter(inv => {
-    const c = state.clients.find(x => x.id === inv.clientId);
-    const matchS = !search || inv.invoiceNo?.toLowerCase().includes(search) || c?.name?.toLowerCase().includes(search) || inv.clientName?.toLowerCase().includes(search);
-    const matchC = !cFilter || inv.clientId === cFilter;
-    const matchSt = !sFilter || inv.status === sFilter;
-    const matchF = !fromD || inv.date >= fromD;
-    const matchT = !toD || inv.date <= toD;
-    return matchS && matchC && matchSt && matchF && matchT;
+  const today = new Date().toISOString().slice(0, 10);
+  const cur = getCurrencySymbol();
+  const money = v => cur + (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+  // Every client document: sale invoices + RA tax invoices (legacy billing), one list.
+  const docs = [
+    ...(state.saleInvoices || []).map(i => ({ id: i.id, src: 'sale', no: i.invoiceNo, date: i.date, clientId: i.clientId, name: i.clientName, projectId: i.projectId, poNo: i.poNo, total: Number(i.total) || 0, due: i.dueDate, cancelled: i.status === 'Cancelled', rec: i })),
+    ...(state.invoices || []).map(i => ({ id: i.id, src: 'ra', no: i.invoiceNum, date: i.date, clientId: i.clientId, total: Number(i.taxAmount) || Number(i.totalAmount) || 0, cancelled: i.status === 'Cancelled', rec: i })),
+  ];
+  // Paid / open per document: a receipt naming a document clears it first, the rest pays the oldest (FIFO).
+  const open = {};
+  const byClient = {};
+  docs.filter(d => !d.cancelled).forEach(d => { open[d.id] = 0; (byClient[d.clientId] = byClient[d.clientId] || []).push(d); });   // openAmounts lists only unpaid docs
+  Object.entries(byClient).forEach(([cid, list]) => {
+    const pays = (state.paymentsIn || []).filter(p => p.clientId === cid).map(p => ({ amount: settledAmount(p), ref: p.againstBillId || p.invoiceId || '' }));
+    openAmounts(list.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))), pays).forEach(x => { open[x.id] = x.open; });
   });
-  invoices.sort((a, b) => new Date(b.date) - new Date(a.date));
+  const statusOf = d => {
+    if (d.cancelled) return 'Cancelled';
+    const o = open[d.id] ?? d.total;
+    if (o <= 0.5) return 'Paid';
+    if (d.due && d.due < today) return 'Overdue';
+    return o < d.total - 0.5 ? 'Partial' : 'Unpaid';
+  };
+  const filtered = docs.filter(d => {
+    const c = (state.clients || []).find(x => x.id === d.clientId);
+    const hay = [d.no, c?.name, d.name, d.poNo, String(Math.round(d.total))].join(' ').toLowerCase();
+    return (!search || hay.includes(search)) && (!cFilter || d.clientId === cFilter) && (!sFilter || statusOf(d) === sFilter)
+      && (!fromD || (d.date || '') >= fromD) && (!toD || (d.date || '') <= toD);
+  }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.no || '').localeCompare(String(a.no || '')));
+
+  let kTotal = 0, kOpen = 0, kCancel = 0;
+  const cards = filtered.map(d => {
+    const c = (state.clients || []).find(x => x.id === d.clientId);
+    const proj = d.projectId ? (state.projects || []).find(p => p.id === d.projectId) : null;
+    const st = statusOf(d), o = open[d.id] ?? d.total;
+    if (d.cancelled) kCancel++; else { kTotal += d.total; kOpen += Math.max(0, o); }
+    const sub = [d.src === 'ra' ? 'RA tax invoice' : '', proj?.name, d.poNo ? 'WO ' + d.poNo : '', d.cancelled && d.rec.cancelReason ? 'Cancelled: ' + d.rec.cancelReason : ''].filter(Boolean).join(' · ');
+    return txCard({
+      id: d.id, no: d.no || 'Invoice', date: d.date, party: c?.name || d.name || 'Unknown client', sub,
+      amount: money(d.total), badge: st,
+      amountSub: !d.cancelled && st !== 'Paid' && o < d.total - 0.5 ? `${money(o)} due` : '',
+      cancelled: d.cancelled,
+      tap: d.src === 'sale' ? `window._siMenu('${d.id}')` : `window._raInvMenu('${d.id}')`,
+      menu: d.src === 'sale' ? `window._siMenu('${d.id}')` : `window._raInvMenu('${d.id}')`,
+      // Swipe right → Share PDF · Excel; swipe left → Duplicate · Delete (sale invoices only).
+      left: d.src === 'sale' ? [{ label: 'Share PDF', cls: 'share', onclick: `window.exportSaleInvoicePDF('${d.id}')` }, { label: 'Excel', cls: 'xls', onclick: `window.exportSaleInvoiceExcel('${d.id}')` }] : null,
+      right: d.src === 'sale' ? [{ label: 'Duplicate', cls: 'dup', onclick: `window._siDuplicate('${d.id}')` }, ...(d.cancelled ? [] : [{ label: 'Delete', cls: 'del', onclick: `window.deleteSaleInvoice('${d.id}')` }])] : null,
+    });
+  }).join('');
   const tbody = document.getElementById('slTableBody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-  let kTotal = 0, kReceived = 0;
-  invoices.forEach(inv => {
-    const c = state.clients.find(x => x.id === inv.clientId);
-    const received = (state.paymentsIn || []).filter(p => p.clientId === inv.clientId).reduce((s, p) => s + settledAmount(p), 0);
-    const outstanding = inv.total - Math.min(received, inv.total);
-    kTotal += inv.total; kReceived += Math.min(received, inv.total);
-    const statusBadge = inv.status === 'Cancelled' ? '<span class="bg-red-100 text-red-700 text-[10px] px-2 py-1 rounded font-bold">Cancelled</span>' : '<span class="bg-green-100 text-green-700 text-[10px] px-2 py-1 rounded font-bold">Active</span>';
-    const proj = inv.projectId ? (state.projects || []).find(p => p.id === inv.projectId) : null;
-    const clientDisplay = (c?.name || inv.clientName || 'Unknown') + (proj ? '<br><span class="text-[10px] text-purple-500 font-medium">' + proj.name + '</span>' : '') + (inv.poNo ? '<br><span class="text-[10px] text-slate-400">WO: ' + inv.poNo + '</span>' : '');
-    // Build links column
-    const hasAbstracts = (inv.linkedAbstractIds || []).length > 0;
-    const hasProject = !!inv.projectId;
-    let linksHtml = '<div class="flex gap-1 justify-center flex-wrap">';
-    if (hasProject) linksHtml += '<span class="bg-purple-100 text-purple-700 text-[9px] px-1.5 py-0.5 rounded font-bold cursor-pointer" onclick="viewSaleInvoiceInfo(\'' + inv.id + '\')" title="Project linked">📁 Proj</span>';
-    if (hasAbstracts) linksHtml += '<span class="bg-orange-100 text-orange-700 text-[9px] px-1.5 py-0.5 rounded font-bold cursor-pointer" onclick="viewSaleInvoiceInfo(\'' + inv.id + '\')" title="Abstracts linked">📋 Abs</span>';
-    if (!hasProject && !hasAbstracts) linksHtml += '<span class="text-slate-300 text-[9px]">—</span>';
-    linksHtml += '</div>';
-    tbody.innerHTML += `<tr class="hover:bg-slate-50"><td class="px-4 py-3 font-mono font-bold text-blue-700 cursor-pointer hover:underline" onclick="viewSaleInvoiceInfo('${inv.id}')">${inv.invoiceNo}${window.attributionHTML(inv, 'Created')}</td><td class="px-4 py-3 text-slate-500">${inv.date}</td><td class="px-4 py-3 font-bold">${clientDisplay}</td><td class="px-4 py-3 text-right">${getCurrencySymbol()}${inv.subtotal?.toLocaleString('en-IN') || 0}</td><td class="px-4 py-3 text-right">${getCurrencySymbol()}${inv.gstAmount?.toLocaleString('en-IN') || 0}</td><td class="px-4 py-3 text-right font-bold">${getCurrencySymbol()}${inv.total?.toLocaleString('en-IN') || 0}</td><td class="px-4 py-3 text-right text-green-600 font-bold">${getCurrencySymbol()}${Math.min(received, inv.total).toLocaleString('en-IN')}</td><td class="px-4 py-3 text-right ${outstanding > 0 ? 'text-red-600 font-extrabold' : 'text-slate-400'}">${getCurrencySymbol()}${outstanding.toLocaleString('en-IN')}</td><td class="px-4 py-3 text-center">${statusBadge}</td><td class="px-4 py-3 text-center">${linksHtml}</td><td class="px-4 py-3 text-center"><div class="flex gap-1 justify-center"><button onclick="viewSaleInvoiceInfo('${inv.id}')" class="text-blue-600 bg-blue-50 hover:bg-blue-100 text-[10px] px-2 py-1 rounded font-bold" title="View Details">👁</button><button onclick="openSaleInvoiceForm('${inv.id}')" class="text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-[10px] px-2 py-1 rounded font-bold" title="Edit / Reopen invoice">✏️</button><button onclick="exportSaleInvoicePDF('${inv.id}')" class="text-slate-600 bg-slate-50 hover:bg-slate-100 text-[10px] px-2 py-1 rounded font-bold" title="Download PDF">📄</button><button onclick="deleteSaleInvoice('${inv.id}')" class="text-red-500 bg-red-50 hover:bg-red-100 text-[10px] px-2 py-1 rounded font-bold" title="Delete">🗑</button></div></td></tr>`;
+  txMount(tbody, cards, {
+    empty: docs.length ? 'No invoices match your filters' : 'No sale invoices yet',
+    summary: `<span>${filtered.length} invoice${filtered.length === 1 ? '' : 's'}${kCancel ? ` · ${kCancel} cancelled` : ''}</span><span>Billed <b>${money(kTotal)}</b> · Due <b>${money(kOpen)}</b></span>`,
   });
-  if (!invoices.length) tbody.innerHTML = '<tr><td colspan="11" class="p-8 text-center text-slate-400 font-medium">No sale invoices found.</td></tr>';
+  const foot = document.getElementById('slTableFoot'); if (foot) foot.innerHTML = '';
   const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setEl('slKpiTotal', getCurrencySymbol() + kTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 }));
-  setEl('slKpiReceived', getCurrencySymbol() + kReceived.toLocaleString('en-IN', { maximumFractionDigits: 0 }));
-  setEl('slKpiOutstanding', getCurrencySymbol() + (kTotal - kReceived).toLocaleString('en-IN', { maximumFractionDigits: 0 }));
-  setEl('slKpiCount', invoices.length);
+  setEl('slKpiTotal', money(kTotal));
+  setEl('slKpiReceived', money(kTotal - kOpen));
+  setEl('slKpiOutstanding', money(kOpen));
+  setEl('slKpiCount', filtered.length - kCancel);
+  const pct = kTotal > 0 ? Math.round((kTotal - kOpen) / kTotal * 100) : 0;
+  setEl('slKpiReceivedSub', pct + '% collected'); setEl('slKpiOutstandingSub', (100 - pct) + '% pending');
+  setEl('slKpiCountSub', kCancel ? `${kCancel} cancelled, not counted` : 'active invoices');
 }
+const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Row actions for a sale invoice. Cancelled invoices are read-only audit records. */
+window._siMenu = function (id) {
+  const inv = (state.saleInvoices || []).find(i => i.id === id); if (!inv) return;
+  const cx = inv.status === 'Cancelled';
+  window.shellSheet?.(`${inv.invoiceNo || 'Invoice'}${cx ? ' · Cancelled' : ''}`, [
+    { icon: '👁', title: 'View details', desc: cx ? `Cancelled ${inv.cancelledAt ? inv.cancelledAt.slice(0, 10) : ''}${inv.cancelledBy ? ' by ' + inv.cancelledBy : ''}` : 'Items, links and payments', run: () => viewSaleInvoiceInfo(id) },
+    { icon: '📄', title: 'PDF', desc: cx ? 'Marked CANCELLED' : 'Share or print', run: () => window.exportSaleInvoicePDF?.(id) },
+    { icon: '📊', title: 'Excel', run: () => window.exportSaleInvoiceExcel?.(id) },
+    { icon: '⧉', title: 'Duplicate', desc: 'A new invoice with the same lines, dated today', run: () => window._siDuplicate(id) },
+    ...(cx ? [] : [
+      { icon: '✏️', title: 'Edit', run: () => openSaleInvoiceForm(id) },
+      { icon: '⛔', title: 'Cancel invoice', desc: 'Void it — kept on record, removed from totals and cash flow', danger: true, run: () => window._siCancel(id) },
+      { icon: '🗑', title: 'Delete', desc: 'Only for mistakes never sent — prefer Cancel', danger: true, run: () => deleteSaleInvoice(id) },
+    ]),
+  ]);
+};
+/** Duplicate: open the form pre-filled from an invoice, as a NEW invoice (next number, today's date). */
+window._siDuplicate = function (id) {
+  const src = (state.saleInvoices || []).find(i => i.id === id); if (!src) return;
+  const wasCx = src.status === 'Cancelled';
+  if (wasCx) src.status = 'Active';                 // let the form read a cancelled invoice's lines
+  try { openSaleInvoiceForm(id); } finally { if (wasCx) src.status = 'Cancelled'; }
+  const panel = document.getElementById('saleInvoiceFormPanel'); if (panel) panel.dataset.editId = '';
+  const set = (k, v) => { const el = document.getElementById(k); if (el) el.value = v; };
+  set('siFormNo', nextInvoiceNumber());
+  set('siFormDate', new Date().toISOString().split('T')[0]);
+  const due = document.getElementById('siFormDueDate'); if (due) { delete due.dataset.manual; due.value = ''; }
+  try { _siAutoDue(); } catch {}
+  // A copy is not linked to the source's RA abstracts — those stay billed once.
+  document.querySelectorAll('#siFormTableBody tr').forEach(r => delete r.dataset.abstractId);
+  showToast(`Copy of ${src.invoiceNo || 'invoice'} — check and save`, 'info');
+};
+window._raInvMenu = function (id) {
+  const inv = (state.invoices || []).find(i => i.id === id); if (!inv) return;
+  const cx = inv.status === 'Cancelled';
+  window.shellSheet?.(`${inv.invoiceNum || 'RA invoice'}${cx ? ' · Cancelled' : ''}`, [
+    { icon: '👁', title: 'Open', run: () => window.viewInvoiceFromLedger?.(id) },
+    ...(cx ? [] : [{ icon: '⛔', title: 'Cancel invoice', danger: true, run: () => window.cancelInvoiceFromLedger?.(id) }]),
+  ]);
+};
+
+/** Audit-compliant cancellation: status CANCELLED + who / when / why; the record is never deleted. */
+window._siCancel = function (id) {
+  const inv = (state.saleInvoices || []).find(i => i.id === id); if (!inv || inv.status === 'Cancelled') return;
+  const cur = getCurrencySymbol(), money = v => cur + (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const paid = (state.paymentsIn || []).filter(p => (p.againstBillId || p.invoiceId) === id).reduce((s, p) => s + settledAmount(p), 0);
+  const absN = (inv.linkedAbstractIds || []).length;
+  document.getElementById('siCancelOverlay')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="siCancelOverlay" class="clf-bg" onclick="if(event.target===this)this.remove()">
+    <section class="clf-sheet" role="dialog" aria-modal="true" aria-labelledby="siCxTitle" style="width:min(480px,100%)">
+      <header class="clf-h"><span class="clf-ic" style="background:#fee2e2" aria-hidden="true">⛔</span><div><h3 id="siCxTitle">Cancel ${_esc(inv.invoiceNo || 'invoice')}?</h3><small>${_esc(inv.clientName || '')} · ${money(inv.total)}</small></div><button type="button" class="clf-x" aria-label="Close" onclick="document.getElementById('siCancelOverlay').remove()">✕</button></header>
+      <div class="clf-body"><section class="clf-card">
+        <ul class="si-cx-list">
+          <li>The invoice stays in the Sales list, <b>struck through</b> with a red CANCELLED badge — it is not deleted.</li>
+          <li>It stops counting in sales totals, GST reports, the client's balance, Cash Flow and Cost &amp; Profit.</li>
+          ${absN ? `<li>${absN} linked abstract${absN === 1 ? '' : 's'} go back to <b>pending</b>, ready to bill again.</li>` : ''}
+          <li>Stock used by this invoice goes back into inventory.</li>
+          ${paid > 0 ? `<li class="warn">${money(paid)} already received against it stays on the client's account as an advance.</li>` : ''}
+        </ul>
+        <label class="clf-f">Reason for cancelling *<input id="siCxReason" placeholder="e.g. Wrong rate · re-issued as SI-14" maxlength="140"></label>
+        <p class="br-note">Cancellation can't be undone. Raise a new invoice if needed.</p>
+      </section></div>
+      <footer class="clf-foot"><button type="button" class="clf-btn ghost" onclick="document.getElementById('siCancelOverlay').remove()">Keep invoice</button><button type="button" class="clf-btn" style="background:#dc2626;box-shadow:0 6px 16px rgba(220,38,38,.28)" onclick="window._siCancelNow('${id}')">Cancel invoice</button></footer>
+    </section></div>`);
+  setTimeout(() => document.getElementById('siCxReason')?.focus(), 50);
+};
+window._siCancelNow = function (id) {
+  const inv = (state.saleInvoices || []).find(i => i.id === id); if (!inv || inv.status === 'Cancelled') return;
+  const reason = (document.getElementById('siCxReason')?.value || '').trim();
+  if (!reason) { document.getElementById('siCxReason')?.focus(); showToast('Enter the reason — it is kept on the audit record', 'error'); return; }
+  let by = ''; try { const u = window.getCurrentUser?.(); by = u?.name || u?.email || ''; } catch {}
+  inv.status = 'Cancelled';
+  inv.cancelledAt = new Date().toISOString(); inv.cancelledBy = by; inv.cancelReason = reason;
+  window.stampUpdate?.(inv);
+  // Reverse what the invoice moved: stock back in, abstracts free to bill again.
+  if (Array.isArray(state.inventoryTx)) keepOnly('inventoryTx', tx => tx.saleInvoiceId !== id);
+  const ids = new Set(inv.linkedAbstractIds || []);
+  (state.abstracts || []).forEach(a => {
+    if (ids.has(a.id) || a.linkedInvoiceId === inv.id || a.linkedInvoice === inv.invoiceNo) { a.isInvoiced = false; a.status = 'pending'; delete a.linkedInvoiceId; delete a.linkedInvoice; }
+  });
+  saveAllData();   // → 'tss:data-saved': Cash Flow, Cost & Profit, parties and dashboards recompute without it
+  document.getElementById('siCancelOverlay')?.remove();
+  renderSaleInvoices();
+  if (typeof window.renderAbstractsList === 'function') { try { window.renderAbstractsList(); } catch {} }
+  if (typeof window.renderPartyTransactions === 'function') { try { window.renderPartyTransactions(); } catch {} }
+  showToast(`${inv.invoiceNo} cancelled — kept on record, removed from totals`, 'warning');
+};
 export function deleteSaleInvoice(id) {
   if (!confirm('Move this Sale Invoice to the Recycle Bin?')) return;
   const inv = (state.saleInvoices || []).find(i => i.id === id);
@@ -1190,9 +1396,8 @@ export function viewSaleInvoiceInfo(id) {
               <p class="text-[10px] text-slate-400">${sheet.area || '—'} • ${sheet.date || '—'}</p>
             </div>
             <div class="flex gap-1.5 flex-wrap">
-              <button onclick="exportSimpleMeasurementPdf('${sheet.id}')" class="bg-slate-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-slate-600" title="Download Sheet PDF">📄 PDF</button>
-              <button onclick="exportDetailedMeasurementPdf('${sheet.id}')" class="bg-slate-600 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-slate-500" title="Detailed Sheet PDF">📋 Detailed</button>
-              <button onclick="exportToExcel('${sheet.id}')" class="bg-green-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-green-600" title="Download Sheet Excel">📊 Excel</button>
+              <button onclick="openMeasExport('pdf','${sheet.id}')" class="bg-slate-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-slate-600" title="Export to PDF">📄 PDF</button>
+              <button onclick="openMeasExport('excel','${sheet.id}')" class="bg-green-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-green-600" title="Export to Excel">📊 Excel</button>
               <button onclick="document.getElementById('saleInvoiceDetailModal').classList.add('hide');_navigateToSheet('${sheet.id}')" class="bg-blue-600 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-blue-700">Open →</button>
             </div>
           </div>
@@ -1216,9 +1421,8 @@ export function viewSaleInvoiceInfo(id) {
             <p class="text-[10px] text-slate-400">${sheet.area || '—'} • ${sheet.date || '—'}</p>
           </div>
           <div class="flex gap-1.5 flex-wrap">
-            <button onclick="exportSimpleMeasurementPdf('${sheet.id}')" class="bg-slate-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-slate-600">📄 PDF</button>
-            <button onclick="exportDetailedMeasurementPdf('${sheet.id}')" class="bg-slate-600 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-slate-500">📋 Detailed</button>
-            <button onclick="exportToExcel('${sheet.id}')" class="bg-green-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-green-600">📊 Excel</button>
+            <button onclick="openMeasExport('pdf','${sheet.id}')" class="bg-slate-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-slate-600" title="Export to PDF">📄 PDF</button>
+            <button onclick="openMeasExport('excel','${sheet.id}')" class="bg-green-700 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-green-600" title="Export to Excel">📊 Excel</button>
             <button onclick="document.getElementById('saleInvoiceDetailModal').classList.add('hide');_navigateToSheet('${sheet.id}')" class="bg-blue-600 text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-blue-700">Open →</button>
           </div>
         </div>`;

@@ -198,10 +198,18 @@ function actDoneQty(a) {
 }
 window.execActDoneQty = actDoneQty;
 
-export function renderExecEngine() {
+// Planning tile opens location planning (sitePlan.js); this activity list (baseline & versions)
+// stays one tap away for projects that used it.
+let _eeOld = false;
+window._eeLegacy = on => { _eeOld = on !== false; renderExecEngine(); window.scrollTo?.(0, 0); };
+window._eePlan = () => { _eeOld = false; };
+window._eeBack = () => { if (!_eeOld || window.__currentViewId !== 'execEngineView') return false; window._eeLegacy(false); return true; };
+export function renderExecEngine(mode) {
   _ensureArrays();
   const host = document.getElementById('execEngineContent');
   if (!host) return;
+  if (mode === 'baseline') _eeOld = true;
+  if (!_eeOld && typeof window.renderSitePlanning === 'function') { window.renderSitePlanning(host); return; }
   const p = proj();
   if (!p) { host.innerHTML = _noProject(); return; }
   const list = acts();
@@ -245,7 +253,8 @@ export function renderExecEngine() {
       ${_psStepper('plan')}
       <div class="ps-head">
         <div>
-          <h2 class="text-2xl font-extrabold text-slate-800">Planning</h2>
+          <button type="button" onclick="window._eeLegacy(false)" style="font-size:12px;font-weight:700;color:#7c3aed;background:none;border:0;padding:0 0 4px;cursor:pointer;">← Location planning</button>
+          <h2 class="text-2xl font-extrabold text-slate-800">Earlier activity list</h2>
           <p class="text-xs text-slate-400 mt-0.5">${esc(p.name || 'Project')} · list the work with quantity &amp; duration — then Schedule it and track daily via DPR.</p>
         </div>
         <div class="ps-acts">

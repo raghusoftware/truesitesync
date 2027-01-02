@@ -302,8 +302,10 @@ body{
 .price-card.featured{box-shadow:0 26px 70px -24px rgba(13,40,28,.20)}
 </style>
 <script src="/js/analytics.js" defer></script>
+<script src="/js/wa-float.js" defer></script>
 </head>
 <body>
+<div class="tss-help" style="position:relative;z-index:50;display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;padding:6px 16px 5px;background:linear-gradient(135deg,#ef8420,#c2321f);color:#fff;font:600 13px/1.3 Inter,system-ui,sans-serif;text-align:center"><span>Any query? Talk to our support —</span><a href="tel:+917043274323" style="color:#fff;font-weight:800;letter-spacing:.3px;text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.6);white-space:nowrap">+91 70432 74323</a></div>
 
 <div class="ambient">
   <div class="orb orb-1"></div>
@@ -318,7 +320,7 @@ body{
   <header class="pricing-header">
     <img src="assets/logo.png" alt="True Site Sync" class="logo-mark" style="object-fit:contain;background:#fff;border:none;">
     <h1>Pick a plan. <span>Keep the profit.</span></h1>
-    <p>Every plan includes the entire platform — measurement, RA billing, inventory, labour and your owner profit dashboard. Only the team size changes. Start free for 6 days, and choose a plan once you can already see what each site is earning you.</p>
+    <p>Every plan includes the entire platform — measurement, RA billing, inventory, labour and your owner profit dashboard. Plans differ only in the number of users and the level of support. Prices are per company — pay for 1, 3, 6 or 12 months, whichever suits your cash flow. Start free for 6 days, and choose a plan once you can already see what each site is earning you.</p>
     <div class="trial-banner">
       <i class="fa-solid fa-bolt"></i>
       Start your 6-Day Unrestricted Trial immediately
@@ -337,16 +339,17 @@ body{
       <div class="card-price">
         <span class="currency">₹</span><span class="amount">2,400</span><span class="period">/ 12 months</span>
       </div>
+      <div class="cycle-note" style="font-size:12px;color:#64748b;margin:-4px 0 8px">Pay for 1, 3, 6 or 12 months — choose your term at checkout.</div>
       <div class="per-user"><i class="fa-solid fa-user"></i> 1 User</div>
       <p class="card-target">Solo engineers & freelancers running their work on their own.</p>
       <div class="card-divider"></div>
       <ul class="card-features">
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Full platform access</li>
-        <li><i class="fa-solid fa-check"></i>Measurement sheets & billing</li>
-        <li><i class="fa-solid fa-check"></i>Material & inventory tracking</li>
-        <li><i class="fa-solid fa-check"></i>Daily micro-planning</li>
-        <li><i class="fa-solid fa-check"></i>Cloud sync & offline mode</li>
-        <li><i class="fa-solid fa-check"></i>PDF report generation</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Every module included</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>1 user</li>
+        <li><i class="fa-solid fa-check"></i>Measurement book &amp; RA bills</li>
+        <li><i class="fa-solid fa-check"></i>Labour, material &amp; petty cash</li>
+        <li><i class="fa-solid fa-check"></i>Cloud sync &amp; offline mode</li>
+        <li><i class="fa-solid fa-check"></i>PDF reports on your letterhead</li>
       </ul>
       <button class="cta-btn secondary" onclick="startTrial('solo','Solo')">
         Buy Now <i class="fa-solid fa-arrow-right"></i>
@@ -360,16 +363,17 @@ body{
       <div class="card-price">
         <span class="currency">₹</span><span class="amount">5,100</span><span class="period">/ 12 months</span>
       </div>
+      <div class="cycle-note" style="font-size:12px;color:#64748b;margin:-4px 0 8px">Pay for 1, 3, 6 or 12 months — choose your term at checkout.</div>
       <div class="per-user"><i class="fa-solid fa-user"></i> Up to 5 Users</div>
       <p class="card-target">Lean contractors & specialist teams managing focused project scopes.</p>
       <div class="card-divider"></div>
       <ul class="card-features">
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Full platform access</li>
-        <li><i class="fa-solid fa-check"></i>Measurement sheets & billing</li>
-        <li><i class="fa-solid fa-check"></i>Material & inventory tracking</li>
-        <li><i class="fa-solid fa-check"></i>Daily micro-planning</li>
-        <li><i class="fa-solid fa-check"></i>Cloud sync & offline mode</li>
-        <li><i class="fa-solid fa-check"></i>PDF report generation</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Every module included</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Up to 5 users with roles</li>
+        <li><i class="fa-solid fa-check"></i>Measurement book &amp; RA bills</li>
+        <li><i class="fa-solid fa-check"></i>Labour attendance &amp; wages</li>
+        <li><i class="fa-solid fa-check"></i>Material, PO &amp; GRN</li>
+        <li><i class="fa-solid fa-check"></i>Email &amp; WhatsApp support</li>
       </ul>
       <button class="cta-btn secondary" onclick="startTrial('small','Starter')">
         Buy Now <i class="fa-solid fa-arrow-right"></i>
@@ -384,16 +388,17 @@ body{
       <div class="card-price">
         <span class="currency">₹</span><span class="amount">12,000</span><span class="period">/ 12 months</span>
       </div>
+      <div class="cycle-note" style="font-size:12px;color:#64748b;margin:-4px 0 8px">Pay for 1, 3, 6 or 12 months — choose your term at checkout.</div>
       <div class="per-user"><i class="fa-solid fa-users"></i> Up to 12 Users</div>
       <p class="card-target">Growing firms with multiple active sites needing real-time coordination.</p>
       <div class="card-divider"></div>
       <ul class="card-features">
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Everything in Starter, plus:</li>
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Multi-site management</li>
-        <li><i class="fa-solid fa-check"></i>Advanced cost abstracts</li>
-        <li><i class="fa-solid fa-check"></i>Vendor & sub-contractor ledger</li>
-        <li><i class="fa-solid fa-check"></i>Equipment log & maintenance</li>
-        <li><i class="fa-solid fa-check"></i>Priority email support</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Every module included</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Up to 12 users with roles</li>
+        <li><i class="fa-solid fa-check"></i>Multi-site owner dashboard</li>
+        <li><i class="fa-solid fa-check"></i>Vendor &amp; sub-contractor ledgers</li>
+        <li><i class="fa-solid fa-check"></i>Equipment log &amp; maintenance</li>
+        <li><i class="fa-solid fa-check"></i>Priority support</li>
       </ul>
       <button class="cta-btn primary" onclick="startTrial('mid','Business')">
         Buy Now <i class="fa-solid fa-arrow-right"></i>
@@ -407,16 +412,17 @@ body{
       <div class="card-price">
         <span class="currency">₹</span><span class="amount">24,000</span><span class="period">/ 12 months</span>
       </div>
+      <div class="cycle-note" style="font-size:12px;color:#64748b;margin:-4px 0 8px">Pay for 1, 3, 6 or 12 months — choose your term at checkout.</div>
       <div class="per-user"><i class="fa-solid fa-users"></i> Up to 25 Users</div>
       <p class="card-target">Established Tier-2 contractors running concurrent large-scale projects.</p>
       <div class="card-divider"></div>
       <ul class="card-features">
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Everything in Business, plus:</li>
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Role-based access control</li>
-        <li><i class="fa-solid fa-check"></i>Advanced reporting suite</li>
-        <li><i class="fa-solid fa-check"></i>Recipe & estimation engine</li>
-        <li><i class="fa-solid fa-check"></i>Labour & attendance module</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Every module included</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Up to 25 users with roles</li>
+        <li><i class="fa-solid fa-check"></i>Everything in Business</li>
+        <li><i class="fa-solid fa-check"></i>Estimation &amp; advanced reports</li>
         <li><i class="fa-solid fa-check"></i>Dedicated onboarding call</li>
+        <li><i class="fa-solid fa-check"></i>Priority support</li>
       </ul>
       <button class="cta-btn secondary" onclick="startTrial('large','Pro')">
         Buy Now <i class="fa-solid fa-arrow-right"></i>
@@ -430,16 +436,17 @@ body{
       <div class="card-price">
         <span class="currency">₹</span><span class="amount">50,000</span><span class="period">/ 12 months</span>
       </div>
+      <div class="cycle-note" style="font-size:12px;color:#64748b;margin:-4px 0 8px">Pay for 1, 3, 6 or 12 months — choose your term at checkout.</div>
       <div class="per-user"><i class="fa-solid fa-users"></i> Up to 50 Users</div>
       <p class="card-target">Pan-India Tier-1 EPC corporations requiring enterprise-grade control.</p>
       <div class="card-divider"></div>
       <ul class="card-features">
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Everything in Pro, plus:</li>
-        <li class="highlight-feat"><i class="fa-solid fa-check"></i>50 user seats</li>
-        <li><i class="fa-solid fa-check"></i>Custom branding & white-label</li>
-        <li><i class="fa-solid fa-check"></i>API access & integrations</li>
-        <li><i class="fa-solid fa-check"></i>Audit trail & compliance logs</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Every module included</li>
+        <li class="highlight-feat"><i class="fa-solid fa-check"></i>Up to 50 users with roles</li>
+        <li><i class="fa-solid fa-check"></i>Everything in Pro</li>
+        <li><i class="fa-solid fa-check"></i>Help setting up every site</li>
         <li><i class="fa-solid fa-check"></i>Dedicated account manager</li>
+        <li><i class="fa-solid fa-check"></i>Priority support</li>
       </ul>
       <button class="cta-btn secondary" onclick="startTrial('unlimited','Enterprise')">
         Buy Now <i class="fa-solid fa-arrow-right"></i>
@@ -467,7 +474,7 @@ body{
 
 <!-- Footer -->
   <footer class="pricing-footer">
-    <p>All prices are in INR and billed annually. GST as applicable.<br>
+    <p>All prices are in INR. Pay for 1, 3, 6 or 12 months.<br>
     Need a custom deployment? <a href="mailto:hello@truesitesync.com">Contact our team</a></p>
     <div class="guarantee">
       <i class="fa-solid fa-shield-halved"></i>

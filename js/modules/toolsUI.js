@@ -74,6 +74,7 @@ try { _hc = localStorage.getItem('tss_tools_hc') === '1'; } catch {}
 function persist() {
   saveAllData();
   try { localStorage.setItem('mes_tool_register', JSON.stringify(state.toolRegister || [])); } catch {}
+  try { window._wpRefresh?.(); } catch {}
 }
 function tools() {
   if (!Array.isArray(state.toolRegister)) {
@@ -339,16 +340,28 @@ window._tlPick = (btn) => {
   const go = document.getElementById('tlAssignGo');
   if (go) { go.disabled = false; go.dataset.labour = btn.dataset.id; go.innerHTML = `${I.assign}Assign to ${esc(btn.querySelector('b').textContent)}`; }
 };
+/** Issue a tool to a worker (also used by the Worker Profile). */
+function issueTo(t, labourId, note) {
+  const issue = { id: 'tool_' + Date.now(), date: today(), labourId, tool: t.name, value: Number(t.value) || 0, returned: false, projectId: t.projectId || state.currentProjectId, toolId: t.id };
+  window.stampCreate?.(issue);
+  (state.toolIssues = state.toolIssues || []).push(issue);
+  t.status = 'in_use'; t.holder = { labourId, since: today(), byId: me().id || '', issueId: issue.id };
+  logEvent(t, { type: 'checkout', labourId, note: note || '' });
+  persist();
+}
+window._tlIssueTo = (toolId, labourId, note) => {
+  const t = byId(toolId); if (!t || !labourId || t.status !== 'available') return false;
+  issueTo(t, labourId, note);
+  try { renderToolsModule(); } catch {}
+  showToast(`${t.name} issued to ${workerName(labourId)}`, 'success');
+  return true;
+};
 window._tlAssignSave = (id) => {
   const t = byId(id); const go = document.getElementById('tlAssignGo');
   const labourId = go?.dataset.labour; if (!t || !labourId) return;
   const note = document.getElementById('tlNote')?.value.trim() || '';
-  const issue = { id: 'tool_' + Date.now(), date: today(), labourId, tool: t.name, value: Number(t.value) || 0, returned: false, projectId: state.currentProjectId, toolId: t.id };
-  window.stampCreate?.(issue);
-  (state.toolIssues = state.toolIssues || []).push(issue);
-  t.status = 'in_use'; t.holder = { labourId, since: today(), byId: me().id || '', issueId: issue.id };
-  logEvent(t, { type: 'checkout', labourId, note });
-  persist(); closeSheet(); haptic(14);
+  issueTo(t, labourId, note);
+  closeSheet(); haptic(14);
   renderToolsModule();
   showToast(`${t.name} assigned to ${workerName(labourId)}`, 'success');
 };

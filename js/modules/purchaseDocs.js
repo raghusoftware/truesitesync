@@ -10,6 +10,9 @@
 import { state, saveAllData } from './state.js';
 import { showToast, getCurrencySymbol, getCompanyHeaderForPDF, getPdfCurrency, mobileSavePDF } from './utils.js';
 import { _openFullScreenForm, _populateVendorSelect, closeFullScreenForm } from './formHelpers.js';
+import { txCard, txMount } from './txList.js?v=1.1.0';
+import { poCardInfo, poDueCounts } from './poControl.js?v=1.0.1';
+import { scheduleOf, poLabel } from './poControlCalc.js?v=1.0.1';
 
 export function openPurchaseOrderForm(editId) {
   _populateVendorSelect('poOrdFormVendor');
@@ -146,24 +149,27 @@ export function exportPurchaseOrderPDF(id) {
   doc.setFontSize(14); doc.setTextColor(0);
   doc.text('PURCHASE ORDER', 105, y + 5, null, null, 'center');
   doc.setFontSize(10); doc.setFont('helvetica', 'normal');
-  doc.text(`PO No: ${po.poNo || ''}`, 14, y + 15); doc.text(`Date: ${po.date || ''}`, 14, y + 20);
+  doc.text(`PO No: ${poLabel(po)}`, 14, y + 15); doc.text(`Date: ${po.date || ''}`, 14, y + 20);
+  if (po.revNo) doc.text(`Amended: ${String(po.revisions?.[po.revisions.length - 1]?.date || '').slice(0, 10)}`, 140, y + 20);
   doc.text(`Vendor: ${v?.name || '—'}`, 14, y + 28);
   if (po.deliveryDate) doc.text(`Delivery: ${po.deliveryDate}`, 140, y + 15);
   if (po.address) doc.text(`Deliver to: ${po.address}`, 14, y + 33, { maxWidth: 180 });
   const rows = (po.items || []).map((it, i) => {
     const rm = (state.rawMaterials || []).find(r => r.id === it.rawMatId);
-    return [i + 1, rm?.name || it.rawMatId, `${it.qty || 0} ${rm?.unit || ''}`.trim(), n2(it.rate), n2(it.amount ?? (it.qty || 0) * (it.rate || 0))];
+    const sch = scheduleOf(po, it).filter(l => l.date);
+    const when = sch.length > 1 ? '\nDelivery: ' + sch.map(l => `${l.qty} on ${l.date}`).join(', ') : '';
+    return [i + 1, (rm?.name || it.rawMatId) + when, `${it.qty || 0} ${rm?.unit || ''}`.trim(), n2(it.rate), n2(it.amount ?? (it.qty || 0) * (it.rate || 0))];
   });
   doc.autoTable({
     startY: y + 40, head: [['#', 'Material', 'Qty', `Rate (${sym})`, `Amount (${sym})`]], body: rows, theme: 'grid',
     headStyles: { fillColor: [37, 99, 235], fontSize: 9 }, styles: { fontSize: 9, cellPadding: 2.5, overflow: 'linebreak' },
-    columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 82 }, 2: { halign: 'right', cellWidth: 30 }, 3: { halign: 'right', cellWidth: 28 }, 4: { halign: 'right', cellWidth: 30 } }
+    columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 81 }, 2: { halign: 'right', cellWidth: 30 }, 3: { halign: 'right', cellWidth: 28 }, 4: { halign: 'right', cellWidth: 30 } }
   });
   let tY = doc.lastAutoTable.finalY + 10;
   doc.setFontSize(12); doc.setFont('helvetica', 'bold');
   doc.text(`Total: ${sym} ${n2(po.totalAmount)}`, 14, tY);
   if (po.terms) { tY += 12; doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.text('Terms:', 14, tY); doc.setFont('helvetica', 'normal'); doc.text(po.terms, 14, tY + 6, { maxWidth: 180 }); }
-  mobileSavePDF(doc, `${po.poNo || 'PurchaseOrder'}.pdf`);
+  mobileSavePDF(doc, `${poLabel(po).replace(/\s+/g, '-') || 'PurchaseOrder'}.pdf`);
 }
 window.exportPurchaseOrderPDF = exportPurchaseOrderPDF;
 
@@ -177,7 +183,7 @@ window.exportPurchaseOrderPDF = exportPurchaseOrderPDF;
 export function poFulfillment(po) {
   const grns = (state.grnRecords || []).filter(g => g.poId === po.id);
   const recvByMat = {};
-  grns.forEach(g => { recvByMat[g.matId] = (recvByMat[g.matId] || 0) + (Number(g.qty) || 0); });
+  grns.forEach(g => { recvByMat[g.matId] = (recvByMat[g.matId] || 0) + Math.max(0, (Number(g.qty) || 0) - (Number(g.rejectedQty) || 0) - (Number(g.returnedGoodQty) || 0)); });
   let orderedTotal = 0, receivedClamped = 0;
   const items = (po.items || []).map(it => {
     const rm = (state.rawMaterials || []).find(r => r.id === it.rawMatId);
@@ -219,35 +225,37 @@ export function renderPurchaseOrders() {
 
   const tbody = document.getElementById('poOrderTableBody');
   if (!tbody) return;
-  tbody.innerHTML = '';
-  if (filtered.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center text-slate-400 font-medium">No purchase orders found.</td></tr>'; return; }
-  filtered.forEach(o => {
+  const cur = getCurrencySymbol(), money = v => cur + (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const cards = filtered.map(o => {
     const v = state.vendors.find(x => x.id === o.vendorId);
-    const f = _fmap.get(o.id);
-    const barColor = f.status === 'Completed' ? '#c2401c' : (f.status === 'Partial' ? '#f59e0b' : '#cbd5e1');
-    const chip = f.status === 'Completed'
-      ? '<span class="bg-green-100 text-green-700 text-[10px] px-2 py-0.5 rounded font-bold">Completed</span>'
-      : (f.status === 'Partial'
-        ? `<span class="bg-amber-100 text-amber-700 text-[10px] px-2 py-0.5 rounded font-bold">Partial ${f.pct}%</span>`
-        : '<span class="bg-slate-100 text-slate-500 text-[10px] px-2 py-0.5 rounded font-bold">Pending</span>');
-    const dCell = `<div class="flex flex-col items-center gap-1">${chip}<div style="width:78px;height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;"><div style="width:${f.pct}%;height:100%;background:${barColor};"></div></div><span class="text-[9px] text-slate-400">recv ${(+f.receivedTotal.toFixed(2))}/${(+f.orderedTotal.toFixed(2))}</span></div>`;
-    const pBadge = o.paymentStatus === 'Paid' ? '<span class="bg-green-100 text-green-700 text-[10px] px-2 py-1 rounded font-bold">Paid</span>' : '<span class="bg-blue-100 text-blue-700 text-[10px] px-2 py-1 rounded font-bold">Unpaid</span>';
-    tbody.innerHTML += `<tr class="hover:bg-slate-50 transition">
-      <td class="px-4 py-3 font-mono font-bold text-blue-700">${o.poNo}</td>
-      <td class="px-4 py-3 font-bold text-slate-700">${v?.name || 'Unknown'}</td>
-      <td class="px-4 py-3 text-slate-500">${o.date}</td>
-      <td class="px-4 py-3 text-right font-bold text-slate-800">${getCurrencySymbol()}${(o.totalAmount || 0).toLocaleString('en-IN')}</td>
-      <td class="px-4 py-3 text-center">${dCell}</td>
-      <td class="px-4 py-3 text-center">${pBadge}</td>
-      <td class="px-4 py-3 text-center whitespace-nowrap">
-        <button onclick="viewPurchaseOrderReport('${o.id}')" class="text-indigo-600 bg-indigo-50 hover:bg-indigo-100 text-[10px] px-2 py-1 rounded font-bold mr-1">📊 Track</button>
-        <button onclick="openPurchaseOrderForm('${o.id}')" class="text-blue-600 bg-blue-50 hover:bg-blue-100 text-[10px] px-2 py-1 rounded font-bold mr-1">Edit</button>
-        <button onclick="exportPurchaseOrderPDF('${o.id}')" class="text-slate-700 bg-slate-100 hover:bg-slate-200 text-[10px] px-2 py-1 rounded font-bold mr-1">PDF</button>
-        <button onclick="deletePurchaseOrder('${o.id}')" class="text-red-500 bg-red-50 hover:bg-red-100 text-[10px] px-2 py-1 rounded font-bold">Del</button>
-      </td>
-    </tr>`;
-  });
+    const f = _fmap.get(o.id), ci = poCardInfo(o);
+    const late = ci.overdue && !['closed', 'cancelled', 'received'].includes(ci.status.key) ? ` · <b class="poc-late-t">⚠ ${ci.overdue} overdue (${ci.daysLate}d)</b>` : '';
+    return txCard({ id: o.id, no: ci.label || 'PO', date: o.date, party: v?.name || 'Unknown supplier',
+      sub: `Delivered ${f.pct}%${o.paymentStatus ? ' · ' + o.paymentStatus : ''}${ci.pendingAmend ? ' · Amendment waiting' : ''}${late}`,
+      extra: `<span class="txl-bar${f.status === 'Completed' ? ' done' : ''}"><i style="width:${Math.max(0, Math.min(100, f.pct))}%"></i></span>`,
+      amount: money(o.totalAmount), badge: ci.status.label,
+      tap: `window._poMenu('${o.id}')`, menu: `window._poMenu('${o.id}')` });
+  }).join('');
+  txMount(tbody, cards, { empty: orders.length ? 'No purchase orders match your filters' : 'No purchase orders yet',
+    summary: `<span>${filtered.length} order${filtered.length === 1 ? '' : 's'} · ${pending} open</span><span>Value <b>${money(filtered.reduce((t, o) => t + (o.totalAmount || 0), 0))}</b></span>${_dueBtn()}` });
 }
+function _dueBtn() {
+  const d = poDueCounts();
+  if (!d.overduePos && !d.dueSoon) return '';
+  return `<button type="button" class="poc-due-btn${d.overduePos ? ' late' : ''}" onclick="window._pcDue()">${d.overduePos ? `⚠ ${d.overduePos} PO${d.overduePos === 1 ? '' : 's'} overdue` : ''}${d.overduePos && d.dueSoon ? ' · ' : ''}${d.dueSoon ? `${d.dueSoon} due this week` : ''}</button>`;
+}
+window._poMenu = function (id) {
+  const o = (state.purchaseOrders || []).find(x => x.id === id); if (!o) return;
+  const draft = o.stage === 'draft', open = !['closed', 'cancelled'].includes(o.stage);
+  window.shellSheet?.(poLabel(o) || 'Purchase order', [
+    { icon: '🧭', title: 'Manage PO', desc: 'Status, delivery schedule, revisions', run: () => window._pcManage?.(id) },
+    { icon: '📊', title: 'Track delivery', desc: 'Ordered vs received, linked GRNs & bills', run: () => window.viewPurchaseOrderReport?.(id) },
+    ...(draft ? [{ icon: '✏️', title: 'Edit', run: () => window.openPurchaseOrderForm?.(id) }]
+      : open && !o.pendingAmendment ? [{ icon: '📝', title: 'Amend PO', desc: `Creates Rev ${(Number(o.revNo) || 0) + 1} with a reason`, run: () => window._pcAmend?.(id) }] : []),
+    { icon: '📄', title: 'PDF', run: () => window.exportPurchaseOrderPDF?.(id) },
+    { icon: '🗑', title: 'Delete', danger: true, run: () => window.deletePurchaseOrder?.(id) },
+  ]);
+};
 
 /** Detail modal: PO items ordered/received/remaining + linked GRNs & bills. */
 export function viewPurchaseOrderReport(id) {
@@ -410,23 +418,27 @@ export function renderPurchaseReturns() {
 
   const tbody = document.getElementById('prTableBody');
   if (!tbody) return;
-  tbody.innerHTML = '';
-  if (returns.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center text-slate-400 font-medium">No purchase returns found.</td></tr>'; return; }
-  returns.forEach(r => {
+  const cur = getCurrencySymbol(), money = v => cur + (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const cards = returns.map(r => {
     const v = state.vendors.find(x => x.id === r.vendorId);
-    tbody.innerHTML += `<tr class="hover:bg-slate-50 transition">
-      <td class="px-4 py-3 font-mono font-bold text-blue-700">${r.returnNo}</td>
-      <td class="px-4 py-3 font-bold text-slate-700">${v?.name || 'Unknown'}</td>
-      <td class="px-4 py-3 text-slate-500">${r.invoiceRef || '-'}</td>
-      <td class="px-4 py-3 text-right font-bold text-slate-800">${getCurrencySymbol()}${(r.amount || 0).toLocaleString('en-IN')}</td>
-      <td class="px-4 py-3 text-center"><span class="bg-green-100 text-green-700 text-[10px] px-2 py-1 rounded font-bold">${r.status}</span></td>
-      <td class="px-4 py-3 text-slate-500">${r.date}</td>
-      <td class="px-4 py-3 text-center"><button onclick="deletePurchaseReturn('${r.id}')" class="text-red-500 bg-red-50 hover:bg-red-100 text-[10px] px-2 py-1 rounded font-bold">Del</button></td>
-    </tr>`;
-  });
+    return txCard({ id: r.id, no: r.returnNo || 'Return', date: r.date, party: v?.name || 'Unknown supplier',
+      sub: [r.invoiceRef ? 'Against ' + r.invoiceRef : '', r.reason].filter(Boolean).join(' · '),
+      amount: money(r.amount), badge: r.status || 'Pending',
+      tap: `window._prMenu('${r.id}')`, menu: `window._prMenu('${r.id}')` });
+  }).join('');
+  txMount(tbody, cards, { empty: 'No purchase returns yet',
+    summary: `<span>${returns.length} return${returns.length === 1 ? '' : 's'}</span><span>Total <b>${money(totalAmt)}</b></span>` });
 }
+window._prMenu = function (id) {
+  const r = (state.purchaseReturns || []).find(x => x.id === id); if (!r) return;
+  window.shellSheet?.(r.returnNo || 'Purchase return', [
+    { icon: '🗑', title: 'Delete', danger: true, run: () => window.deletePurchaseReturn?.(id) },
+  ]);
+};
 
 export function deletePurchaseReturn(id) {
+  const rt = (state.purchaseReturns || []).find(r => r.id === id);
+  if (rt?.rtv && rt.status !== 'Cancelled') { window._rvCancel?.(id); return; }   // return to vendor: reverse its stock + GRN qty
   if (!confirm('Delete this Purchase Return?')) return;
   window.recycleDelete && window.recycleDelete('purchaseReturns', id, 'Purchase Return');
   saveAllData(); renderPurchaseReturns(); showToast('Purchase Return Deleted', 'error');

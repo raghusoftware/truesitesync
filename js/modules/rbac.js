@@ -9,7 +9,8 @@
 
 import { state, saveAllData, loadFromCloud, pushAllToCloud, clearLocalAppData, claimLocalData } from './state.js';
 import { showToast } from './utils.js';
-import { getSupabase } from '../database/supabase.js';
+import { getSupabase, isKeepSignedIn, setKeepSignedIn } from '../database/supabase.js';
+import { loginShellHTML, startLoginIntro, setLoginMode, introMs } from './loginScreen.js?v=1.0.0';
 
 // ── Module definitions for access control ──
 export const ACCESS_MODULES = [
@@ -18,7 +19,7 @@ export const ACCESS_MODULES = [
   { id: 'scheduleBuilderView', label: 'Scheduling', group: 'Project' },
   { id: 'issuesView', label: 'Issues', group: 'Project' },
   { id: 'chatView', label: 'Chat', group: 'Project' },
-  { id: 'pettyCashView', label: 'Petty Cash', group: 'Project' },
+  { id: 'pettyCashView', label: 'Petty Cash', group: 'Finance' },
   { id: 'labourView', label: 'Labour', group: 'Project' },
   { id: 'equipmentView', label: 'Equipment', group: 'Project' },
   { id: 'inventoryView', label: 'Inventory', group: 'Project' },
@@ -35,12 +36,34 @@ export const ACCESS_MODULES = [
   { id: 'proformaInvoiceView', label: 'Proforma Invoices', group: 'Sale' },
   { id: 'deliveryChallanView', label: 'Delivery Challans', group: 'Sale' },
   { id: 'estimatesView', label: 'Estimates', group: 'Sale' },
+  { id: 'crmView', label: 'Leads & Tenders (leads, follow-ups, tenders, quote revisions, contracts)', group: 'Sale' },
+  { id: 'qsView', label: 'Quality & Safety (tests, CAPA, permits, toolbox talks, PPE, JSA, audits)', group: 'Project' },
+  { id: 'complianceView', label: 'Compliance register (licences, policies, certificates expiry)', group: 'Business' },
+  { id: 'ownerView', label: 'Owner Cockpit (all-project health, alerts, approvals, people, targets)', group: 'Business' },
   { id: 'saleReturnView', label: 'Sale Returns', group: 'Sale' },
   { id: 'otherIncomeView', label: 'Other Income', group: 'Sale' },
   { id: 'saleFixedAssetsView', label: 'Sale Fixed Assets', group: 'Sale' },
   { id: 'purchaseBillsView', label: 'Purchase Bills', group: 'Purchase' },
   { id: 'purchaseOrderView', label: 'Purchase Orders', group: 'Purchase' },
+  // Purchasing (procurement.js): raise material requests; RFQs / quotes need Purchase Orders too.
+  { id: 'procurementView', label: 'Material Requests & RFQs', group: 'Purchase' },
+  { id: 'procurementApproveAction', label: 'Approve Purchases', group: 'Purchase' },
+  { id: 'receivingView', label: 'Receiving & Returns (inspection, returns to vendor)', group: 'Purchase' },
+  { id: 'vendorInsightView', label: 'Rates & Suppliers (bill matching, rate history, scores)', group: 'Purchase' },
   { id: 'purchaseReturnView', label: 'Purchase Returns', group: 'Purchase' },
+  { id: 'inspectView', label: 'Inspections & Checklists (quality, safety, hold points)', group: 'Project' },
+  { id: 'inspectApproveAction', label: 'Approve / Reject Inspections', group: 'Project' },
+  { id: 'siteActionsView', label: 'Instructions & Actions (site instructions, minutes, action tracker)', group: 'Project' },
+  { id: 'photosView', label: 'Site Photos & QR (gallery, markup, QR stickers, scan)', group: 'Project' },
+  { id: 'docControlView', label: 'Document Control (drawing register, revisions, RFIs, submittals, transmittals, handover)', group: 'Project' },
+  { id: 'costCtrlView', label: 'Budget & Cost (project budget, cost codes, budget vs actual vs committed, cost to complete)', group: 'Project' },
+  { id: 'budgetApproveAction', label: 'Approve Project Budgets', group: 'Project' },
+  { id: 'variationsView', label: 'Variations & Claims (VO, change orders, extra items, claims, escalation, deposits)', group: 'Project' },
+  { id: 'acctDeskView', label: 'Accounts Desk (projects P&L, payables ageing, bank reconciliation, GSTR-2B match, Tally export)', group: 'Finance' },
+  { id: 'payrollView', label: 'Payroll & HR (payroll runs, payslips, leave, statutory registers)', group: 'Finance' },
+  { id: 'payrollApproveAction', label: 'Approve Payroll & Leave', group: 'Finance' },
+  { id: 'machDeskView', label: 'Maintenance & Fleet (service plans, operators, hire-out, vehicle logbook, cost per hour)', group: 'Project' },
+  { id: 'invDeskView', label: 'Stock Control (reorder, reservations, batches, ageing, valuation, reconciliation, gate passes)', group: 'Project' },
   { id: 'expensesView', label: 'Expenses', group: 'Purchase' },
   { id: 'purchaseAssetsView', label: 'Fixed Assets', group: 'Purchase' },
   { id: 'paymentsHubView', label: 'Payments', group: 'Finance' },
@@ -110,16 +133,16 @@ const DEFAULT_ROLES = {
     'projectDashboard', 'reportsView',
     'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'estimatesView', 'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView',
     'purchaseBillsView', 'purchaseOrderView', 'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView',
-    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView',
+    'partiesLedgerView', 'accountsManagerView', 'accountingView', 'paymentsHubView', 'procurementView', 'receivingView', 'vendorInsightView',
   ]},
   'Project Manager': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'abstractsView', 'billingView', 'estimatesView', 'salesLedgerView', 'reportsView', 'paymentsHubView', 'procurementView', 'procurementApproveAction', 'receivingView', 'vendorInsightView',
   ]},
   'Site Supervisor': { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'pettyCashView', 'labourView', 'equipmentView', 'inventoryView', 'stockTransferAction', 'staffAttendanceAction', 'recipeView', 'assetsView', 'measurementListView', 'reportsView', 'procurementView', 'receivingView',
   ]},
   Engineer: { permissions: [
-    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView',
+    'projectDashboard', 'execEngineView', 'scheduleBuilderView', 'issuesView', 'chatView', 'inventoryView', 'recipeView', 'measurementListView', 'reportsView', 'procurementView', 'receivingView',
   ]},
 };
 
@@ -279,6 +302,129 @@ export function initRBAC() {
     state.rbacFlags.paymentsMoveGrantV1 = true;
     _rolesChanged = true;
   }
+  // One-time: Purchasing (Material Requests & RFQs) — every default site / office role can raise
+  // material requests; Project Managers may also approve purchases. Admins can change it later.
+  if (!state.rbacFlags.procurementGrantV1) {
+    const grant = { 'Project Manager': ['procurementView', 'procurementApproveAction'], 'Site Supervisor': ['procurementView'], Engineer: ['procurementView'], Accountant: ['procurementView'] };
+    Object.entries(grant).forEach(([rn, ids]) => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
+    });
+    state.rbacFlags.procurementGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Receiving & Returns for the roles that already handle purchases or site stores.
+  if (!state.rbacFlags.receivingGrantV1) {
+    ['Project Manager', 'Site Supervisor', 'Engineer', 'Accountant', 'Storekeeper', 'Store Keeper'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('receivingView')) r.permissions.push('receivingView');
+    });
+    state.rbacFlags.receivingGrantV1 = true;
+    _rolesChanged = true;
+  }
+  if (!state.rbacFlags.vendorInsightGrantV1) {
+    ['Project Manager', 'Accountant'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('vendorInsightView')) r.permissions.push('vendorInsightView');
+    });
+    state.rbacFlags.vendorInsightGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Inspections & Checklists for site roles; PMs may also approve inspections.
+  if (!state.rbacFlags.inspectGrantV1) {
+    const grant = { 'Project Manager': ['inspectView', 'inspectApproveAction'], 'Site Supervisor': ['inspectView'], Engineer: ['inspectView'], 'QA/QC Engineer': ['inspectView', 'inspectApproveAction'], 'Safety Officer': ['inspectView'] };
+    Object.entries(grant).forEach(([rn, ids]) => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
+    });
+    state.rbacFlags.inspectGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Instructions & Actions — every site / office role receives and acknowledges instructions.
+  if (!state.rbacFlags.siteActionsGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('siteActionsView')) r.permissions.push('siteActionsView'); });
+    state.rbacFlags.siteActionsGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Site Photos & QR — every role that opens projects can see photos and scan stickers.
+  if (!state.rbacFlags.photosGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('photosView')) r.permissions.push('photosView'); });
+    state.rbacFlags.photosGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Document Control — site and office roles see current drawings and acknowledge revisions.
+  if (!state.rbacFlags.docControlGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('projectDashboard') && !r.permissions.includes('docControlView')) r.permissions.push('docControlView'); });
+    state.rbacFlags.docControlGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Budget & Cost — project managers and accountants see cost control; PMs may approve budgets.
+  if (!state.rbacFlags.costCtrlGrantV1) {
+    const grant = { 'Project Manager': ['costCtrlView', 'budgetApproveAction'], Accountant: ['costCtrlView'] };
+    Object.entries(grant).forEach(([rn, ids]) => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions)) ids.forEach(id => { if (!r.permissions.includes(id)) r.permissions.push(id); });
+    });
+    state.rbacFlags.costCtrlGrantV1 = true;
+    _rolesChanged = true;
+  }
+  if (!state.rbacFlags.variationsGrantV1) {
+    ['Project Manager', 'Accountant', 'Quantity Surveyor', 'Billing Engineer'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('variationsView')) r.permissions.push('variationsView');
+    });
+    state.rbacFlags.variationsGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Accounts Desk for every role that already sees Bank & Cash.
+  if (!state.rbacFlags.acctDeskGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('accountsManagerView') && !r.permissions.includes('acctDeskView')) r.permissions.push('acctDeskView'); });
+    state.rbacFlags.acctDeskGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Payroll & HR — accountants and project managers prepare payroll; approval stays with admins.
+  if (!state.rbacFlags.payrollGrantV1) {
+    ['Accountant', 'Project Manager'].forEach(rn => {
+      const r = state.rbacRoles[rn];
+      if (r && Array.isArray(r.permissions) && !r.permissions.includes('payrollView')) r.permissions.push('payrollView');
+    });
+    state.rbacFlags.payrollGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Maintenance & Fleet for every role that already sees Equipment.
+  if (!state.rbacFlags.machDeskGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('equipmentView') && !r.permissions.includes('machDeskView')) r.permissions.push('machDeskView'); });
+    state.rbacFlags.machDeskGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Stock Control for every role that already sees Inventory.
+  if (!state.rbacFlags.invDeskGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('inventoryView') && !r.permissions.includes('invDeskView')) r.permissions.push('invDeskView'); });
+    state.rbacFlags.invDeskGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Leads & Tenders for every role that already sees Estimates.
+  if (!state.rbacFlags.crmGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('estimatesView') && !r.permissions.includes('crmView')) r.permissions.push('crmView'); });
+    state.rbacFlags.crmGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Quality & Safety for roles with Inspections; Compliance for roles with Payroll & HR or Maintenance.
+  if (!state.rbacFlags.qsGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => {
+      if (!r || !Array.isArray(r.permissions)) return;
+      if (r.permissions.includes('inspectView') && !r.permissions.includes('qsView')) r.permissions.push('qsView');
+      if ((r.permissions.includes('payrollView') || r.permissions.includes('machDeskView')) && !r.permissions.includes('complianceView')) r.permissions.push('complianceView');
+    });
+    state.rbacFlags.qsGrantV1 = true;
+    _rolesChanged = true;
+  }
+  // One-time: Owner Cockpit for roles that already manage accounts (management).
+  if (!state.rbacFlags.ownerGrantV1) {
+    Object.values(state.rbacRoles || {}).forEach(r => { if (r && Array.isArray(r.permissions) && r.permissions.includes('accountsManagerView') && !r.permissions.includes('ownerView')) r.permissions.push('ownerView'); });
+    state.rbacFlags.ownerGrantV1 = true;
+    _rolesChanged = true;
+  }
   // Repair: consolidate duplicate rbacUsers entries for the same email. A
   // teammate who self-signed-up (default-Admin `usr_supa_*` entry) AND was also
   // added by an admin with an explicit role (`usr_<ts>` entry) ended up with two
@@ -416,6 +562,31 @@ export function isLoggedIn() {
 // ═══════════════════════════════════════════════
 
 /** The current user's rbacUsers entry (stable id source for project.teamMembers). */
+/**
+ * Update the signed-in user's own name / mobile (My Profile → inline edit).
+ * Writes the team-list entry (what every screen reads) and, when online, the
+ * login's metadata so the name follows the account to new devices.
+ * @returns {Promise<{ok:boolean, cloud:boolean, error?:string}>}
+ */
+export async function updateMyProfile({ name, phone }) {
+  const u = getCurrentUser();
+  if (!u) return { ok: false, cloud: false, error: 'Not signed in' };
+  name = String(name || '').trim(); phone = String(phone || '').trim();
+  if (!name) return { ok: false, cloud: false, error: 'Name cannot be empty' };
+  const me = getMyRbacUser();
+  if (me) { me.name = name; me.phone = phone; me.updatedAt = new Date().toISOString(); saveAllData(); }
+  let cloud = false;
+  const sb = getSupabase();
+  if (sb && u.supabaseId && navigator.onLine !== false) {
+    const { error } = await sb.auth.updateUser({ data: { display_name: name, name, phone } });
+    if (error && !me) return { ok: false, cloud: false, error: error.message || 'Could not save' };
+    cloud = !error;
+  } else if (!me) return { ok: false, cloud: false, error: 'You are offline — try again when connected' };
+  _cachedUser = null;
+  return { ok: true, cloud };
+}
+window.updateMyProfile = updateMyProfile;
+
 export function getMyRbacUser() {
   const u = getCurrentUser();
   if (!u) return null;
@@ -728,6 +899,8 @@ export function hasAccess(viewId) {
   if (isFullAccessRole(user.role)) return true;
   // Hub launchers are always viewable; the real modules behind each tile stay gated.
   if (['projectsHome','salesHubView','purchaseHubView','financeHubView','systemHubView','calcView'].includes(viewId)) return true;
+  // Staff Attendance: everyone checks themselves in; the team board / approvals are gated inside.
+  if (viewId === 'staffAttView') return true;
   const role = (state.rbacRoles || {})[user.role];
   if (!role) return false;
   return (role.permissions || []).includes(viewId);
@@ -787,7 +960,9 @@ export function showLoginPage() {
     loginEl.style.display = 'flex';
     // Update login form for Supabase auth
     _upgradeLoginForm();
-    setTimeout(() => { const el = document.getElementById('loginEmail'); if (el) el.focus(); }, 100);
+    // Focus after the splash; on touch phones don't pop the keyboard over the screen.
+    const touch = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })();
+    if (!touch) setTimeout(() => { const el = document.getElementById('loginEmail'); if (el) el.focus(); }, introMs() + 100);
   }
 }
 
@@ -796,60 +971,79 @@ function _upgradeLoginForm() {
   if (!loginEl || loginEl.dataset.upgraded) return;
   loginEl.dataset.upgraded = 'true';
 
-  loginEl.innerHTML = `
-    <div style="width:420px;background:#fff;border-radius:24px;padding:44px 40px;box-shadow:0 25px 60px rgba(0,0,0,.4);">
-      <div style="text-align:center;margin-bottom:28px;">
-        <img src="assets/logo.png" alt="True Site Sync" style="display:block;width:84px;height:84px;object-fit:contain;border-radius:16px;margin:0 auto 12px;">
-        <h2 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 4px;">Welcome to True Site Sync</h2>
-        <p style="font-size:13px;color:#64748b;margin:0;" id="loginSubtitle">Sign in to your account</p>
-      </div>
-
-      <div id="loginError" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
-      <div id="loginSuccess" style="display:none;background:#fff3ea;border:1px solid #fdd9be;color:#c2401c;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
-
-      <!-- Email/Password Form -->
-      <div id="signInForm">
-        <div id="signupNameField" style="display:none;margin-bottom:14px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Full Name</label>
-          <input type="text" id="signupName" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Your full name" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-        </div>
-        <div id="signupPhoneField" style="display:none;margin-bottom:14px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Phone Number</label>
-          <div style="display:flex;align-items:stretch;">
-            <span style="display:flex;align-items:center;padding:0 12px;border:2px solid #e2e8f0;border-right:none;border-radius:12px 0 0 12px;background:#f8fafc;font-size:14px;font-weight:700;color:#475569;">+91</span>
-            <input type="tel" id="signupPhone" maxlength="10" inputmode="numeric" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:0 12px 12px 0;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="10-digit mobile" oninput="this.value=this.value.replace(/[^0-9]/g,'')" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-          </div>
-        </div>
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Email</label>
-          <input type="email" id="loginEmail" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="your@email.com" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'" onkeydown="if(event.key==='Enter')window._rbacHandleLogin()">
-        </div>
-        <div style="margin-bottom:22px;">
-          <label style="display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Password</label>
-          <input type="password" id="loginPassword" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;transition:border .15s;" placeholder="Min. 6 characters" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'" onkeydown="if(event.key==='Enter')window._rbacHandleLogin()">
-        </div>
-        <div id="forgotPwRow" style="text-align:right;margin-top:-12px;margin-bottom:16px;">
-          <a href="#" onclick="window._rbacForgotPassword();return false;" style="font-size:11px;color:#3b82f6;font-weight:600;text-decoration:none;">Forgot password?</a>
-        </div>
-        <button id="loginBtn" onclick="window._rbacHandleLogin()" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(59,130,246,.35);transition:opacity .15s;" onmouseover="this.style.opacity='0.92'" onmouseout="this.style.opacity='1'">Sign In</button>
-        <p style="text-align:center;margin-top:18px;font-size:12px;color:#64748b;">
-          <span id="authToggleText">Don't have an account?</span>
-          <a href="#" onclick="window._rbacToggleAuth();return false;" style="color:#3b82f6;font-weight:700;text-decoration:none;margin-left:4px;" id="authToggleLink">Create Account</a>
-        </p>
-      </div>
-
-      <!-- Sync indicator -->
-      <div id="loginSyncStatus" style="display:none;text-align:center;margin-top:14px;">
-        <div style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#3b82f6;font-weight:600;">
-          <svg style="width:14px;height:14px;animation:spin 1s linear infinite;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="30 60"/></svg>
-          <span id="syncStatusText">Syncing your data...</span>
-        </div>
-      </div>
-    </div>
-    <style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
-  `;
+  // New animated screen (loginScreen.js) — same ids, same handlers.
+  loginEl.innerHTML = loginShellHTML({ keep: isKeepSignedIn(), eye: _pwEyeBtn('loginPwToggle') });
+  startLoginIntro();
   _applyInviteContext();
 }
+
+
+/**
+ * Submit handler for the login <form>. Keeps native "Save password?" / autofill
+ * (real form + submit button) while routing through the existing handleLogin()
+ * — no validation, error or loading logic changes. Always returns false so the
+ * page never navigates, even if handleLogin throws synchronously.
+ */
+function _rbacSubmitLogin(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  try { if (typeof window._rbacHandleLogin === 'function') window._rbacHandleLogin(); }
+  catch (err) { console.error('[auth] login submit', err); }
+  return false;
+}
+window._rbacSubmitLogin = _rbacSubmitLogin;
+
+/** Reusable Show/Hide eye toggle button markup. Placed as the last child of a
+ *  position:relative wrapper whose first <input> is the password field. Used by
+ *  the login form and the reset-password forms so behaviour is identical. */
+function _pwEyeBtn(id) {
+  const idAttr = id ? ` id="${id}"` : '';
+  return `<button type="button"${idAttr} onclick="window._rbacTogglePw(this)" aria-label="Show password" aria-pressed="false" title="Show password" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:8px;color:#64748b;cursor:pointer;padding:0;" onmouseover="this.style.color='#3b82f6'" onmouseout="this.style.color='#64748b'" onfocus="this.style.outline='2px solid #3b82f6';this.style.outlineOffset='1px'" onblur="this.style.outline='none'"><span data-pw-eye aria-hidden="true" style="display:flex;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span><span data-pw-eyeoff aria-hidden="true" style="display:none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg></span></button>`;
+}
+window._pwEyeBtn = _pwEyeBtn;
+
+/** Persist the "Keep me signed in" preference (non-sensitive boolean). Chosen
+ *  before sign-in, it routes the Supabase token to localStorage (keep) vs
+ *  sessionStorage (clear on browser close) — see database/supabase.js. */
+function _rbacSetKeepSignedIn(checked) { setKeepSignedIn(!!checked); }
+window._rbacSetKeepSignedIn = _rbacSetKeepSignedIn;
+
+/** Show/Hide password eye toggle. Reusable across the login, signup and reset
+ *  password fields: finds the <input> inside the button's relative wrapper.
+ *  Flips type between password/text, swaps Eye↔Eye-Off, updates ARIA, keeps the
+ *  caret & focus. type="button" means it never submits the form. */
+function _rbacTogglePw(btn) {
+  if (!btn) return;
+  const inp = btn.parentElement && btn.parentElement.querySelector('input');
+  if (!inp) return;
+  const reveal = inp.type === 'password';
+  inp.type = reveal ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+  btn.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+  btn.setAttribute('title', reveal ? 'Hide password' : 'Show password');
+  const eye = btn.querySelector('[data-pw-eye]'), off = btn.querySelector('[data-pw-eyeoff]');
+  if (eye) eye.style.display = reveal ? 'none' : 'flex';
+  if (off) off.style.display = reveal ? 'flex' : 'none';
+  const pos = inp.value.length;
+  inp.focus();
+  try { inp.setSelectionRange(pos, pos); } catch {}
+}
+window._rbacTogglePw = _rbacTogglePw;
+
+/** Force the login password back to masked state (on successful login) so it is
+ *  never left revealed if the user signs out and returns to this cached form. */
+function _rbacResetPwReveal() {
+  const inp = document.getElementById('loginPassword');
+  if (inp) inp.type = 'password';
+  const btn = document.getElementById('loginPwToggle');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.setAttribute('aria-label', 'Show password');
+  btn.setAttribute('title', 'Show password');
+  const eye = btn.querySelector('[data-pw-eye]'), off = btn.querySelector('[data-pw-eyeoff]');
+  if (eye) eye.style.display = 'flex';
+  if (off) off.style.display = 'none';
+}
+window._rbacResetPwReveal = _rbacResetPwReveal;
 
 /**
  * If the page was opened from a shared invite link
@@ -909,6 +1103,7 @@ export function toggleAuthMode() {
     if (toggleText) toggleText.textContent = "Don't have an account?";
     if (toggleLink) toggleLink.textContent = 'Create Account';
   }
+  setLoginMode(_isSignupMode);   // new screen: header title, waves, button wording
 }
 
 function _showConfirmationScreen(email) {
@@ -1026,8 +1221,8 @@ export function showPasswordResetCodeScreen(prefillEmail) {
       <button id="prSendBtn" onclick="window._rbacSendResetCode()" style="width:100%;padding:13px;background:linear-gradient(135deg,#d6402c,#ef8420);color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:18px;">Send Reset Code</button>
       <div style="border-top:1px solid #f1f5f9;padding-top:16px;">
         <input id="prCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code from email" style="${inp}text-align:center;letter-spacing:4px;font-size:18px;font-weight:700;">
-        <input id="prPass" type="password" placeholder="New password (min 6)" style="${inp}">
-        <input id="prPass2" type="password" placeholder="Confirm new password" style="${inp}margin-bottom:18px;" onkeydown="if(event.key==='Enter')window._rbacResetWithCode()">
+        <div style="position:relative;"><input id="prPass" type="password" autocomplete="new-password" placeholder="New password (min 6)" style="${inp}padding-right:46px;">${_pwEyeBtn()}</div>
+        <div style="position:relative;"><input id="prPass2" type="password" autocomplete="new-password" placeholder="Confirm new password" style="${inp}margin-bottom:18px;padding-right:46px;" onkeydown="if(event.key==='Enter')window._rbacResetWithCode()">${_pwEyeBtn()}</div>
         <button id="prBtn" onclick="window._rbacResetWithCode()" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;">Update Password</button>
       </div>
       <p style="text-align:center;margin:16px 0 0;"><a href="#" onclick="window._rbacShowLogin&&window._rbacShowLogin();return false;" style="font-size:12px;color:#64748b;font-weight:600;text-decoration:none;">Back to sign in</a></p>
@@ -1107,8 +1302,8 @@ export function showPasswordResetScreen() {
       <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 6px;text-align:center;">Set a New Password</h2>
       <p style="font-size:13px;color:#64748b;margin:0 0 22px;text-align:center;">Enter a new password for your account.</p>
       <div id="prError" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:16px;text-align:center;"></div>
-      <input id="prPass" type="password" placeholder="New password (min 6)" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:12px;">
-      <input id="prPass2" type="password" placeholder="Confirm new password" style="width:100%;padding:12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:18px;" onkeydown="if(event.key==='Enter')window._rbacSubmitNewPassword()">
+      <div style="position:relative;"><input id="prPass" type="password" autocomplete="new-password" placeholder="New password (min 6)" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:12px;">${_pwEyeBtn()}</div>
+      <div style="position:relative;"><input id="prPass2" type="password" autocomplete="new-password" placeholder="Confirm new password" style="width:100%;padding:12px 46px 12px 14px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;outline:none;box-sizing:border-box;margin-bottom:18px;" onkeydown="if(event.key==='Enter')window._rbacSubmitNewPassword()">${_pwEyeBtn()}</div>
       <button id="prBtn" onclick="window._rbacSubmitNewPassword()" style="width:100%;padding:14px;background:linear-gradient(135deg,#F0542B,#DD3B1B);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;">Update Password</button>
     </div>`;
 }
@@ -1224,6 +1419,7 @@ export async function handleLogin() {
         syncText.textContent = 'Joined your team — loading company data...';
       }
 
+      _rbacResetPwReveal();
       if (typeof window._bootApp === 'function') window._bootApp();
       showToast(`Welcome, ${result.user.name}! Your account is ready.`, 'success');
     } else {
@@ -1248,6 +1444,7 @@ export async function handleLogin() {
         if (syncText) syncText.textContent = 'Data loaded from cloud!';
       }
 
+      _rbacResetPwReveal();
       if (typeof window._bootApp === 'function') window._bootApp();
       showToast(`Welcome back, ${result.user.name}!`, 'success');
     }
@@ -1255,7 +1452,7 @@ export async function handleLogin() {
     console.error('[auth]', e);
     if (errEl) { errEl.textContent = 'Connection error. Please try again.'; errEl.style.display = 'block'; }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = _isSignupMode ? 'Create Account' : 'Sign In'; btn.style.opacity = '1'; }
+    if (btn) { btn.disabled = false; btn.textContent = _isSignupMode ? 'Create account' : 'Log in'; btn.style.opacity = '1'; }
   }
 }
 
@@ -1272,6 +1469,28 @@ function _updateUserBadge() {
 //  USER & ROLE MANAGEMENT (Master Data)
 // ═══════════════════════════════════════════════
 
+// ── Shared directory / matrix primitives (avatar, escape, iOS switch, kebab) ──
+function _tsInitials(name) {
+  const p = String(name || '').trim().split(/\s+/);
+  return (((p[0] || '')[0] || '') + ((p[1] || '')[0] || (p[0] || '')[1] || '')).toUpperCase() || '?';
+}
+function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+/** iOS-style toggle markup. */
+function _sw(checked, disabled, onchange) {
+  return `<label class="tsw"><input type="checkbox" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="${onchange}"><span class="tsw-track"><span class="tsw-thumb"></span></span></label>`;
+}
+// Kebab (⋮) action menus — one open at a time, closes on outside click.
+function _tsKebabDoc(e) { if (!e.target.closest('.tsd-menu') && !e.target.closest('.tsd-kebab')) window._tsKebabClose(); }
+window._tsKebab = function (btn) {
+  const menu = btn.nextElementSibling; const open = menu.classList.contains('open');
+  document.querySelectorAll('.tsd-menu.open').forEach(m => m.classList.remove('open'));
+  if (!open) { menu.classList.add('open'); setTimeout(() => document.addEventListener('mousedown', _tsKebabDoc, true), 0); }
+};
+window._tsKebabClose = function () {
+  document.querySelectorAll('.tsd-menu.open').forEach(m => m.classList.remove('open'));
+  document.removeEventListener('mousedown', _tsKebabDoc, true);
+};
+
 export function renderUsersRolesPanel() {
   const container = document.getElementById('usersRolesContent');
   if (!container) return;
@@ -1280,88 +1499,72 @@ export function renderUsersRolesPanel() {
   const roles = state.rbacRoles || {};
   const currentUser = getCurrentUser();
 
-  container.innerHTML = `
-    <!-- Users Section -->
-    <div class="bg-white rounded-xl shadow-sm border p-6 mb-6">
-      <div class="flex justify-between items-center mb-4">
-        <h3 class="font-bold text-lg text-slate-800">Users</h3>
-        <button onclick="window._rbacOpenUserForm()" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold text-xs hover:bg-blue-700 transition">+ Add User</button>
+  const _allMods = getAccessModules(); const _total = _allMods.length; const _allIds = new Set(_allMods.map(m => m.id));
+  const _rolesAcc = Object.keys(roles).filter(r => r !== 'Admin').map(roleName => {
+    const role = roles[roleName];
+    const viewN = (role.permissions || []).filter(p => _allIds.has(p)).length;
+    const sid = roleName.replace(/[^a-zA-Z0-9]/g, '_');
+    const summary = viewN === 0 ? 'No access' : (viewN === _total ? 'Full access' : `${viewN} of ${_total} modules`);
+    return `<div class="border border-slate-200 rounded-xl overflow-hidden">
+      <div class="rbac-role-tab" style="border-radius:0;" onclick="this.parentElement.querySelector('.rbac-body').classList.toggle('hidden');this.querySelector('.role-chev').classList.toggle('rotate-90')">
+        <span class="role-chev text-slate-300 text-[11px] transition-transform">&#9654;</span>
+        <span class="tsd-avatar sm">${roleName.slice(0, 2).toUpperCase()}</span>
+        <div style="flex:1;min-width:0;">
+          <div class="font-bold text-sm text-slate-800 truncate">${_esc(roleName)}</div>
+          <div id="chipSum_${sid}" class="text-[11px] font-semibold text-slate-400 mt-0.5">${summary}</div>
+        </div>
       </div>
-      <div class="overflow-x-auto border rounded-lg">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50">
-            <tr class="text-left text-[10px] font-bold text-slate-500 uppercase">
-              <th class="p-3">Name</th>
-              <th class="p-3">Email / Username</th>
-              <th class="p-3">Role</th>
-              <th class="p-3">Auth</th>
-              <th class="p-3">Status</th>
-              <th class="p-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${users.map(u => `<tr class="hover:bg-slate-50">
-              <td class="p-3 font-bold text-slate-700">${u.name}</td>
-              <td class="p-3 text-slate-500">${u.email || u.username}</td>
-              <td class="p-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${u.role === 'Admin' ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-blue-50 text-blue-600 border border-blue-200'}">${u.role}</span></td>
-              <td class="p-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${u.supabaseId ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}">${u.supabaseId ? 'Cloud' : 'Local'}</span></td>
-              <td class="p-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${u.active ? 'bg-green-50 text-green-600' : 'bg-slate-100 text-slate-400'}">${u.active ? 'Active' : 'Inactive'}</span></td>
-              <td class="p-3 text-right">
-                <button onclick="window._rbacOpenUserForm('${u.id}')" class="text-[10px] text-blue-500 font-bold hover:bg-blue-50 px-2 py-1 rounded transition">Edit</button>
-                ${u.id !== (currentUser ? currentUser.id : null) && u.id !== 'usr_admin' ? `<button onclick="window._rbacDeleteUser('${u.id}')" class="text-[10px] text-red-400 font-bold hover:bg-red-50 px-2 py-1 rounded transition">Delete</button>` : ''}
-              </td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
+      <div class="rbac-body hidden" id="matrix_${sid}">${_renderPermissionMatrix(roleName, role)}</div>
+    </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <!-- Team directory -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+      <div class="flex justify-between items-center px-5 py-4">
+        <div>
+          <h3 class="font-extrabold text-lg text-slate-800">Team Members</h3>
+          <p class="text-[11px] text-slate-400 font-medium">${users.length} ${users.length === 1 ? 'person' : 'people'} with access</p>
+        </div>
+        <button onclick="window._rbacOpenUserForm()" class="px-3.5 py-2 rounded-xl font-bold text-xs text-white shadow-sm" style="background:var(--brand,#DD3B1B);">+ Add User</button>
+      </div>
+      <div class="tsd-list border-t border-slate-100">
+        ${users.map(u => { const canDel = u.id !== (currentUser ? currentUser.id : null) && u.id !== 'usr_admin'; const isAdmin = u.role === 'Admin'; return `
+          <div class="tsd-urow">
+            <div class="tsd-avatar">${_tsInitials(u.name)}</div>
+            <div style="flex:1 1 150px;min-width:0;">
+              <div class="tsd-uname">${_esc(u.name)}</div>
+              <div class="tsd-umail">${_esc(u.email || u.username || '')}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <span class="tsd-badge ${isAdmin ? 'admin' : 'role'}">${_esc(u.role)}</span>
+              <span class="tsd-badge ${u.supabaseId ? 'cloud' : 'local'}">${u.supabaseId ? 'Cloud' : 'Local'}</span>
+              <span class="tsd-badge ${u.active ? 'ok' : 'off'}"><span class="dot"></span>${u.active ? 'Active' : 'Inactive'}</span>
+            </div>
+            <div style="position:relative;">
+              <button class="tsd-kebab" onclick="_tsKebab(this)" aria-label="Actions">&#8942;</button>
+              <div class="tsd-menu">
+                <button class="tsd-menu-item" onclick="_tsKebabClose();window._rbacOpenUserForm('${u.id}')">&#9998; Edit</button>
+                ${canDel ? `<button class="tsd-menu-item danger" onclick="_tsKebabClose();window._rbacDeleteUser('${u.id}')">&#128465; Delete</button>` : ''}
+              </div>
+            </div>
+          </div>`; }).join('') || `<div class="p-6 text-center text-slate-400 text-sm">No team members yet.</div>`}
       </div>
     </div>
 
-    <!-- Role Permissions Section -->
-    <div class="bg-white rounded-xl shadow-sm border p-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h3 class="font-bold text-lg text-slate-800">Role &amp; Access Control</h3>
+    <!-- Role & Access Control -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="font-extrabold text-lg text-slate-800">Role &amp; Access Control</h3>
+          <p class="text-[11px] text-slate-400 font-medium">Exact <b>View</b> / <b>Create</b> / <b>Edit</b> / <b>Delete</b> per module. Admin always has full access.</p>
+        </div>
         <div class="flex items-center gap-3">
-          <div class="flex items-center gap-3 text-[11px] font-bold">
-            <span class="flex items-center gap-1.5 text-blue-600"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500"></span>View</span>
-            <span class="flex items-center gap-1.5 text-amber-600"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Edit</span>
-            <span class="flex items-center gap-1.5 text-rose-600"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Delete</span>
-          </div>
-          <span id="rbacDirtyNote" style="display:none;" class="text-[11px] font-bold text-amber-600">● Unsaved changes</span>
-          <button id="rbacSaveBtn" onclick="window._rbacSavePermissions()" disabled class="px-3.5 py-1.5 rounded-lg font-bold text-xs text-white bg-emerald-600 transition" style="opacity:.55;cursor:default;">✓ Saved</button>
+          <span id="rbacDirtyNote" style="display:none;color:var(--brand,#DD3B1B);" class="text-[11px] font-bold">&#9679; Unsaved changes</span>
+          <button id="rbacSaveBtn" onclick="window._rbacSavePermissions()" disabled class="px-4 py-2 rounded-xl font-bold text-xs text-white" style="background:var(--brand,#DD3B1B);opacity:.5;cursor:default;">&#10003; Saved</button>
         </div>
       </div>
-      <p class="text-xs text-slate-400 mb-4">Set exactly what each role can <b>view</b>, <b>edit</b> and <b>delete</b> per module. Edit &amp; Delete require View. Changes apply when you press <b>Save</b>. <b>Admin</b> always has full access and can't be limited.</p>
-      <div class="space-y-3">
-        ${(() => { const _allMods = getAccessModules(); const _allIds = new Set(_allMods.map(m => m.id)); const total = _allMods.length; return Object.keys(roles).filter(r => r !== 'Admin').map(roleName => {
-          const role = roles[roleName];
-          const perms = (role.permissions || []).filter(p => _allIds.has(p));
-          const caps = role.caps || {};
-          const viewN = perms.length;
-          const editN = perms.filter(id => (caps[id]?.edit) !== false).length;
-          const delN = perms.filter(id => (caps[id]?.delete) !== false).length;
-          const sid = roleName.replace(/[^a-zA-Z0-9]/g, '_');
-          return `<div class="border border-slate-200 rounded-xl overflow-hidden">
-            <div class="flex items-center justify-between p-3.5 bg-gradient-to-r from-slate-50 to-white cursor-pointer select-none" onclick="this.nextElementSibling.classList.toggle('hidden');this.querySelector('.role-chev').classList.toggle('rotate-90')">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="role-chev text-slate-400 text-[10px] transition-transform">&#9654;</span>
-                <span class="w-8 h-8 rounded-lg bg-slate-800 text-white flex items-center justify-center text-xs font-extrabold flex-shrink-0">${roleName.slice(0,2).toUpperCase()}</span>
-                <div class="min-w-0"><div class="font-bold text-sm text-slate-800 truncate">${roleName}</div>
-                <div class="flex items-center gap-2 mt-0.5">
-                  <span id="chipV_${sid}" class="text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">${viewN} view</span>
-                  <span id="chipE_${sid}" class="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">${editN} edit</span>
-                  <span id="chipD_${sid}" class="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">${delN} delete</span>
-                </div></div>
-              </div>
-              <div class="flex items-center gap-2 flex-shrink-0">
-                <div class="w-24 h-1.5 bg-slate-200 rounded-full overflow-hidden hidden sm:block"><div id="prog_${sid}" class="h-full bg-blue-500 rounded-full" style="width:${total?Math.round((viewN/total)*100):0}%"></div></div>
-              </div>
-            </div>
-            <div class="hidden">
-              <div id="matrix_${sid}">${_renderPermissionMatrix(roleName, role)}</div>
-            </div>
-          </div>`;
-        }).join(''); })()}
-      </div>
+      <div class="p-4 space-y-2.5">${_rolesAcc}</div>
     </div>
   `;
 }
@@ -1375,42 +1578,39 @@ function _renderPermissionMatrix(roleName, role) {
   getAccessModules().forEach(m => { (groups[m.group] = groups[m.group] || []).push(m); });
   const allIds = getAccessModules().map(m => m.id);
   const rn = roleName.replace(/'/g, "\\'");
-  const colAllView = allIds.every(id => perms.has(id));
-  const colAllEdit = allIds.length && allIds.every(id => perms.has(id) && caps[id]?.edit !== false);
-  const colAllDel = allIds.length && allIds.every(id => perms.has(id) && caps[id]?.delete !== false);
-  const cbx = (checked, disabled, on, accent) => `<input type="checkbox" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="${on}" style="width:16px;height:16px;accent-color:${accent};cursor:${disabled ? 'not-allowed' : 'pointer'};${disabled ? 'opacity:.35;' : ''}">`;
-  const th = 'padding:8px 10px;text-align:center;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;';
+  const colAll = fn => allIds.length && allIds.every(fn);
+  const cView = colAll(id => perms.has(id));
+  const cCreate = colAll(id => perms.has(id) && caps[id]?.create !== false);
+  const cEdit = colAll(id => perms.has(id) && caps[id]?.edit !== false);
+  const cDel = colAll(id => perms.has(id) && caps[id]?.delete !== false);
   let body = '';
   Object.entries(groups).forEach(([group, modules]) => {
     const gAll = modules.every(m => perms.has(m.id));
     const gEsc = group.replace(/'/g, "\\'");
-    body += `<tr style="background:#f8fafc;">
-      <td style="padding:7px 12px;font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.05em;">${group}</td>
-      <td style="text-align:center;">${cbx(gAll, false, `window._rbacToggleGroup('${rn}','${gEsc}',this.checked)`, '#2563eb')}</td>
-      <td colspan="2"></td>
-    </tr>`;
+    body += `<div class="rbac-grp-head"><span>${_esc(group)}</span>${_sw(gAll, false, `window._rbacToggleGroup('${rn}','${gEsc}',this.checked)`)}</div>`;
     modules.forEach(m => {
       const v = perms.has(m.id);
+      const cr = v && caps[m.id]?.create !== false;
       const e = v && caps[m.id]?.edit !== false;
       const d = v && caps[m.id]?.delete !== false;
-      body += `<tr style="border-top:1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
-        <td style="padding:8px 12px;font-size:13px;color:#334155;font-weight:600;">${m.label}</td>
-        <td style="text-align:center;">${cbx(v, false, `window._rbacTogglePerm('${rn}','${m.id}',this.checked)`, '#2563eb')}</td>
-        <td style="text-align:center;">${cbx(e, !v, `window._rbacToggleCap('${rn}','${m.id}','edit',this.checked)`, '#f59e0b')}</td>
-        <td style="text-align:center;">${cbx(d, !v, `window._rbacToggleCap('${rn}','${m.id}','delete',this.checked)`, '#e11d48')}</td>
-      </tr>`;
+      body += `<div class="rbac-mrow">
+        <span class="mlabel">${_esc(m.label)}</span>
+        <span class="rbac-cell">${_sw(v, false, `window._rbacTogglePerm('${rn}','${m.id}',this.checked)`)}</span>
+        <span class="rbac-cell">${_sw(cr, !v, `window._rbacToggleCap('${rn}','${m.id}','create',this.checked)`)}</span>
+        <span class="rbac-cell">${_sw(e, !v, `window._rbacToggleCap('${rn}','${m.id}','edit',this.checked)`)}</span>
+        <span class="rbac-cell">${_sw(d, !v, `window._rbacToggleCap('${rn}','${m.id}','delete',this.checked)`)}</span>
+      </div>`;
     });
   });
-  return `<div style="overflow-x:auto;">
-    <table style="width:100%;border-collapse:collapse;min-width:420px;">
-      <thead><tr style="background:#0f172a;color:#fff;position:sticky;top:0;">
-        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;">Module</th>
-        <th style="${th}"><div style="display:flex;flex-direction:column;align-items:center;gap:3px;"><span style="color:#93c5fd;">View</span>${cbx(colAllView, false, `window._rbacToggleColumn('${rn}','view',this.checked)`, '#2563eb')}</div></th>
-        <th style="${th}"><div style="display:flex;flex-direction:column;align-items:center;gap:3px;"><span style="color:#fcd34d;">Edit</span>${cbx(colAllEdit, false, `window._rbacToggleColumn('${rn}','edit',this.checked)`, '#f59e0b')}</div></th>
-        <th style="${th}"><div style="display:flex;flex-direction:column;align-items:center;gap:3px;"><span style="color:#fda4af;">Delete</span>${cbx(colAllDel, false, `window._rbacToggleColumn('${rn}','delete',this.checked)`, '#e11d48')}</div></th>
-      </tr></thead>
-      <tbody>${body}</tbody>
-    </table>
+  const colNames = ['View', 'Create', 'Edit', 'Delete'];
+  const colKeys = ['view', 'create', 'edit', 'delete'];
+  const colState = [cView, cCreate, cEdit, cDel];
+  return `<div style="max-height:440px;overflow-y:auto;">
+    <div class="rbac-mhead">
+      <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide" style="align-self:center;">Module</span>
+      ${colKeys.map((k, i) => `<div class="ch"><div>${colNames[i]}</div><div style="margin-top:5px;display:flex;justify-content:center;">${_sw(colState[i], false, `window._rbacToggleColumn('${rn}','${k}',this.checked)`)}</div></div>`).join('')}
+    </div>
+    ${body}
   </div>`;
 }
 
@@ -1452,6 +1652,20 @@ export function openUserForm(userId) {
               </select>
             </div>
             <div class="ef-field ef-field-full">
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;cursor:pointer;">
+                <input type="checkbox" id="rbacUserPettyAll" ${existing && existing.can_view_others_petty_cash ? 'checked' : ''} style="accent-color:#2563eb;width:16px;height:16px;margin-top:2px;">
+                <span><b style="font-size:13px;color:#0f172a;">View Others' Petty Cash</b>
+                  <span style="display:block;font-size:11.5px;color:#64748b;">Off: this user sees only their own petty cash (entries, balances, totals, reports and exports). Owners and admins always see every wallet; supervisors see the people on their sites.</span></span>
+              </label>
+            </div>
+            <div class="ef-field ef-field-full">
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;cursor:pointer;">
+                <input type="checkbox" id="rbacUserTeamAtt" ${existing && existing.can_view_team_attendance ? 'checked' : ''} style="accent-color:#2563eb;width:16px;height:16px;margin-top:2px;">
+                <span><b style="font-size:13px;color:#0f172a;">View &amp; Approve Team Staff Attendance</b>
+                  <span style="display:block;font-size:11.5px;color:#64748b;">Off: this user sees only their own check-ins. Owners and admins always see the whole team; supervisors see and approve the staff on their sites.</span></span>
+              </label>
+            </div>
+            <div class="ef-field ef-field-full">
               <label class="ef-label">Projects this user can access</label>
               <p style="font-size:11px;color:#94a3b8;margin:-2px 0 6px;">Non-admin users see only the projects checked here. Admins always see every project.</p>
               <div id="rbacUserProjects" style="max-height:160px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
@@ -1484,6 +1698,8 @@ export function saveUser(userId) {
   let username = document.getElementById('rbacUserUsername')?.value?.trim() || '';
   const role = document.getElementById('rbacUserRole')?.value;
   const active = document.getElementById('rbacUserActive')?.value === '1';
+  const pettyAll = !!document.getElementById('rbacUserPettyAll')?.checked;   // "Can view others' petty cash"
+  const teamAtt = !!document.getElementById('rbacUserTeamAtt')?.checked;     // "View & approve team staff attendance"
 
   if (!name || !username) { showToast('Name and email/username are required', 'error'); return; }
 
@@ -1514,13 +1730,15 @@ export function saveUser(userId) {
       state.rbacUsers[idx].email = username;
       state.rbacUsers[idx].role = role;
       state.rbacUsers[idx].active = active;
+      state.rbacUsers[idx].can_view_others_petty_cash = pettyAll;
+      state.rbacUsers[idx].can_view_team_attendance = teamAtt;
     }
   } else {
     isNew = true;
     savedId = 'usr_' + Date.now();
     state.rbacUsers.push({
       id: savedId,
-      name, username, email: username, role, active,
+      name, username, email: username, role, active, can_view_others_petty_cash: pettyAll, can_view_team_attendance: teamAtt,
       createdAt: new Date().toISOString(),
     });
   }
@@ -1602,14 +1820,10 @@ function _rbacRerenderRole(roleName) {
   const mx = document.getElementById('matrix_' + sid);
   if (mx) mx.innerHTML = _renderPermissionMatrix(roleName, role);
   const allIds = new Set(getAccessModules().map(m => m.id));
-  const perms = (role.permissions || []).filter(p => allIds.has(p));
-  const caps = role.caps || {};
-  const viewN = perms.length;
-  const editN = perms.filter(id => caps[id]?.edit !== false).length;
-  const delN = perms.filter(id => caps[id]?.delete !== false).length;
-  const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-  set('chipV_' + sid, viewN + ' view'); set('chipE_' + sid, editN + ' edit'); set('chipD_' + sid, delN + ' delete');
-  const pr = document.getElementById('prog_' + sid); if (pr) pr.style.width = (allIds.size ? Math.round(viewN / allIds.size * 100) : 0) + '%';
+  const viewN = (role.permissions || []).filter(p => allIds.has(p)).length;
+  const total = allIds.size;
+  const summary = viewN === 0 ? 'No access' : (viewN === total ? 'Full access' : `${viewN} of ${total} modules`);
+  const el = document.getElementById('chipSum_' + sid); if (el) el.textContent = summary;
 }
 window._rbacSavePermissions = function () {
   saveAllData();

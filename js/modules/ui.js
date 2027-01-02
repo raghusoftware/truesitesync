@@ -15,6 +15,11 @@ import './grnPicker.js';
 import { closeFullScreenForm, _openFullScreenForm, _populateVendorSelect, _populateAccountSelect, _populateClientSelect, _addGenericFormRow, _calcGenericFormTotal } from './formHelpers.js';
 import { calcQty, calcEstimateRow, calcEstimateTotal, calculateLiveBill, buildClientLedger, renderAccounts, renderReports, renderVendorLedger, renderMasterClientList, renderMasterVendorList } from './finance.js';
 import { renderAssetsView, renderEquipmentView } from './fleet.js';
+import { nextDocNo } from './docNumbering.js?v=1.0.0';
+import { rulesBlockHTML, readRules } from './billingRulesUI.js?v=1.0.1';
+import { rulesFor } from './billingRules.js?v=1.0.0';
+import { filterWorkers } from './workerProfileCalc.js?v=1.0.0';
+import './workerProfile.js?v=1.0.0';
 
 // ══════════════════════════════════════════
 // PROJECT MANAGEMENT
@@ -23,7 +28,7 @@ import { renderAssetsView, renderEquipmentView } from './fleet.js';
 const MODULE_CARDS = [
   { id: 'execEngineView', icon: '&#128203;', iconName: 'planning', label: 'Planning', desc: 'Activities, quantities, resources, durations & cost', color: '#7c3aed', stateKey: 'execActivities' },
   { id: 'scheduleBuilderView', icon: '&#128197;', iconName: 'calendar', label: 'Scheduling', desc: 'Sequence planned activities on a timeline', color: '#0ea5e9', stateKey: 'scheduleLocations' },
-  { id: 'issuesView', icon: '&#128681;', iconName: 'flag', label: 'Issues', desc: 'Snags, RFIs & site issues', color: '#ef4444', stateKey: 'issues' },
+  { id: 'issuesView', icon: '&#128681;', iconName: 'flag', label: 'Delays & Changes', desc: 'Delays, changes, site issues & meetings', color: '#ef4444', stateKey: 'issues' },
   { id: 'chatView', icon: '&#128172;', iconName: 'chat', label: 'Chat', desc: 'Site messaging, media & voice', color: '#2563eb', stateKey: 'chat' },
   { id: 'executionView', icon: '&#127959;', iconName: 'execution', label: 'Execution', desc: 'DPR, pours, milestones, QA/safety', color: '#f97316', stateKey: 'dailyProgress' },
   { id: 'labourView', icon: '&#128119;', iconName: 'labour', label: 'Labour', desc: 'Attendance, wages & muster', color: '#f59e0b', stateKey: 'labourMaster' },
@@ -760,6 +765,17 @@ export function _projFormClientChanged() {
   const sel = document.getElementById('projFormClientSelect');
   const idEl = document.getElementById('projFormClientId');
   if (sel && idEl) idEl.value = sel.value || '';
+  _renderProjRules();
+}
+/** Project's Billing & compliance rules — blank fields inherit the selected client's rules. */
+let _projRulesVals = null;   // the project's own values while the form is open
+function _renderProjRules() {
+  const slot = document.getElementById('projRulesSlot'); if (!slot) return;
+  if (slot.firstElementChild && _projRulesVals) _projRulesVals = { ..._projRulesVals, ...(() => { const r = readRules('projForm'); return { terms: r.paymentTermsDays, tds: r.defaultTdsRate, ret: r.defaultRetentionRate }; })() };
+  const c = (state.clients || []).find(x => x.id === document.getElementById('projFormClientSelect')?.value) || null;
+  const v = _projRulesVals || {};
+  slot.innerHTML = rulesBlockHTML('projForm', { terms: v.terms ?? '', tds: v.tds ?? '', ret: v.ret ?? '',
+    inherit: c ? { from: c.name || 'Client', terms: c.paymentTermsDays, tds: c.defaultTdsRate, ret: c.defaultRetentionRate } : { from: 'Client' } });
 }
 
 export function openProjectForm(editId, presetClientId) {
@@ -792,6 +808,8 @@ export function openProjectForm(editId, presetClientId) {
     setVal('projFormClientGst', p.clientGst);
     setVal('projFormClientPan', p.clientPan);
     setVal('projFormClientAddr', p.clientAddress);
+    _projRulesVals = { terms: p.paymentTermsDays ?? '', tds: p.defaultTdsRate ?? '', ret: p.defaultRetentionRate ?? '' };
+    document.getElementById('projRulesSlot')?.replaceChildren();
     _populateProjFormClients(p.clientId);
     _populateProjFormTeam(p.teamMembers || []);
     // BOQ — multiple groups (WO/PO details stored per group)
@@ -837,6 +855,8 @@ export function openProjectForm(editId, presetClientId) {
     // Client
     ['projFormClient','projFormClientContact','projFormClientPhone','projFormClientEmail','projFormClientGst','projFormClientPan','projFormClientAddr'].forEach(id => setVal(id, ''));
     setVal('projFormClientId', '');
+    _projRulesVals = {};
+    document.getElementById('projRulesSlot')?.replaceChildren();
     _populateProjFormClients(presetClientId || '');
     _populateProjFormTeam([]);
     // BOQ — empty (WO/PO details stored per group)
@@ -891,6 +911,8 @@ export function saveProject() {
     // Computed totals from BOQ groups for backward compatibility
     budget: (() => { _saveActiveBoqGroupData(); return _boqGroups.reduce((s, g) => s + (g.poValue || 0), 0); })(),
     woNumber: (() => { _saveActiveBoqGroupData(); return _boqGroups.map(g => g.woNumber).filter(Boolean).join(', '); })(),
+    // Billing & compliance rules (null = inherit the client's): terms → cash flow, TDS, retention
+    ...(() => { const r = readRules('projForm'); return { paymentTermsDays: r.paymentTermsDays, defaultTdsRate: r.defaultTdsRate, defaultRetentionRate: r.defaultRetentionRate }; })(),
     // Team members allowed to access this project (rbac user ids; admins always have access)
     teamMembers: Array.from(document.querySelectorAll('#projFormTeamMembers .proj-team-chk:checked')).map(el => el.value)
   };
@@ -1149,7 +1171,7 @@ export function renderPaymentsHub() { window._openPaymentsSection(null); }
 // ANALYTICS / EXECUTIVE MIS DASHBOARD
 // ==========================================
 let _analyticsSite = '';
-window._setAnalyticsSite = function (v) { _analyticsSite = v || ''; renderAnalyticsDashboard(); };
+window._setAnalyticsSite = function (v, opt) { _analyticsSite = v || ''; if (!(opt && opt.silent)) renderAnalyticsDashboard(); };
 
 export function renderAnalyticsDashboard() {
   const c = document.getElementById('analyticsContent');
@@ -1423,7 +1445,7 @@ export function switchView(viewId) {
   if (viewId === 'creditBookView') window.renderCreditBook?.();
   if (viewId === 'projectsHome') renderProjectsHome();
   if (viewId === 'projectDashboard') renderProjectDashboard();
-  if (viewId === 'accountsManagerView') renderAccounts();
+  if (viewId === 'accountsManagerView') { renderAccounts(); window.renderBankCash?.(); }
   if (viewId === 'estimatesView') window.renderEstimatesList?.();
   if (viewId === 'savedSheets') window.renderSavedSheets?.();
   if (viewId === 'abstractsView') renderAbstractsList();
@@ -1448,11 +1470,31 @@ export function switchView(viewId) {
   if (viewId === 'recycleBinView') window.renderRecycleBin?.();
   if (viewId === 'itemsMasterView') window.renderItemsMasterView?.();
   if (viewId === 'documentsView') window.renderProjectDocs?.();
+  // Leaving Manage Materials ends a Business → Central Store visit (next project entry is project-scoped).
+  if (viewId !== 'inventoryView' && _invEntry === 'central') { _invEntry = null; _invInStores = false; }
   if (viewId === 'inventoryView') { renderLiveInventory(); if (typeof window._openInvSection === 'function') window._openInvSection(null); }
   if (viewId === 'pettyCashView') { if (typeof window.renderPettyCash === 'function') window.renderPettyCash(); }
+  if (viewId === 'staffAttView') window.renderStaffAttendance?.();
+  if (viewId === 'procurementView') window.renderProcurement?.();
+  if (viewId === 'receivingView') window.renderReceiving?.();
+  if (viewId === 'inspectView') window.renderInspections?.();
+  if (viewId === 'siteActionsView') window.renderSiteActions?.();
+  if (viewId === 'photosView') window.renderFieldMedia?.();
+  if (viewId === 'docControlView') window.renderDocControl?.();
+  if (viewId === 'costCtrlView') window.renderCostControl?.();
+  if (viewId === 'variationsView') window.renderContractChanges?.();
+  if (viewId === 'acctDeskView') window.renderAccountsDesk?.();
+  if (viewId === 'payrollView') window.renderPayroll?.();
+  if (viewId === 'machDeskView') window.renderMachineDesk?.();
+  if (viewId === 'invDeskView') window.renderInventoryDesk?.();
+  if (viewId === 'crmView') window.renderCrmDesk?.();
+  if (viewId === 'qsView') window.renderQsDesk?.();
+  if (viewId === 'complianceView') window.renderCompliance?.();
+  if (viewId === 'ownerView') window.renderOwnerDesk?.();
+  if (viewId === 'vendorInsightView') window.renderVendorInsight?.();
   if (viewId === 'issuesView') { if (typeof window.renderIssues === 'function') window.renderIssues(); }
   if (viewId === 'chatView') { if (typeof window.renderChat === 'function') window.renderChat(); }
-  if (viewId === 'executionView') { if (typeof window.renderExecution === 'function') window.renderExecution(); }
+  if (viewId === 'executionView') { if (!window.__navBack) window._eodReset?.(); if (typeof window.renderExecution === 'function') window.renderExecution(); }
   if (viewId === 'wpsView') { if (typeof window.renderWPS === 'function') window.renderWPS(); }
   if (viewId === 'guaranteesView') { if (typeof window.renderGuarantees === 'function') window.renderGuarantees(); }
   if (viewId === 'subcontractorsView') { if (typeof window.renderSubcontractors === 'function') window.renderSubcontractors(); }
@@ -1503,7 +1545,7 @@ export function switchView(viewId) {
   const _HUBS = {
     salesHubView:    { label: 'Sales',    subs: ['salesLedgerView','saleOrderView','proformaInvoiceView','deliveryChallanView','estimatesView','estimationView','saleReturnView','otherIncomeView','saleFixedAssetsView'] },
     purchaseHubView: { label: 'Purchase', subs: ['purchaseBillsView','expensesView','purchaseOrderView','purchaseReturnView','purchaseAssetsView'] },
-    financeHubView:  { label: 'Finance',  subs: ['paymentsHubView','partiesLedgerView','accountsManagerView','cashFlowView','costProfitView'] },
+    financeHubView:  { label: 'Finance',  subs: ['paymentsHubView','partiesLedgerView','accountsManagerView','cashFlowView','costProfitView','acctDeskView'] },
     systemHubView:   { label: 'System',   subs: ['itemsMasterView','masterData','planBillingView','settingsView','recycleBinView'] },
   };
   let _parentHub = null;
@@ -1692,21 +1734,39 @@ export function openVendorModal() {
   document.getElementById('modalVenName').value = '';
   document.getElementById('modalVenContact').value = '';
   document.getElementById('modalVenGST').value = '';
-  const vt = document.getElementById('modalVenTerms'); if (vt) vt.value = '';
+  const vt = document.getElementById('modalVenTerms'); if (vt) { vt.value = ''; window._syncTermsChips?.('modalVenTerms'); }
+  const vb = document.getElementById('modalVenTermsBasis'); if (vb) vb.value = 'bill';
   document.getElementById('modalVenAddress').value = '';
 }
+
+// ── Payment-terms presets (Immediate / Net 7 … Net 60) under any credit-days box ──
+const _TERM_CHIPS = [[0, 'Immediate'], [7, 'Net 7'], [15, 'Net 15'], [30, 'Net 30'], [45, 'Net 45'], [60, 'Net 60']];
+window._termsChipsHTML = (id, cur) => _TERM_CHIPS.map(([n, l]) => `<button type="button" class="terms-chip${cur !== '' && cur != null && +cur === n ? ' on' : ''}" data-v="${n}" onclick="window._pickTerms('${id}',${n})">${l}</button>`).join('');
+window._syncTermsChips = (id) => {
+  const el = document.getElementById(id), box = document.querySelector(`.terms-chips[data-for="${id}"]`); if (!el || !box) return;
+  if (!box.children.length) box.innerHTML = window._termsChipsHTML(id, el.value);
+  box.querySelectorAll('.terms-chip').forEach(b => b.classList.toggle('on', el.value !== '' && +el.value === +b.dataset.v));
+};
+window._pickTerms = (id, n) => { const el = document.getElementById(id); if (!el) return; el.value = n; window._syncTermsChips(id); };
+document.addEventListener('input', e => { const id = e.target && e.target.id; if (id && document.querySelector(`.terms-chips[data-for="${id}"]`)) window._syncTermsChips(id); }, true);
+document.querySelectorAll('.terms-chips[data-for]').forEach(b => window._syncTermsChips(b.dataset.for));
 
 export function saveVendor() {
   const name = document.getElementById('modalVenName').value;
   if (!name) return showToast('Name Required', 'error');
   const _vtRaw = (document.getElementById('modalVenTerms')?.value || '').toString().trim();
-  const _vTerms = _vtRaw === '' ? null : Math.max(0, parseInt(_vtRaw) || 0);
+  const _vBasis = document.getElementById('modalVenTermsBasis')?.value || 'bill';
+  // Terms drive the cash-flow forecast, so a new supplier needs them (Immediate = 0 is fine).
+  if (_vtRaw === '' && _vBasis !== 'weekly') { document.getElementById('modalVenTerms')?.focus(); return showToast('Set payment terms — pick Immediate, Net 7 … or "Paid weekly"', 'error'); }
+  const _vTerms = _vtRaw === '' ? (_vBasis === 'weekly' ? 7 : null) : Math.max(0, parseInt(_vtRaw) || 0);
   const rec = {
     id: 'v_' + Date.now(), name,
     contact: document.getElementById('modalVenContact').value,
     gst: document.getElementById('modalVenGST').value.toUpperCase(),
     address: document.getElementById('modalVenAddress').value,
     paymentTermsDays: _vTerms,
+    termsBasis: _vBasis === 'delivery' ? 'delivery' : 'bill',
+    ...(_vBasis === 'weekly' ? { termsType: 'weekly', payWeekday: 6 } : {}),
     termsHistory: _vTerms != null ? [{ date: new Date().toISOString(), from: null, to: _vTerms, reason: 'Initial terms at registration' }] : [],
     projectId: state.currentProjectId || undefined
   };
@@ -1947,6 +2007,59 @@ function _materialSOH(matId, siteId) {
 // they are intentionally gone, since getAllLocations() already lists the project
 // under its client. _invSiteName() still resolves BOQ ids so older records that
 // were booked against a work order keep displaying correctly.
+// ── Store context for Manage Materials ──────────────────────────────────────
+// Opened from a project, the project IS the store: every form uses it and no
+// store picker is shown. Opened from Business → Central Store (or inside the
+// Central Store screen), the user works across stores, so pickers come back.
+let _invEntry = null;        // 'project' | 'central' — how Manage Materials was opened
+let _invInStores = false;    // inside the Central Store screen, or an action started from it
+/** The store every form is locked to ('' = the user picks one). */
+function _invLockedStore() {
+  if (_invEntry === 'central' || _invInStores) return '';
+  const pid = state.currentProjectId;
+  return pid && getAllLocations().some(l => l.id === pid) ? pid : '';
+}
+window._invLockedStore = _invLockedStore;
+window._invIsCentral = () => _invEntry === 'central';
+/** Entry points: project tile → 'project'; Business → Central Store → 'central'. */
+window._invOpenFrom = function (entry) { _invEntry = entry; _invInStores = false; };
+window._openCentralStore = function () {
+  _invEntry = 'central'; _invInStores = true;
+  window.switchView('inventoryView');
+  window._openInvSection('stores');
+};
+/**
+ * A store field: the usual <select> when the user must choose, or — inside a
+ * project — a read-only chip plus a hidden input with the same id, so the
+ * existing code that reads / sets .value keeps working unchanged.
+ */
+function _invStoreField(id, selectHTML) {
+  const locked = _invLockedStore();
+  if (!locked) return selectHTML;
+  return `<input type="hidden" id="${id}" value="${locked}"><div class="inv-store-lock" data-for="${id}">${_invStoreChip(locked)}</div>`;
+}
+function _invStoreChip(siteId) {
+  const l = getAllLocations().find(x => x.id === siteId);
+  const name = l ? (l.projectName || l.name) : (siteId || '—');
+  return `<span class="isl-ic" aria-hidden="true">📍</span><span class="isl-tx"><b>${name}</b><small>${siteId === state.currentProjectId ? "This project's store" : 'Store'}</small></span>`;
+}
+/** One line above the Manage Materials menu saying which store everything applies to. */
+function _invPaintContext() {
+  const grid = document.getElementById('invTiles'); if (!grid) return;
+  let bar = document.getElementById('invCtx');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'invCtx'; grid.parentElement.insertBefore(bar, grid); }
+  const locked = _invLockedStore();
+  bar.className = 'inv-ctx' + (locked ? '' : ' central');
+  bar.innerHTML = locked
+    ? `${_invStoreChip(locked)}<span class="inv-ctx-note">Receive, issue, count and transfer from this store</span>`
+    : `<span class="isl-ic" aria-hidden="true">🏬</span><span class="isl-tx"><b>Central Store</b><small>All stores — choose the store in each form</small></span>`;
+}
+/** After code sets a locked store field's value (e.g. editing an old GRN), repaint its chip. */
+function _invStoreSync(id) {
+  const el = document.getElementById(id), chip = document.querySelector(`.inv-store-lock[data-for="${id}"]`);
+  if (el && chip) chip.innerHTML = _invStoreChip(el.value);
+}
+
 function _invSiteOptions(selId) {
   let opts = '';
   getAllLocations().forEach(l => {
@@ -1971,6 +2084,14 @@ function _unitPicker(id) {
 }
 
 window._openInvSection = function(section) {
+  // Opened from Business → Central Store: Back walks Stores → Business, never into a project's menu.
+  if (!section && _invEntry === 'central') {
+    if (!_invInStores || !document.getElementById('invSecStores')?.classList.contains('hide')) { _invEntry = null; _invInStores = false; window.switchView('workspaceView'); return; }
+    section = 'stores';
+  }
+  if (section === 'stores') _invInStores = true;
+  else if (!section) _invInStores = false;
+  _invPaintContext();
   const grid = document.getElementById('invTiles');
   const back = document.getElementById('invBackBtn');
   document.querySelectorAll('.inv-section').forEach(s => s.classList.add('hide'));
@@ -2054,7 +2175,7 @@ function _renderStores() {
       <div class="flex flex-wrap items-center gap-3 px-5 py-4" style="background:linear-gradient(135deg,#FDF1ED,#FBE7DF);">
         <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center text-lg">🏬</div>
         <div class="flex-1 min-w-0"><h4 class="font-extrabold text-slate-800">Stores &amp; Sites</h4><p class="text-[11px] text-slate-500">${locs.length} location${locs.length === 1 ? '' : 's'}${canTx ? '' : ' · transfer locked for your role'}</p></div>
-        <div class="flex items-center gap-2">
+        <div class="st-add">
           <input id="newStoreName" placeholder="New store name…" class="px-3 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:border-teal-400" onkeydown="if(event.key==='Enter')_addStore()">
           <button onclick="_addStore()" class="px-3 py-2 rounded-lg text-xs font-bold text-white bg-teal-600 hover:bg-teal-700">+ Add Store</button>
         </div>
@@ -2168,7 +2289,7 @@ function _renderStockStatement() {
         <div><label class="${lbl}">Material Type</label><select id="stmtType" class="${fld} w-full" onchange="window._genStockStatement()"><option value="">All types</option><option value="Raw Material">Raw Material</option><option value="Tools">Tools</option><option value="Miscellaneous">Miscellaneous</option></select></div>
         <div><label class="${lbl}">Material</label><select id="stmtMat" class="${fld} w-full" onchange="window._genStockStatement()"><option value="">All materials</option>${matOpts}</select></div>
         <div><label class="${lbl}">Party / Supplier</label><select id="stmtParty" class="${fld} w-full" onchange="window._genStockStatement()"><option value="">All parties</option>${partyOpts}</select></div>
-        <div><label class="${lbl}">Site / Store</label><select id="stmtSite" class="${fld} w-full" onchange="window._genStockStatement()"><option value="">All sites</option>${_invSiteOptions()}</select></div>
+        <div><label class="${lbl}">Site / Store</label>${_invStoreField('stmtSite', `<select id="stmtSite" class="${fld} w-full" onchange="window._genStockStatement()"><option value="">All sites</option>${_invSiteOptions()}</select>`)}</div>
       </div>
       <div id="stmtResult"></div>
     </div>`;
@@ -2345,12 +2466,22 @@ function _grnFmtDate(iso) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '');
 }
 /** Auto sequential GRN no — GRN-<PROJCODE>-<YYYYMMDD>-### */
-function _grnNextNumber(date) {
-  const ymd = (date || '').replace(/-/g, '');
-  const proj = (state.projects || []).find(p => p.id === state.currentProjectId);
-  const code = ((proj && proj.code) || 'GEN').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'GEN';
-  const seq = (state.grnRecords || []).filter(g => g.date === date && g.projectId === state.currentProjectId).length + 1;
-  return `GRN-${code}-${ymd}-${String(seq).padStart(3, '0')}`;
+/** GRN number from Settings → Auto-Numbering (prefix + padded counter). Skips past any
+ *  number already used under that prefix, so a stale counter or a GRN synced in from
+ *  another device can never be issued twice. (Arg kept for old callers; unused.) */
+function _grnSeqCfg() {
+  const c = (state.autoNumbering || {}).grn || {};
+  return { prefix: c.prefix ?? 'GRN-', nextNum: c.nextNum ?? 1, digits: c.digits ?? 4 };
+}
+function _grnNextNumber() {
+  return nextDocNo(_grnSeqCfg(), (state.grnRecords || []).map(g => g.grnNo)).no;
+}
+/** Issue the next GRN number and move the counter past it. */
+function _grnTakeNumber() {
+  const cfg = _grnSeqCfg();
+  const { no, n } = nextDocNo(cfg, (state.grnRecords || []).map(g => g.grnNo));
+  state.autoNumbering = { ...(state.autoNumbering || {}), grn: { ...cfg, nextNum: n + 1 } };
+  return no;
 }
 function _grnIsTestable(text) { return /steel|cement|tmt|concrete|aggregate|admixture/i.test(text || ''); }
 
@@ -2406,7 +2537,7 @@ function _renderGRN() {
         ${_sec('Receipt Details')}
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
           <div><label class="${_lbl}">Receipt Date <span class="text-rose-400">*</span></label>${_dateFieldHTML('grnDate', _grnDateVal, '_grnDateChanged', _fld)}</div>
-          <div><label class="${_lbl}">Store / Site <span class="text-rose-400">*</span></label><select id="grnSite" class="${_fld} bg-white">${_invSiteOptions()}</select></div>
+          <div><label class="${_lbl}">Store / Site <span class="text-rose-400">*</span></label>${_invStoreField('grnSite', `<select id="grnSite" class="${_fld} bg-white">${_invSiteOptions()}</select>`)}</div>
           <div><label class="${_lbl}">Source Type <span class="text-rose-400">*</span></label><select id="grnSource" onchange="_grnSourceChanged()" class="${_fld} bg-white"><option value="Supplier">Supplier</option><option value="Rent">Rent</option><option value="STN">STN (Stock Transfer)</option></select></div>
           <div><label class="${_lbl}"><span id="grnSupLabel">Supplier</span> <span id="grnSupStar" class="text-rose-400">*</span></label><select id="grnSupplier" onchange="_grnSupplierChanged()" class="${_fld} bg-white"><option value="">— Select —</option>${supplierOpts}</select></div>
           <div><label class="${_lbl}">Mode of Receipt</label><select id="grnMode" class="${_fld} bg-white"><option value="Transport">Transport</option><option value="Self">Self</option><option value="Field">Field</option></select></div>
@@ -2700,7 +2831,7 @@ function _renderGrnList() {
   wrap.innerHTML = `
     <div class="px-3 py-1.5 text-[11px] text-slate-500 bg-slate-50 border-b">${rows.length} ${active ? 'matching' : 'recent'} GRN${rows.length === 1 ? '' : 's'}${active ? ` &middot; total qty ${totalQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}</div>
     <div class="overflow-x-auto"><table class="w-full text-xs"><thead class="bg-slate-50"><tr><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">GRN No</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Date</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Supplier</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Material</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Qty</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">QC</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">Bill</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">📷</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Edit</th></tr></thead><tbody>
-    ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Approve</button>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2 font-mono text-blue-700">${g.grnNo||'—'}</td><td class="px-3 py-2">${_grnFmtDate(g.date)}</td><td class="px-3 py-2">${sup?.name||'—'}${g.poNo?` <span class="text-[9px] text-indigo-500 font-bold bg-indigo-50 px-1 py-0.5 rounded" title="Purchase Order">${g.poNo}</span>`:''}</td><td class="px-3 py-2 font-bold">${m?.name||g.category||'—'}</td><td class="px-3 py-2 text-right font-bold">${_grnDispQty(g,m)}${g.expectedQty&&g.qty<g.expectedQty?` <span class="text-rose-500 text-[9px]">(short ${(g.expectedQty-g.qty).toFixed(0)})</span>`:''}</td><td class="px-3 py-2 text-center">${qc}</td><td class="px-3 py-2 text-center">${bill}</td><td class="px-3 py-2 text-center">${g.challanPhoto?`<button onclick="_grnViewPhoto('${g.id}')" class="text-blue-500 hover:underline">view</button>`:'—'}</td><td class="px-3 py-2 text-right"><div class="flex gap-1 justify-end">${billed?`<span class="text-slate-300" title="Billed GRNs cannot be edited — unbill it first">Edit</span>`:`<button onclick="_grnEdit('${g.id}')" class="text-blue-600 hover:text-blue-800 font-bold bg-blue-50 px-2 py-1 rounded">Edit</button>`}${billed?`<span class="text-slate-300" title="Billed GRNs can't be deleted — unbill it first">Del</span>`:`<button onclick="_grnDelete('${g.id}')" class="text-red-500 hover:text-red-700 font-bold bg-red-50 px-2 py-1 rounded">Del</button>`}</div></td></tr>`;}).join('')||`<tr><td colspan="9" class="p-5 text-center text-slate-400">${active?'No GRNs match these filters.':'No GRNs yet.'}</td></tr>`}
+    ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Inspect</button>`:g.qcStatus==='Rejected'||g.qcStatus==='Partly accepted'?`<span class="text-red-600 font-bold">✕ ${g.qcStatus==='Rejected'?'Rejected':'Rej '+(g.rejectedQty||0)}</span>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2 font-mono text-blue-700">${g.grnNo||'—'}</td><td class="px-3 py-2">${_grnFmtDate(g.date)}</td><td class="px-3 py-2">${sup?.name||'—'}${g.poNo?` <span class="text-[9px] text-indigo-500 font-bold bg-indigo-50 px-1 py-0.5 rounded" title="Purchase Order">${g.poNo}</span>`:''}</td><td class="px-3 py-2 font-bold">${m?.name||g.category||'—'}</td><td class="px-3 py-2 text-right font-bold">${_grnDispQty(g,m)}${g.expectedQty&&g.qty<g.expectedQty?` <span class="text-rose-500 text-[9px]">(short ${(g.expectedQty-g.qty).toFixed(0)})</span>`:''}</td><td class="px-3 py-2 text-center">${qc}</td><td class="px-3 py-2 text-center">${bill}</td><td class="px-3 py-2 text-center">${g.challanPhoto?`<button onclick="_grnViewPhoto('${g.id}')" class="text-blue-500 hover:underline">view</button>`:'—'}</td><td class="px-3 py-2 text-right"><div class="flex gap-1 justify-end">${billed?`<span class="text-slate-300" title="Billed GRNs cannot be edited — unbill it first">Edit</span>`:`<button onclick="_grnEdit('${g.id}')" class="text-blue-600 hover:text-blue-800 font-bold bg-blue-50 px-2 py-1 rounded">Edit</button>`}${billed?`<span class="text-slate-300" title="Billed GRNs can't be deleted — unbill it first">Del</span>`:`<button onclick="_grnDelete('${g.id}')" class="text-red-500 hover:text-red-700 font-bold bg-red-50 px-2 py-1 rounded">Del</button>`}</div></td></tr>`;}).join('')||`<tr><td colspan="9" class="p-5 text-center text-slate-400">${active?'No GRNs match these filters.':'No GRNs yet.'}</td></tr>`}
     </tbody></table></div>`;
 }
 
@@ -2786,6 +2917,7 @@ function _grnIsBilled(g) {
   if (g.billedByBillId && bills.some(b => b.id === g.billedByBillId)) return true;
   return bills.some(b => (b.items || []).some(it => it.grnId === g.id));      // claimed by a live bill line
 }
+window._grnIsBilled = _grnIsBilled;
 
 /** Format a number with Indian grouping and up to 3 decimals (trims trailing zeros). */
 function _grnQtyFmt(n) {
@@ -2821,10 +2953,11 @@ function _grnDispRate(g, m) {
 /** Current-project GRNs after applying the register filters, newest first. */
 function _grnRegFiltered() {
   const f = _grnRegFilters;
-  let list = (state.grnRecords || []).filter(g => g.projectId === state.currentProjectId);
+  const central = !_invLockedStore() && (_invEntry === 'central' || _invInStores);
+  let list = (state.grnRecords || []).filter(g => central || g.projectId === state.currentProjectId);
   if (f.supplier) list = list.filter(g => g.supplierId === f.supplier);
   if (f.material) list = list.filter(g => g.matId === f.material);
-  if (f.site) list = list.filter(g => g.siteId === f.site);
+  if (f.site && !_invLockedStore()) list = list.filter(g => g.siteId === f.site);
   if (f.from) list = list.filter(g => (g.date || '') >= f.from);
   if (f.to) list = list.filter(g => (g.date || '') <= f.to);
   if (f.bill === 'billed') list = list.filter(g => _grnIsBilled(g));
@@ -2868,15 +3001,15 @@ function _renderGrnRegister() {
       </div>
 
       <!-- Filter bar -->
-      <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2 bg-slate-50/60">
+      <div class="grn-flt px-5 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2 bg-slate-50/60">
         <select id="grnRegFltSupplier" onchange="_grnRegSetFilter('supplier',this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"><option value="">All Suppliers</option>${(state.vendors||[]).map(v=>`<option value="${v.id}" ${_grnRegFilters.supplier===v.id?'selected':''}>${v.name}</option>`).join('')}</select>
         <select id="grnRegFltMaterial" onchange="_grnRegSetFilter('material',this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"><option value="">All Materials</option>${(state.rawMaterials||[]).map(r=>`<option value="${r.id}" ${_grnRegFilters.material===r.id?'selected':''}>${r.name}</option>`).join('')}</select>
-        <select id="grnRegFltSite" onchange="_grnRegSetFilter('site',this.value)" title="Store / Site" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"><option value="">All Sites</option>${_invSiteOptions(_grnRegFilters.site)}</select>
+        ${_invLockedStore() ? '' : `<select id="grnRegFltSite" onchange="_grnRegSetFilter('site',this.value)" title="Store / Site" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"><option value="">All Sites</option>${_invSiteOptions(_grnRegFilters.site)}</select>`}
         <input id="grnRegFltFrom" type="date" value="${_grnRegFilters.from}" onchange="_grnRegSetFilter('from',this.value)" title="From date" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
         <input id="grnRegFltTo" type="date" value="${_grnRegFilters.to}" onchange="_grnRegSetFilter('to',this.value)" title="To date" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
         <select id="grnRegFltBill" onchange="_grnRegSetFilter('bill',this.value)" title="Bill status" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"><option value="" ${_grnRegFilters.bill===''?'selected':''}>All bills</option><option value="billed" ${_grnRegFilters.bill==='billed'?'selected':''}>Billed</option><option value="unbilled" ${_grnRegFilters.bill==='unbilled'?'selected':''}>Unbilled</option></select>
         <button onclick="_grnRegClearFilter()" class="px-3 py-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition">Clear</button>
-        <div class="flex items-center gap-2 ml-auto">
+        <div class="grn-flt-acts flex items-center gap-2 ml-auto">
           <button onclick="_grnRegExportXLSX()" class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition">⬇ Excel</button>
           <button onclick="_grnRegExportPDF()" class="px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition">⬇ PDF</button>
           <button onclick="_grnRegPrint()" class="px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">🖨️ Print</button>
@@ -2884,7 +3017,7 @@ function _renderGrnRegister() {
       </div>
 
       <!-- Bulk-select action bar (shown when GRNs are ticked) -->
-      <div id="grnRegSelBar" class="hide px-5 py-2.5 border-b border-rose-100 bg-rose-50 flex items-center gap-3">
+      <div id="grnRegSelBar" class="hide px-5 py-2.5 border-b border-rose-100 bg-rose-50 flex flex-wrap items-center gap-3">
         <span class="text-xs font-bold text-rose-700"><b id="grnRegSelCount">0</b> selected</span>
         <button onclick="_grnRegEditRateSelected()" class="px-3 py-1.5 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-lg shadow-sm transition">✏️ Edit rate</button>
         <button onclick="_grnRegDeleteSelected()" class="px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition">🗑 Delete selected</button>
@@ -2899,8 +3032,11 @@ function _renderGrnRegister() {
         ${active ? '<span class="text-indigo-500 font-semibold">Filtered</span>' : ''}
       </div>
 
-      <!-- Table -->
-      <div class="overflow-x-auto"><table class="w-full text-xs">
+      <!-- Phones: one card per GRN (same card kit as the Stock Register) -->
+      ${_grnRegCards(rows, cur, active)}
+
+      <!-- Table (tablet / desktop) -->
+      <div class="grn-table overflow-x-auto"><table class="w-full text-xs">
         <thead class="bg-slate-50"><tr>
           <th class="px-3 py-2.5 text-center w-8"><input type="checkbox" id="grnRegSelAll" onchange="_grnRegSelAll(this.checked)" title="Select all unbilled on this page" class="align-middle cursor-pointer"></th>
           <th class="px-3 py-2.5 text-left font-bold uppercase text-slate-500">GRN No</th>
@@ -2917,7 +3053,7 @@ function _renderGrnRegister() {
           <th class="px-3 py-2.5 text-right font-bold uppercase text-slate-500">Action</th>
         </tr></thead>
         <tbody>
-        ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Approve</button>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600 font-bold">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr class="hover:bg-indigo-50/40" style="border-bottom:1px solid #f1f5f9;">
+        ${rows.map(g=>{const m=state.rawMaterials.find(r=>r.id===g.matId);const sup=state.vendors.find(v=>v.id===g.supplierId);const qc=g.qcStatus==='Pending Inspection'?`<span class="text-amber-600 font-bold">⏳ Pending</span> <button onclick="_grnApproveQc('${g.id}')" class="text-[9px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 px-1.5 py-0.5 rounded">Inspect</button>`:g.qcStatus==='Rejected'||g.qcStatus==='Partly accepted'?`<span class="text-red-600 font-bold">✕ ${g.qcStatus==='Rejected'?'Rejected':'Rej '+(g.rejectedQty||0)}</span>`:'<span class="text-green-600 font-bold">✓ OK</span>';const billed=_grnIsBilled(g);const bill=billed?'<span class="text-green-600 font-bold">Billed</span>':'<span class="text-rose-600 font-bold">Unbilled</span>';return `<tr class="hover:bg-indigo-50/40" style="border-bottom:1px solid #f1f5f9;">
           <td class="px-3 py-2.5 text-center">${billed?'<span class="text-slate-300" title="Billed GRNs cannot be deleted — unbill it first">—</span>':`<input type="checkbox" class="grn-sel align-middle cursor-pointer" data-id="${g.id}" ${_grnRegSel.has(g.id)?'checked':''} onchange="_grnRegToggleSel('${g.id}',this.checked)">`}</td>
           <td class="px-3 py-2.5 font-mono text-indigo-700 font-bold">${g.grnNo||'—'}</td>
           <td class="px-3 py-2.5 text-slate-600">${_grnFmtDate(g.date)}</td>
@@ -2936,7 +3072,7 @@ function _renderGrnRegister() {
       </table></div>
 
       <!-- Pagination footer -->
-      <div class="px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-3 bg-slate-50/60">
+      <div class="grn-pager px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-3 bg-slate-50/60">
         <div class="flex items-center gap-2 text-xs text-slate-500">
           <span>Rows per page</span>
           <select id="grnRegSize" onchange="_grnRegSetSize(this.value)" class="px-2 py-1 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:border-indigo-400">
@@ -2953,6 +3089,48 @@ function _renderGrnRegister() {
       </div>
     </div>`;
   _grnRegUpdateSelBar();   // re-sync the bulk-select bar after every repaint
+}
+
+/** Phone layout of the GRN register: one card per GRN — header (tick, GRN No,
+ *  date, amount), material, a 2-column micro-grid, then the row actions. */
+function _grnRegCards(rows, cur, active) {
+  const n2 = v => Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const kv = (label, val) => `<div class="rc-kv"><span>${label}</span><b>${val}</b></div>`;
+  const cards = rows.map(g => {
+    const m = state.rawMaterials.find(r => r.id === g.matId);
+    const sup = state.vendors.find(v => v.id === g.supplierId);
+    const billed = _grnIsBilled(g);
+    const qcPending = g.qcStatus === 'Pending Inspection';
+    const short = g.expectedQty && g.qty < g.expectedQty ? ` <small class="grn-short">short ${(g.expectedQty - g.qty).toFixed(0)}</small>` : '';
+    const tick = billed ? '' : `<input type="checkbox" class="grn-sel grn-card-tick" data-id="${g.id}" ${_grnRegSel.has(g.id) ? 'checked' : ''} onchange="_grnRegToggleSel('${g.id}',this.checked)" aria-label="Select GRN ${g.grnNo || ''}">`;
+    const photo = g.challanPhoto || g.condPhoto ? `<button onclick="_grnViewPhoto('${g.id}')" class="grn-act">📷 Photo</button>` : '';
+    const acts = billed
+      ? `<span class="grn-locked">🔒 Billed — unbill to edit</span>`
+      : `<button onclick="_grnRegEdit('${g.id}')" class="grn-act">Edit</button><button onclick="_grnRegDelete('${g.id}')" class="grn-act danger">Delete</button>`;
+    return `<article class="rc-card grn-card ${billed ? 'billed' : 'unbilled'}">
+      <div class="rc-top">
+        ${tick}
+        <div class="rc-id"><b class="grn-no">${g.grnNo || '—'}</b><small>${_grnFmtDate(g.date)}<i>·</i>${billed ? '<span class="grn-pill ok">Billed</span>' : '<span class="grn-pill no">Unbilled</span>'}</small></div>
+        <div class="rc-right"><div class="rc-hero"><span>Amount</span><b>${g.amount ? cur + n2(g.amount) : '—'}</b></div></div>
+      </div>
+      <div class="grn-mat">${m?.name || g.category || '—'}</div>
+      <div class="rc-grid">
+        ${kv('Supplier', sup?.name || '—')}
+        ${kv('Challan', g.challanNo || '—')}
+        ${kv('Qty', _grnDispQty(g, m) + short)}
+        ${kv('Rate', g.amount ? cur + _grnDispRate(g, m).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '/' + _grnDispUnit(g, m) : '—')}
+      </div>
+      <div class="grn-foot">
+        ${qcPending ? `<span class="grn-qc pend">⏳ QC pending</span><button onclick="_grnApproveQc('${g.id}')" class="grn-act ok">Inspect</button>` : g.rejectedQty > 0 ? `<span class="grn-qc pend">✕ ${g.qcStatus === 'Rejected' ? 'Rejected' : 'Rejected ' + g.rejectedQty}</span>` : '<span class="grn-qc">✓ QC OK</span>'}
+        <div class="grn-acts">${photo}${acts}</div>
+      </div>
+    </article>`;
+  }).join('');
+  const anyTick = rows.some(g => !_grnIsBilled(g));
+  return `<div class="rpt-cards grn-cards">
+    ${anyTick ? `<label class="grn-selall"><input type="checkbox" id="grnRegSelAllM" onchange="_grnRegSelAll(this.checked)"> Select all unbilled on this page</label>` : ''}
+    ${cards || `<div class="grn-empty">${active ? 'No GRNs match these filters.' : 'No GRNs received yet.'}</div>`}
+  </div>`;
 }
 
 window._grnRegSetFilter = function (key, val) { _grnRegFilters[key] = val || ''; _grnRegPage = 1; _renderGrnRegister(); };
@@ -3063,6 +3241,7 @@ window._grnRegDelete = function (id) { _grnDelete(id); _renderGrnRegister(); };
 /** Tick / untick one GRN, keep the action bar + select-all in sync. */
 window._grnRegToggleSel = function (id, on) {
   if (on) _grnRegSel.add(id); else _grnRegSel.delete(id);
+  document.querySelectorAll(`.grn-sel[data-id="${id}"]`).forEach(cb => { cb.checked = on; });   // card + table twin
   _grnRegUpdateSelBar();
 };
 /** Select-all ticks every UNBILLED GRN on the current page. */
@@ -3082,12 +3261,12 @@ function _grnRegUpdateSelBar() {
   if (cnt) cnt.textContent = _grnRegSel.size;
   if (bar) bar.classList.toggle('hide', _grnRegSel.size === 0);
   const boxes = Array.from(document.querySelectorAll('.grn-sel'));
-  const all = document.getElementById('grnRegSelAll');
-  if (all) {
-    const checked = boxes.filter(b => b.checked).length;
+  const checked = boxes.filter(b => b.checked).length;
+  ['grnRegSelAll', 'grnRegSelAllM'].forEach(id => {
+    const all = document.getElementById(id); if (!all) return;
     all.checked = boxes.length > 0 && checked === boxes.length;
     all.indeterminate = checked > 0 && checked < boxes.length;
-  }
+  });
 }
 /** The selected, still-unbillable GRNs (billed ones can never be in the set). */
 function _grnRegSelVictims() {
@@ -3229,9 +3408,11 @@ function _grnLinkedQc(g) {
 function _grnDeleteCore(id) {
   const g = (state.grnRecords || []).find(x => x.id === id);
   if (!g || _grnIsBilled(g)) return false;
+  if ((Number(g.returnedRejQty) || 0) + (Number(g.returnedGoodQty) || 0) > 0) { showToast(`${g.grnNo || 'GRN'} has goods returned to the supplier — cancel the return first`, 'error'); return false; }
   if (_grnEditingId === id) { try { window._grnCancelEdit && window._grnCancelEdit(); } catch {} }
   const tx = _grnLinkedTx(g);
   if (tx) window.recycleDelete && window.recycleDelete('inventoryTx', tx.id, 'Stock (GRN)');
+  (state.inventoryTx || []).filter(t => t.rejGrnId === id).forEach(t => window.recycleDelete && window.recycleDelete('inventoryTx', t.id, 'Stock (QC rejection)'));
   const qc = _grnLinkedQc(g);
   if (qc) window.recycleDelete && window.recycleDelete('qualityChecks', qc.id, 'QC check');
   window.recycleDelete && window.recycleDelete('grnRecords', id, 'GRN'); // saveAllData() runs inside
@@ -3266,7 +3447,8 @@ window._grnEdit = function (id) {
   // Header + the single editable item row are rebuilt by _renderGRN() from the
   // editing record; here we only set the header inputs it doesn't default.
   window._dpSet('grnDate', g.date || '');
-  document.getElementById('grnSite').value = g.siteId || '';
+  document.getElementById('grnSite').value = g.siteId || _invLockedStore() || '';
+  _invStoreSync('grnSite');
   document.getElementById('grnSupplier').value = g.supplierId || '';
   const src = document.getElementById('grnSource'); if (src) src.value = g.sourceType || 'Supplier';
   const mode = document.getElementById('grnMode'); if (mode) mode.value = g.modeOfReceipt || 'Transport';
@@ -3391,7 +3573,7 @@ window._saveGRN = function() {
 
   // ── New receipt: one GRN record per item line, sharing the header + grnNo ──
   const receiptId = 'rcpt_' + Date.now();
-  const grnNo = _grnNextNumber(date);
+  const grnNo = _grnTakeNumber();
   const qcStatusDefault = qcRequired ? 'Pending Inspection' : 'Accepted';
   const stamp = Date.now();
   items.forEach((it, idx) => {
@@ -3412,6 +3594,7 @@ window._saveGRN = function() {
 
 /** Storekeeper approves a pending GRN's QC → mark Accepted. */
 window._grnApproveQc = function (id) {
+  if (window._rvInspect) return window._rvInspect(id);   // receiving.js: accepted / rejected qty
   const g = (state.grnRecords || []).find(x => x.id === id); if (!g) return;
   g.qcStatus = 'Accepted'; g.qcApprovedAt = new Date().toISOString();
   saveAllData();
@@ -3531,7 +3714,7 @@ function _grnCommitDraft(draft) {
     const dup = (challanNo && existing.find(g => g.supplierId === supplierId && _grnEqName(g.challanNo, challanNo)))
       || existing.find(g => g.supplierId === supplierId && g.matId === mat.id && (g.date || '') === d.date && Math.abs((Number(g.qty) || 0) - qtyBase) < 1e-6);
     if (dup) { skipped++; errors.push(`${ref}: duplicate of ${dup.grnNo} — skipped`); return; }
-    const grnNo = _grnNextNumber(d.date);
+    const grnNo = _grnTakeNumber();
     const stamp = Date.now() + '_' + i, grnId = 'grn_' + stamp;
     state.grnRecords.push({ id: grnId, grnNo, receiptId: 'rcpt_imp_' + stamp, line: 1, date: d.date, receivedAt: new Date().toISOString(), siteId, matId: mat.id, category: d.category || '', qty: qtyBase, expectedQty, rate: baseRate, amount, enteredQty: qty, entryUnit, challanNo, supplierId, poId: '', poNo: '', sourceType: d.sourceType || 'Supplier', modeOfReceipt: d.mode || 'Transport', vehicleNo: d.vehicle || '', driver: d.driver || '', projectId: state.currentProjectId, challanPhoto: null, condPhoto: null, billed: false, qcStatus: qcRequired ? 'Pending Inspection' : 'Accepted', importedAt: new Date().toISOString() });
     state.inventoryTx.push({ id: 'tx_grn_' + stamp, grnId, date: d.date, siteId, rawMaterialId: mat.id, type: 'IN', qty: qtyBase, rate: baseRate, ref: `${grnNo} ${challanNo || ''}`.trim() });
@@ -3681,7 +3864,7 @@ function _renderGangMaterial() {
           <div><label class="${lbl}">Type</label><select id="miType" class="${fld}"><option value="ISSUE">Issue (− stock)</option><option value="RETURN">Return (+ stock)</option></select></div>
           <div><label class="${lbl}">Requested By <span class="text-rose-400">*</span></label><input id="miReqBy" list="miReqList" placeholder="Name / indenter" class="${fld}"><datalist id="miReqList">${_miRequesterNames().map(n => `<option value="${n.replace(/"/g, '&quot;')}">`).join('')}</datalist></div>
           <div><label class="${lbl}">Department / Work</label><input id="miDept" list="miDeptList" placeholder="e.g. RCC" class="${fld}"><datalist id="miDeptList">${_DEPTS.map(d => `<option value="${d}">`).join('')}</datalist></div>
-          <div><label class="${lbl}">Issue From (Store) <span class="text-rose-400">*</span></label><select id="miFrom" onchange="_miRefreshAvail()" class="${fld}"><option value="">— Select store —</option>${_invSiteOptions()}</select></div>
+          <div><label class="${lbl}">Issue From (Store) <span class="text-rose-400">*</span></label>${_invStoreField('miFrom', `<select id="miFrom" onchange="_miRefreshAvail()" class="${fld}"><option value="">— Select store —</option>${_invSiteOptions()}</select>`)}</div>
           <div><label class="${lbl}">Issue To (Location)</label><select id="miTo" class="${fld}"><option value="">—</option>${_invSiteOptions()}</select></div>
           <div><label class="${lbl}">Gang / Sub-contractor</label><select id="miGang" class="${fld}"><option value="">—</option>${gangOpts}</select></div>
           <div><label class="${lbl}">Receiver Name</label><input id="miReceiver" placeholder="Who received it" class="${fld}"></div>
@@ -3918,8 +4101,8 @@ function _renderInvTransfer() {
     ]),
     pcCard({ icon:'🔄', title:'Dispatch material', sub:'Send stock from one site or store to another', tone:'cyan', body:
       pcForm(
-        pcField('From', `<select id="itFrom" class="pc-in">${_invSiteOptions()}</select>`),
-        pcField('To', `<select id="itTo" class="pc-in">${_invSiteOptions()}</select>`),
+        pcField('From', _invStoreField('itFrom', `<select id="itFrom" class="pc-in">${_invSiteOptions()}</select>`)),
+        pcField('To', `<select id="itTo" class="pc-in">${_invLockedStore() ? '<option value="">— Send to —</option>' + _invSiteOptions().replace(new RegExp(`<option value="${_invLockedStore()}"[^>]*>[^<]*</option>`), '') : _invSiteOptions()}</select>`),
         pcField('Material', `<select id="itMat" class="pc-in" onchange="syncUnitPicker('itMat','itQtyUnit')">${_matOptions()}</select>`, { wide:true }),
         pcField('Quantity', `<input id="itQty" type="number" inputmode="decimal" class="pc-in" placeholder="0">`),
         pcField('Unit', `<select id="itQtyUnit" class="pc-in"></select>`),
@@ -3976,7 +4159,7 @@ function _renderInvAudit() {
     ]),
     pcCard({ icon:'🔍', title:'Count stock', sub:'Enter what is physically on site — stock is corrected to your count', tone:'red', body:
       pcForm(
-        pcField('Site / store', `<select id="auSite" class="pc-in" onchange="_auShowBook()">${_invSiteOptions()}</select>`, { wide:true }),
+        pcField('Site / store', _invStoreField('auSite', `<select id="auSite" class="pc-in" onchange="_auShowBook()">${_invSiteOptions()}</select>`), { wide:true }),
         pcField('Material', `<select id="auMat" class="pc-in" onchange="syncUnitPicker('auMat','auQtyUnit');_auShowBook()">${_matOptions()}</select>`, { wide:true }),
         pcField('Physical count', `<input id="auActual" type="number" inputmode="decimal" class="pc-in" placeholder="0">`),
         pcField('Unit', `<select id="auQtyUnit" class="pc-in"></select>`),
@@ -4766,8 +4949,10 @@ export function loadPendingAbstractsForBilling() {
   // Prefill retention % from the client's project setting (user can still override).
   const _client = state.clients.find(c => c.id === cId);
   const _proj = state.projects.find(p => p.id === _client?.projectId);
-  const _ret = document.getElementById('billRetention');
-  if (_ret && _proj && (_proj.retention || 0) > 0 && !_ret.dataset.touched) _ret.value = _proj.retention;
+  const _ret = document.getElementById('billRetention'), _tds = document.getElementById('billTds');
+  const _rules = rulesFor(state, { projectId: _proj?.id || '', clientId: cId });
+  if (_ret && !_ret.dataset.touched) _ret.value = _rules.retentionPct || (_proj?.retention || 0) || 0;
+  if (_tds && !_tds.dataset.touched) _tds.value = _rules.tdsPct || 0;
 
   const pending = state.abstracts.filter(a => a.clientId === cId && !isAbstractInvoiced(a));
   pending.forEach(a => {
@@ -5124,33 +5309,64 @@ export function saveLabour() {
   }
   saveLabourData();
   document.getElementById('labourModal').classList.add('hidden');
-  renderLabourMasterList(); renderMonthlyMuster(); window.renderLabourHome?.();
+  renderLabourMasterList(); renderMonthlyMuster(); window.renderLabourHome?.(); window._wpRefresh?.();
   if (typeof window.renderPartiesList === 'function' && document.getElementById('partyRoot')) window.renderPartiesList();
 }
+
+// Labour Master filters (search · trade · site · active/inactive · wage type), kept while the app is open.
+const _lmF = { q: '', trade: '', site: '', status: '', wage: '' };
+window._lmFilter = function (k, v) { _lmF[k] = v; renderLabourMasterList(); };
+function _lmToolbar(all) {
+  const trades = [...new Set(all.map(l => l.trade).filter(Boolean))].sort();
+  const projs = (state.projects || []).filter(p => !p.archived);
+  const opt = (v, l, cur) => `<option value="${_esc(v)}" ${v === cur ? 'selected' : ''}>${_esc(l)}</option>`;
+  return `<div class="lm-bar">
+    <input type="search" class="lm-q" placeholder="Search name, phone, code" value="${_esc(_lmF.q)}" oninput="window._lmFilterQ(this.value)" aria-label="Search workers">
+    <select onchange="window._lmFilter('trade',this.value)" aria-label="Trade">${opt('', 'All trades', _lmF.trade)}${trades.map(t => opt(t, t, _lmF.trade)).join('')}</select>
+    <select onchange="window._lmFilter('site',this.value)" aria-label="Site">${opt('', 'This site', _lmF.site)}${opt('*', 'All sites', _lmF.site)}${projs.filter(p => p.id !== state.currentProjectId).map(p => opt(p.id, p.name, _lmF.site)).join('')}</select>
+    <select onchange="window._lmFilter('status',this.value)" aria-label="Status">${opt('', 'Active + inactive', _lmF.status)}${opt('active', 'Active', _lmF.status)}${opt('inactive', 'Inactive / settled', _lmF.status)}</select>
+    <select onchange="window._lmFilter('wage',this.value)" aria-label="Wage type">${opt('', 'All wage types', _lmF.wage)}${opt('DAILY_WAGE', 'Daily wage', _lmF.wage)}${opt('PIECE_RATE', 'Piece rate', _lmF.wage)}</select>
+  </div><div id="lmRows" class="space-y-2"></div>`;
+}
+let _lmT = null;
+window._lmFilterQ = function (v) { _lmF.q = v; clearTimeout(_lmT); _lmT = setTimeout(() => _lmRows(), 150); };
 
 export function renderLabourMasterList() {
   const container = document.getElementById('labourMasterList');
   if (!container) return;
-  const labours = _projectLabour();
-  if (labours.length === 0) {
+  const here = _projectLabour();
+  if (here.length === 0 && !(state.labourMaster || []).length) {
     container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">No labour added for this project yet.</p>';
     return;
   }
+  const focus = document.activeElement?.classList?.contains('lm-q');
+  container.innerHTML = _lmToolbar(state.labourMaster || []);
+  _lmRows();
+  if (focus) { const q = container.querySelector('.lm-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+function _lmRows() {
+  const container = document.getElementById('lmRows');
+  if (!container) return;
+  const pool = !_lmF.site ? _projectLabour() : _lmF.site === '*' ? (state.labourMaster || []) : (state.labourMaster || []).filter(l => l.projectId === _lmF.site);
+  const labours = filterWorkers(pool, _lmF);
+  if (!labours.length) { container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">${pool.length ? 'No workers match these filters.' : 'No labour added for this site yet.'}</p>`; return; }
   const _canApprove = (window.getCurrentUser?.()?.role === 'Admin') || !!window.rbacCan?.('edit', 'labourView');
   container.innerHTML = labours.map(l => {
     const avatar = l.photo
       ? `<img src="${l.photo}" style="width:38px;height:38px;border-radius:9px;object-fit:cover;flex-shrink:0;">`
       : `<div style="width:38px;height:38px;border-radius:9px;background:#e0e7ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4f46e5;flex-shrink:0;">${(l.name||'?').charAt(0).toUpperCase()}</div>`;
-    return `<div class="p-2.5 bg-slate-50 rounded-lg border">
+    const _inactive = l.status && l.status !== 'Active';
+    return `<div class="p-2.5 bg-slate-50 rounded-lg border lm-card">
       <div class="flex justify-between items-center gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0 lm-open" role="button" tabindex="0" onclick="window.openWorkerProfile('${l.id}')" onkeydown="if(event.key==='Enter')window.openWorkerProfile('${l.id}')" title="Open worker profile">
           ${avatar}
           <div class="min-w-0">
-            <p class="font-bold text-slate-800 text-sm truncate">${l.name} ${l.labourCode ? `<span class="text-[9px] text-indigo-500 font-mono">${l.labourCode}</span>` : ''}</p>
+            <p class="font-bold text-slate-800 text-sm truncate">${_esc(l.name)} ${l.labourCode ? `<span class="text-[9px] text-indigo-500 font-mono">${l.labourCode}</span>` : ''}${_inactive ? ' <span class="lm-off">Inactive</span>' : ''}${_lmF.site && l.projectId !== state.currentProjectId ? ` <span class="lm-site">${_esc((state.projects || []).find(p => p.id === l.projectId)?.name || '')}</span>` : ''}</p>
             <p class="text-[10px] text-slate-500">${l.trade}${l.phone ? ' · 📞 ' + l.phone : ''}${(() => { const c = (state.labourContractors||[]).find(x => x.id === l.contractorId); return c ? ' · 🧑‍🔧 ' + c.name : ''; })()}</p>
           </div>
         </div>
         <div class="flex gap-1 flex-shrink-0">
+          <button onclick="window.openWorkerProfile('${l.id}')" class="text-slate-800 hover:bg-slate-100 px-2 py-1 rounded text-xs font-bold">Profile</button>
           <button onclick="openLabourModal('${l.id}')" class="text-blue-500 hover:bg-blue-50 px-2 py-1 rounded text-xs font-bold">Edit</button>
           <button onclick="deleteLabour('${l.id}')" class="text-red-400 hover:text-red-600 px-2 py-1 rounded text-xs font-bold">Del</button>
         </div>
@@ -5386,12 +5602,13 @@ window.renderContractorsList = function() {
         </div>
       </div>
       <div style="margin:10px 0;">${gangList}</div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${wages <= 0
           ? `<span style="background:#f8fafc;color:#94a3b8;border:1px solid #e2e8f0;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;">No wages this month</span>`
           : balance > 0
             ? `<button onclick="_payContractor('${c.id}')" style="background:#d6402c;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">💰 Pay Balance (${cur}${balance.toLocaleString('en-IN')})</button>`
             : `<span style="background:#fff3ea;color:#d6402c;border:1px solid #f6c9a8;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;">✓ Settled for ${selMonth}</span>`}
+        <button onclick="window._woContractor?.('${c.id}')" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;" title="Work orders issued to this sub contractor">📋 Work Orders (${(state.workOrders || []).filter(w => w.gangId === c.id).length})</button>
         <button onclick="_setGangAdvance('${c.id}')" style="background:#f5f3ff;color:#7c3aed;border:1px solid #ddd6fe;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;" title="Weekly advance paid to this gang">💸 Weekly Advance</button>
         <button onclick="_deleteContractor('${c.id}')" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Delete</button>
       </div>
@@ -5548,250 +5765,7 @@ window._ppeDelete = function(ppeId) {
   showToast('PPE record deleted', 'warning');
 };
 
-// ══════════════════════════════════════════
-// PIECE-RATE WORK — rate card, measurement, approval, payout
-// ══════════════════════════════════════════
-window._prTab = function(tab, btn) {
-  if (btn) {
-    document.querySelectorAll('.pr-tab').forEach(b => { b.classList.remove('bg-white','text-slate-800','shadow-sm'); b.classList.add('text-slate-500'); });
-    btn.classList.add('bg-white','text-slate-800','shadow-sm'); btn.classList.remove('text-slate-500');
-  }
-  if (tab === 'rates') _prRenderRates();
-  else if (tab === 'measure') _prRenderMeasure();
-  else if (tab === 'approve') _prRenderApprovals();
-  else if (tab === 'payout') _prRenderPayout();
-};
-
-// Client names only — see _invSiteOptions().
-function _prSiteOptions() {
-  let opts = '';
-  getAllLocations().forEach(l => { opts += `<option value="${l.id}">${l.name}</option>`; });
-  return opts || '<option value="main">Main Site</option>';
-}
-
-/** defineWorkItemRates — rate card */
-function _prRenderRates() {
-  const c = document.getElementById('prContent');
-  if (!c) return;
-  const cur = getCurrencySymbol();
-  const rates = (state.workItemRates || []).filter(r => r.projectId === state.currentProjectId);
-  const rows = rates.map(r => `<tr style="border-bottom:1px solid #f1f5f9;">
-    <td style="padding:8px 10px;font-family:monospace;font-weight:700;color:#2563eb;">${r.itemCode || '—'}</td>
-    <td style="padding:8px 10px;">${r.workCategory}</td>
-    <td style="padding:8px 10px;text-align:center;">${r.uom}</td>
-    <td style="padding:8px 10px;text-align:right;font-weight:700;">${cur}${r.rate.toLocaleString('en-IN')}</td>
-    <td style="padding:8px 10px;text-align:center;"><button onclick="_prDeleteRate('${r.id}')" style="font-size:10px;color:#dc2626;background:#fef2f2;border:1px solid #fecaca;border-radius:4px;padding:2px 8px;cursor:pointer;">Del</button></td>
-  </tr>`).join('');
-  c.innerHTML = `
-    <div class="bg-white border rounded-xl p-4 mb-4">
-      <h4 class="font-bold text-slate-700 text-sm mb-3">➕ Add Work Item Rate</h4>
-      <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
-        <input id="prItemCode" placeholder="Item Code" class="p-2 border rounded-lg text-sm outline-none">
-        <input id="prCategory" placeholder="Work (e.g. RCC M20)" class="p-2 border rounded-lg text-sm outline-none">
-        <select id="prUom" class="p-2 border rounded-lg text-sm outline-none bg-white"><option>M3</option><option>M2</option><option>RMT</option><option>MT</option><option>Nos</option><option>Kg</option><option>Sqft</option><option>Cft</option><option>Bag</option><option>Lot</option></select>
-        <input id="prRate" type="number" placeholder="Rate ${getCurrencySymbol().trim()}" class="p-2 border rounded-lg text-sm outline-none">
-        <button onclick="_prAddRate()" class="bg-blue-600 text-white rounded-lg font-bold text-sm hover:bg-blue-700">Add</button>
-      </div>
-    </div>
-    <div class="bg-white border rounded-xl overflow-hidden">
-      <table class="w-full text-sm"><thead class="bg-slate-50"><tr>
-        <th class="px-3 py-2 text-left text-[10px] font-bold uppercase text-slate-500">Code</th>
-        <th class="px-3 py-2 text-left text-[10px] font-bold uppercase text-slate-500">Work Category</th>
-        <th class="px-3 py-2 text-center text-[10px] font-bold uppercase text-slate-500">UOM</th>
-        <th class="px-3 py-2 text-right text-[10px] font-bold uppercase text-slate-500">Rate</th>
-        <th class="px-3 py-2"></th>
-      </tr></thead><tbody>${rows || '<tr><td colspan="5" class="p-6 text-center text-slate-400">No rates defined yet.</td></tr>'}</tbody></table>
-    </div>`;
-}
-window._prAddRate = function() {
-  const itemCode = document.getElementById('prItemCode').value.trim();
-  const workCategory = document.getElementById('prCategory').value.trim();
-  const uom = document.getElementById('prUom').value;
-  const rate = parseFloat(document.getElementById('prRate').value) || 0;
-  if (!workCategory || rate <= 0) { showToast('Enter work category and rate', 'error'); return; }
-  state.workItemRates.push({ id: 'rate_' + Date.now(), itemCode, workCategory, uom, rate, projectId: state.currentProjectId });
-  saveAllData(); _prRenderRates();
-  showToast('Rate added', 'success');
-};
-window._prDeleteRate = function(id) {
-  keepOnly('workItemRates', r => r.id !== id);
-  saveAllData(); _prRenderRates();
-};
-
-/** logDailyWorkMeasurement */
-function _prRenderMeasure() {
-  const c = document.getElementById('prContent');
-  if (!c) return;
-  const rates = (state.workItemRates || []).filter(r => r.projectId === state.currentProjectId);
-  if (!rates.length) { c.innerHTML = '<div class="bg-white border rounded-xl p-8 text-center text-slate-400">Define work item rates first (Rate Card tab).</div>'; return; }
-  const gangs = _projectContractors();
-  const rateOpts = rates.map(r => `<option value="${r.id}">${r.workCategory} (${getCurrencySymbol()}${r.rate}/${r.uom})</option>`).join('');
-  const gangOpts = gangs.map(g => `<option value="${g.id}">${g.name}</option>`).join('') || '<option value="">No gangs — add a contractor</option>';
-  c.innerHTML = `
-    <div class="bg-white border rounded-xl p-4 mb-4">
-      <h4 class="font-bold text-slate-700 text-sm mb-3">📏 Log Daily Work Measurement</h4>
-      <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
-        <input id="prmDate" type="date" value="${new Date().toISOString().split('T')[0]}" class="p-2 border rounded-lg text-sm outline-none">
-        <select id="prmSite" class="p-2 border rounded-lg text-sm outline-none bg-white">${_prSiteOptions()}</select>
-        <select id="prmGang" class="p-2 border rounded-lg text-sm outline-none bg-white">${gangOpts}</select>
-        <select id="prmRate" class="p-2 border rounded-lg text-sm outline-none bg-white">${rateOpts}</select>
-        <input id="prmQty" type="number" placeholder="Quantity" class="p-2 border rounded-lg text-sm outline-none">
-      </div>
-      <input id="prmLoc" placeholder="Location detail (e.g. 2nd floor slab, Grid A-B)" class="w-full mt-2 p-2 border rounded-lg text-sm outline-none">
-      <button onclick="_prLogMeasure()" class="mt-3 w-full bg-amber-500 text-white p-2.5 rounded-lg font-bold text-sm hover:bg-amber-600">Submit Measurement (Pending Approval)</button>
-    </div>
-    <div id="prMeasureList"></div>`;
-  _prRenderMeasureList();
-}
-function _prRenderMeasureList() {
-  const box = document.getElementById('prMeasureList');
-  if (!box) return;
-  const cur = getCurrencySymbol();
-  const list = (state.workMeasurements || []).filter(m => m.projectId === state.currentProjectId).slice(-20).reverse();
-  box.innerHTML = `<div class="bg-white border rounded-xl overflow-hidden"><table class="w-full text-xs"><thead class="bg-slate-50"><tr>
-    <th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Date</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Gang</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Work</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Qty</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Value</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">Status</th></tr></thead><tbody>
-    ${list.map(m => {
-      const rate = (state.workItemRates || []).find(r => r.id === m.rateId);
-      const gang = (state.labourContractors || []).find(g => g.id === m.gangId);
-      const val = (rate?.rate || 0) * m.quantity;
-      return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2">${m.date}</td><td class="px-3 py-2">${gang?.name || '—'}</td><td class="px-3 py-2">${rate?.workCategory || '—'}</td><td class="px-3 py-2 text-right font-bold">${m.quantity} ${rate?.uom || ''}</td><td class="px-3 py-2 text-right font-bold">${cur}${val.toLocaleString('en-IN')}</td><td class="px-3 py-2 text-center">${m.approved ? '<span style="color:#d6402c;font-weight:700;font-size:10px;">✓ Approved</span>' : '<span style="color:#d97706;font-weight:700;font-size:10px;">Pending</span>'}</td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">No measurements logged.</td></tr>'}
-  </tbody></table></div>`;
-}
-window._prLogMeasure = function() {
-  const date = document.getElementById('prmDate').value;
-  const siteId = document.getElementById('prmSite').value;
-  const gangId = document.getElementById('prmGang').value;
-  const rateId = document.getElementById('prmRate').value;
-  const quantity = parseFloat(document.getElementById('prmQty').value) || 0;
-  const location = document.getElementById('prmLoc').value.trim();
-  if (!gangId) { showToast('Select a gang', 'error'); return; }
-  if (quantity <= 0) { showToast('Enter valid quantity', 'error'); return; }
-  state.workMeasurements.push(window.stampCreate({ id: 'meas_' + Date.now(), date, siteId, gangId, rateId, quantity, location, approved: false, projectId: state.currentProjectId }));
-  saveAllData(); _prRenderMeasureList();
-  document.getElementById('prmQty').value = ''; document.getElementById('prmLoc').value = '';
-  showToast('Measurement logged — pending approval', 'success');
-};
-
-/** approveMeasurement */
-function _prRenderApprovals() {
-  const c = document.getElementById('prContent');
-  if (!c) return;
-  const cur = getCurrencySymbol();
-  const pending = (state.workMeasurements || []).filter(m => m.projectId === state.currentProjectId && !m.approved);
-  c.innerHTML = `<div class="bg-white border rounded-xl overflow-hidden">
-    <div class="p-3 bg-amber-50 border-b text-sm font-bold text-amber-700">⏳ ${pending.length} measurement(s) awaiting engineer approval</div>
-    <table class="w-full text-xs"><thead class="bg-slate-50"><tr>
-      <th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Date</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Gang</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Work / Location</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Qty</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Value</th><th class="px-3 py-2 text-center font-bold uppercase text-slate-500">Action</th></tr></thead><tbody>
-    ${pending.map(m => {
-      const rate = (state.workItemRates || []).find(r => r.id === m.rateId);
-      const gang = (state.labourContractors || []).find(g => g.id === m.gangId);
-      const val = (rate?.rate || 0) * m.quantity;
-      return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2">${m.date}</td><td class="px-3 py-2 font-bold">${gang?.name || '—'}</td><td class="px-3 py-2">${rate?.workCategory || '—'}<div style="font-size:10px;color:#94a3b8;">${m.location || ''}</div></td><td class="px-3 py-2 text-right font-bold">${m.quantity} ${rate?.uom || ''}</td><td class="px-3 py-2 text-right font-bold">${cur}${val.toLocaleString('en-IN')}</td><td class="px-3 py-2 text-center"><button onclick="_prApprove('${m.id}')" style="background:#d6402c;color:#fff;border:none;border-radius:5px;padding:3px 10px;font-size:10px;font-weight:700;cursor:pointer;margin-right:3px;">Approve</button><button onclick="_prRejectMeasure('${m.id}')" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:5px;padding:3px 8px;font-size:10px;font-weight:700;cursor:pointer;">✕</button></td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">No pending approvals. ✓</td></tr>'}
-  </tbody></table></div>`;
-}
-window._prApprove = function(id) {
-  const m = (state.workMeasurements || []).find(x => x.id === id);
-  if (!m) return;
-  const user = (typeof getCurrentUser === 'function' && getCurrentUser()) ? getCurrentUser() : null;
-  m.approved = true; m.approvedBy = user?.name || user?.email || 'Engineer'; m.approvedAt = new Date().toISOString();
-  saveAllData(); _prRenderApprovals();
-  showToast('Measurement approved', 'success');
-};
-window._prRejectMeasure = function(id) {
-  if (!confirm('Reject and delete this measurement?')) return;
-  keepOnly('workMeasurements', x => x.id !== id);
-  saveAllData(); _prRenderApprovals();
-};
-
-/** calculateGangPayout + processGangAdvancesAndDeductions */
-function _prRenderPayout() {
-  const c = document.getElementById('prContent');
-  if (!c) return;
-  const gangs = _projectContractors();
-  const gangOpts = gangs.map(g => `<option value="${g.id}">${g.name}</option>`).join('') || '<option value="">No gangs</option>';
-  const m = new Date().toISOString().substring(0, 7);
-  c.innerHTML = `
-    <div class="bg-white border rounded-xl p-4">
-      <h4 class="font-bold text-slate-700 text-sm mb-3">💰 Calculate Gang Payout (Piece-Rate)</h4>
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-        <select id="prpGang" class="p-2 border rounded-lg text-sm bg-white">${gangOpts}</select>
-        <input id="prpStart" type="date" value="${m}-01" class="p-2 border rounded-lg text-sm">
-        <input id="prpEnd" type="date" value="${new Date().toISOString().split('T')[0]}" class="p-2 border rounded-lg text-sm">
-        <button onclick="_prCalcPayout()" class="bg-blue-600 text-white rounded-lg font-bold text-sm hover:bg-blue-700">Calculate</button>
-      </div>
-      <div id="prPayoutResult"></div>
-    </div>`;
-}
-window._prCalcPayout = function() {
-  const gangId = document.getElementById('prpGang').value;
-  const start = document.getElementById('prpStart').value;
-  const end = document.getElementById('prpEnd').value;
-  const cur = getCurrencySymbol();
-  if (!gangId) { showToast('Select a gang', 'error'); return; }
-  // Sum APPROVED, not-yet-paid measurements only (so a second Calculate after paying
-  // doesn't re-offer work already settled).
-  const meas = (state.workMeasurements || []).filter(m => m.gangId === gangId && m.approved && !m.paid && m.date >= start && m.date <= end);
-  if (!meas.length) { document.getElementById('prPayoutResult').innerHTML = '<p class="text-center text-emerald-600 py-6 font-bold">✓ No unpaid approved work in this period — the gang is settled.</p>'; return; }
-  let gross = 0;
-  const rows = meas.map(m => {
-    const rate = (state.workItemRates || []).find(r => r.id === m.rateId);
-    const val = (rate?.rate || 0) * m.quantity;
-    gross += val;
-    return `<tr style="border-bottom:1px solid #f1f5f9;"><td class="px-3 py-2">${m.date}</td><td class="px-3 py-2">${rate?.workCategory || '—'}</td><td class="px-3 py-2 text-right">${m.quantity} ${rate?.uom || ''}</td><td class="px-3 py-2 text-right">${cur}${(rate?.rate||0)}</td><td class="px-3 py-2 text-right font-bold">${cur}${val.toLocaleString('en-IN')}</td></tr>`;
-  }).join('');
-  // Gang's unsettled advances (advances recorded against the contractor's workers? Use contractor-level: advances on gang leader stored as labourAdvances with labourId = gangId)
-  const advances = (state.labourAdvances || []).filter(a => a.labourId === gangId && !a.settled).reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
-  // Payments already made to this gang not yet tied to a piece-rate payout (e.g. a
-  // Payment Out → Contractor from the Payments screen). Offset them so paying via
-  // either screen reconciles and the work is never billed/paid twice.
-  const priorExps = (state.expenses || []).filter(e => e.gangId === gangId && e.category === 'Piece-Rate Gang Payout' && !e.payoutId);
-  const priorPaid = priorExps.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-  const net = Math.max(0, gross - advances - priorPaid);
-  // Remember exactly which measurements this payout covers so _prPayGang can mark them paid.
-  window._prPayoutCtx = { gangId, start, end, measIds: meas.map(m => m.id), gross, advances, priorPaid, priorIds: priorExps.map(e => e.id), net };
-  const accOpts = state.accounts.map(a => `<option value="${a.id}">${a.name} (${a.type})</option>`).join('');
-  document.getElementById('prPayoutResult').innerHTML = `
-    <div class="border rounded-lg overflow-hidden mb-3"><table class="w-full text-xs"><thead class="bg-slate-50"><tr><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Date</th><th class="px-3 py-2 text-left font-bold uppercase text-slate-500">Work</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Qty</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Rate</th><th class="px-3 py-2 text-right font-bold uppercase text-slate-500">Value</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;font-size:13px;">
-      <div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:#64748b;">Gross (approved work)</span><span style="font-weight:700;color:#2563eb;">${cur}${gross.toLocaleString('en-IN')}</span></div>
-      <div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:#64748b;">Less: Gang Advances</span><span style="font-weight:700;color:#ea580c;">−${cur}${advances.toLocaleString('en-IN')}</span></div>
-      ${priorPaid > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:#64748b;">Less: Already paid to gang</span><span style="font-weight:700;color:#0284c7;">−${cur}${priorPaid.toLocaleString('en-IN')}</span></div>` : ''}
-      <div style="display:flex;justify-content:space-between;padding:8px 0 0;border-top:1px solid #e2e8f0;margin-top:6px;"><span style="font-weight:800;">Net Payable</span><span style="font-weight:800;font-size:16px;color:#d6402c;">${cur}${net.toLocaleString('en-IN')}</span></div>
-    </div>
-    <div class="flex gap-2 mt-3">
-      <select id="prpAccount" class="flex-1 p-2 border rounded-lg text-sm bg-white">${accOpts}</select>
-      <button onclick="_prPayGang('${gangId}',${net})" class="bg-emerald-600 text-white px-5 rounded-lg font-bold text-sm hover:bg-emerald-700">${net > 0 ? 'Pay ' + cur + net.toLocaleString('en-IN') : 'Settle (already paid)'}</button>
-    </div>`;
-};
-window._prPayGang = function(gangId, net) {
-  const ctx = (window._prPayoutCtx && window._prPayoutCtx.gangId === gangId) ? window._prPayoutCtx : null;
-  const hasCoverage = ctx && (((ctx.measIds || []).length) || ((ctx.priorIds || []).length));
-  if (net <= 0 && !hasCoverage) { showToast('Nothing to pay', 'warning'); return; }
-  const accountId = document.getElementById('prpAccount').value;
-  const gang = (state.labourContractors || []).find(g => g.id === gangId);
-  const date = new Date().toISOString().split('T')[0];
-  const payoutId = 'gpay_' + Date.now();
-  if (!state.expenses) state.expenses = [];
-  // Record a NEW cash payment only for the remaining balance; prior gang payments
-  // are consumed below rather than paid again.
-  if (net > 0) state.expenses.push({ id: 'exp_' + Date.now(), accountId, date, category: 'Piece-Rate Gang Payout', amount: net, remarks: `Piece-rate payout to ${gang?.name || 'gang'}`, projectId: state.currentProjectId, gangId, payoutId, gross: ctx?.gross, advances: ctx?.advances });
-  // Attribute (consume) prior unlinked gang payments to this settlement so they
-  // stop offsetting future payouts.
-  if (ctx && (ctx.priorIds || []).length) { const ps = new Set(ctx.priorIds); (state.expenses || []).forEach(e => { if (ps.has(e.id)) e.payoutId = payoutId; }); }
-  // Mark the covered measurements as paid so a re-Calculate doesn't re-offer them.
-  const idSet = new Set(ctx?.measIds || []);
-  (state.workMeasurements || []).forEach(m => { if (idSet.has(m.id)) { m.paid = true; m.payoutId = payoutId; m.paidDate = date; } });
-  // settle gang advances
-  (state.labourAdvances || []).filter(a => a.labourId === gangId && !a.settled).forEach(a => a.settled = true);
-  window._prPayoutCtx = null;
-  saveAllData();
-  window.renderPartiesList?.(); window.renderPartyTransactions?.();
-  if (typeof renderAccounts === 'function') { try { renderAccounts(); } catch {} }
-  showToast(net > 0 ? `Paid ${getCurrencySymbol()}${net.toLocaleString('en-IN')} to ${gang?.name || 'gang'}` : `${gang?.name || 'Gang'} work settled (already paid)`, 'success');
-  _prRenderPayout();
-};
+// Piece-rate work (work orders, daily logs, labour bills, BOQ labour cost) → pieceRate.js
 
 /** Total value of unreturned PPE for a worker (used in final settlement) */
 function _unreturnedPPEValue(labourId) {
@@ -6046,7 +6020,8 @@ export function saveAttendance() {
   if (!date) return showToast('Load attendance sheet first', 'error');
   // Attendance is scoped to the open project (no per-WO/site split anymore).
   const siteId = state.currentProjectId || 'site';
-  const labours = _projectLabour();
+  const labours = _projectLabour().filter(l => !window._payLocked?.(l.id, date));
+  if (labours.length < _projectLabour().length) showToast(`${_projectLabour().length - labours.length} worker(s) skipped — that month's payroll is approved`, 'warning');
   const projLabourIds = new Set(labours.map(l => l.id));
   keepOnly('attendanceLogs', a => !(a.date === date && projLabourIds.has(a.labourId)));
   labours.forEach(l => {

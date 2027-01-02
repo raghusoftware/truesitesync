@@ -90,6 +90,74 @@
     .sub{font-size:10px;color:#94a3b8;margin-top:2px}
     @media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:600px){.kpi-grid{grid-template-columns:1fr}.container{padding:12px}.tbl{font-size:11px}.tbl th,.tbl td{padding:8px 10px}}
+
+    /* Command Center additions */
+    .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    .tab{white-space:nowrap;flex:0 0 auto}
+    .attn{background:#fff;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+    .attn-ok{border-color:#a7f3d0}
+    .attn-h{font-size:12px;font-weight:800;color:#b45309;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+    .attn-row{display:flex;align-items:center;gap:9px;font-size:13px;color:#334155;padding:4px 0}
+    .attn-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .attn-cta{margin-left:auto;font-size:11px;font-weight:700;color:#fff;background:#dc2626;border:none;border-radius:7px;padding:4px 11px;cursor:pointer;font-family:inherit}
+    .attn-cta:hover{background:#b91c1c}
+    .sec-h{font-size:13px;font-weight:800;color:#0f172a;margin:18px 0 10px;display:flex;align-items:center;gap:8px}
+    .hcount{font-size:11px;font-weight:700;color:#fff;background:#94a3b8;border-radius:20px;padding:1px 8px}
+    .hact{font-size:11px;font-weight:700;color:#dc2626}
+    .note{font-size:11px;color:#94a3b8;line-height:1.5;margin-top:14px;padding:10px 12px;background:#f8fafc;border-radius:9px}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+    .ec{background:#fff;border:1px solid #fecaca;border-radius:11px;padding:12px}
+    .ec-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+    .ec-meta{font-size:10px;color:#94a3b8}
+    .ec-msg{font-size:12px;font-weight:600;color:#0f172a;line-height:1.4;word-break:break-word}
+    .bars{display:flex;flex-direction:column;gap:7px}
+    .bar-row{display:flex;align-items:center;gap:10px}
+    .bar-name{flex:0 0 130px;font-size:11px;font-weight:600;color:#334155;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bar-track{flex:1;height:14px;background:#f1f5f9;border-radius:7px;overflow:hidden}
+    .bar-fill{height:100%;background:linear-gradient(90deg,#dc2626,#ea580c);border-radius:7px}
+    .bar-val{flex:0 0 auto;font-size:11px;font-weight:700;color:#0f172a;font-family:'JetBrains Mono',monospace}
+    .chips{display:flex;flex-wrap:wrap;gap:7px}
+    .uchip{font-size:11px;color:#64748b;background:#f1f5f9;border-radius:20px;padding:4px 11px}.uchip b{color:#0f172a}
+    /* Follow-ups CRM */
+    .crm-st{display:inline-block;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;border:1px solid transparent}
+    .crm-new{background:#f1f5f9;color:#475569;border-color:#e2e8f0}
+    .crm-contacted{background:#eff6ff;color:#2563eb;border-color:#bfdbfe}
+    .crm-demo_booked{background:#f5f3ff;color:#7c3aed;border-color:#ddd6fe}
+    .crm-demo_done{background:#fdf4ff;color:#a21caf;border-color:#f5d0fe}
+    .crm-interested{background:#fffbeb;color:#b45309;border-color:#fde68a}
+    .crm-customer{background:#ecfdf5;color:#059669;border-color:#a7f3d0}
+    .crm-not_interested{background:#fef2f2;color:#dc2626;border-color:#fecaca}
+    .crm-src{font-size:9px;font-weight:700;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:1px 5px;margin-right:3px;text-transform:uppercase;letter-spacing:.3px}
+    .crm-last{font-size:11px;color:#475569}.crm-last .sub{margin-top:1px}
+    .crm-due{font-size:11px;font-weight:700;white-space:nowrap}
+    .crm-row-dnd td{opacity:.55}
+    .crm-dnd-tag{font-size:10px;font-weight:700;color:#dc2626;margin-left:6px;white-space:nowrap}
+    .crm-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:500;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}
+    .crm-box{background:#fff;border-radius:14px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden}
+    .crm-hd{padding:16px 18px;border-bottom:1px solid #e2e8f0;display:flex;gap:10px;align-items:flex-start}
+    .crm-hd h3{font-size:16px;font-weight:800;color:#0f172a}
+    .crm-x{margin-left:auto;border:none;background:#f1f5f9;border-radius:8px;width:32px;height:32px;font-size:16px;cursor:pointer;color:#475569}
+    .crm-bd{padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+    .crm-lbl{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+    .crm-types{display:flex;flex-wrap:wrap;gap:6px}
+    .crm-type{padding:8px 12px;border:1px solid #e2e8f0;background:#fff;border-radius:20px;font-size:12px;font-weight:700;color:#475569;cursor:pointer;font-family:inherit;min-height:36px}
+    .crm-type.on{background:#1e293b;border-color:#1e293b;color:#fff}
+    .crm-in{width:100%;padding:9px 11px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;font-family:inherit;color:#1e293b;outline:none;background:#fff}
+    .crm-in:focus{border-color:#3b82f6}
+    .crm-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+    .crm-quick button{padding:5px 10px;font-size:11px;font-weight:700;border:1px solid #e2e8f0;background:#f8fafc;border-radius:6px;cursor:pointer;font-family:inherit;color:#475569}
+    .crm-dndbox{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #fecaca;background:#fef2f2;border-radius:10px;font-size:12px;color:#991b1b;font-weight:600;cursor:pointer}
+    .crm-dndbox input{width:18px;height:18px;accent-color:#dc2626}
+    .crm-ft{padding:12px 18px;border-top:1px solid #e2e8f0;display:flex;gap:8px;justify-content:flex-end}
+    .crm-save{padding:10px 18px;background:#059669;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+    .crm-save:disabled{opacity:.6}
+    .crm-demo{border:1px solid #ddd6fe;background:#faf5ff;border-radius:10px;padding:10px 12px}
+    .crm-gcal{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#2563eb;text-decoration:none}
+    .crm-hist{border-top:1px dashed #e2e8f0;padding-top:10px}
+    .crm-h-item{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
+    .crm-h-ic{width:24px;text-align:center}
+    .crm-h-meta{font-size:10px;color:#94a3b8;margin-top:1px}
+    @media(max-width:600px){.crm-ov{padding:0;align-items:flex-end}.crm-box{border-radius:14px 14px 0 0;max-height:92vh;overflow:auto}}
   </style>
 </head>
 <body>
@@ -123,11 +191,18 @@
   </div>
 
   <div class="container">
-    <div class="kpi-grid" id="kpiGrid"></div>
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('users',this)">Users</button>
-      <button class="tab" onclick="switchTab('leads',this)">Download Leads</button>
-      <button class="tab" onclick="switchTab('orgs',this)">Organizations</button>
+    <div id="attnStrip"></div>
+    <div class="tabs" id="tabBar">
+      <button class="tab active" data-tab="command" onclick="switchTab('command',this)">Command</button>
+      <button class="tab" data-tab="follow" onclick="switchTab('follow',this)">Follow-ups</button>
+      <button class="tab" data-tab="support" onclick="switchTab('support',this)">Support</button>
+      <button class="tab" data-tab="health" onclick="switchTab('health',this)">Health &amp; Churn</button>
+      <button class="tab" data-tab="sales" onclick="switchTab('sales',this)">Sales</button>
+      <button class="tab" data-tab="product" onclick="switchTab('product',this)">Product</button>
+      <button class="tab" data-tab="revenue" onclick="switchTab('revenue',this)">Revenue</button>
+      <button class="tab" data-tab="users" onclick="switchTab('users',this)">Users</button>
+      <button class="tab" data-tab="leads" onclick="switchTab('leads',this)">Leads</button>
+      <button class="tab" data-tab="orgs" onclick="switchTab('orgs',this)">Companies</button>
     </div>
     <div id="tabContent"></div>
   </div>
@@ -178,10 +253,9 @@ async function doLogout() {
 
 async function loadData() {
   if (!sb) return;
-  const kpiEl = document.getElementById('kpiGrid');
   const tabEl = document.getElementById('tabContent');
-  kpiEl.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#94a3b8;">Loading...</div>';
-  tabEl.innerHTML = '';
+  document.getElementById('attnStrip').innerHTML = '';
+  tabEl.innerHTML = '<div class="empty">Loading command data…</div>';
 
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -192,37 +266,183 @@ async function loadData() {
     if (!res.ok) throw new Error('Error ' + res.status);
     _data = await res.json();
     if (_data.error) throw new Error(_data.error);
-    renderKPIs();
-    renderUsers();
+    _intel = deriveIntel(_data);
+    renderAttention();
+    switchTab(_tab || 'command');
   } catch(e) {
-    kpiEl.innerHTML = '';
+    document.getElementById('attnStrip').innerHTML = '';
     tabEl.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>' + e.message + '</div>';
   }
 }
 
-function renderKPIs() {
-  if (!_data) return;
-  const s = _data.stats;
-  document.getElementById('kpiGrid').innerHTML = [
-    kpi(s.totalUsers, 'Total Users', '#2563eb'),
-    kpi(s.activeToday, 'Active Today', '#059669'),
-    kpi(s.activeWeek, 'Active 7 Days', '#0891b2'),
-    kpi(s.activeMonth ?? '—', 'Active 30 Days', '#0e7490'),
-    kpi(s.paidOrgs, 'Paying Companies', '#059669'),
-    kpi('₹' + (s.totalRevenue||0).toLocaleString('en-IN'), 'Revenue Received', '#059669'),
-    kpi(s.withProjects, 'With Projects', '#7c3aed'),
-    kpi(s.totalLeads, 'Downloads', '#ea580c'),
-  ].join('');
+// ═══ Command Center intel ═══
+let _intel = null, _tab = 'command';
+const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
+const tms = d => d ? new Date(d).getTime() : 0;
+const waLink = p => { const x = String(p||'').replace(/[^0-9]/g,''); return x ? 'https://wa.me/'+(x.length===10?'91'+x:x) : ''; };
+const fmtDT = d => d ? new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
+
+function deriveIntel(data) {
+  const users = data.users||[], orgs = data.orgs||[], N = Date.now();
+  const orgLast = {};
+  users.forEach(u => { if (!u.org_id) return; const la = tms(u.last_active); if (la > (orgLast[u.org_id]||0)) orgLast[u.org_id] = la; });
+  const companies = orgs.map(o => {
+    const lastActive = orgLast[o.id] || tms(o.last_paid_at) || 0;
+    const plan = String(o.plan||'free').toLowerCase();
+    const paidUntil = tms(o.paid_until);
+    const everPaid = (o.payments||0) > 0 || (o.paid_total||0) > 0;
+    const isPaid = everPaid && (!paidUntil || paidUntil >= N);
+    const isLapsed = everPaid && paidUntil && paidUntil < N;
+    const trialEnd = tms(o.trial_ends_at) || (tms(o.created_at) + 6*DAY);
+    const onTrial = !everPaid && plan === 'free';
+    return { id:o.id, name:o.name||'(unnamed)', email:o.email||'', phone:o.phone||'', plan,
+      projects:o.projects||0, createdAt:o.created_at, isActive:o.is_active!==false,
+      lastActive:lastActive||null, dormantDays:lastActive?Math.floor((N-lastActive)/DAY):null,
+      everPaid, isPaid, isLapsed, onTrial, trialDaysLeft:Math.ceil((trialEnd-N)/DAY),
+      paidTotal:o.paid_total||0, paidPlan:o.paid_plan||null, paidUntil:o.paid_until||null, pending:o.pending||0 };
+  });
+  const risk = {
+    lapsed: companies.filter(c => c.isLapsed),
+    trialEnding: companies.filter(c => c.onTrial && c.trialDaysLeft >= 0 && c.trialDaysLeft <= 7),
+    dormantPaid: companies.filter(c => c.isPaid && c.dormantDays != null && c.dormantDays >= 14),
+    pendingPay: companies.filter(c => !c.isPaid && c.pending > 0),
+  };
+  const paid = companies.filter(c => c.everPaid), planRev = {};
+  paid.forEach(c => { const k = c.paidPlan||c.plan||'other'; (planRev[k] = planRev[k]||{plan:k,orgs:0,revenue:0}); planRev[k].orgs++; planRev[k].revenue += c.paidTotal; });
+  return { companies, risk, planRev: Object.values(planRev).sort((a,b)=>b.revenue-a.revenue),
+    activeBook: companies.filter(c=>c.isPaid).reduce((s,c)=>s+c.paidTotal,0),
+    payingNow: companies.filter(c=>c.isPaid).length, paidEver: paid.length };
 }
 
-function kpi(v,l,c) {
-  return '<div class="kpi" style="border-left-color:'+c+'"><div class="kpi-val mono">'+v+'</div><div class="kpi-label">'+l+'</div></div>';
+function renderAttention() {
+  const el = document.getElementById('attnStrip'); if (!el || !_intel) return;
+  const s = _data.stats||{}, r = _intel.risk, items = [];
+  const dt = crmDemosToday();
+  if (dt) items.push(['#7c3aed','<b>'+dt+'</b> demo'+(dt>1?'s':'')+' booked for today','follow','See']);
+  const due = crmDueCount();
+  if (due) items.push(['#2563eb','<b>'+due+'</b> follow-up'+(due>1?'s':'')+' due today','follow','Open']);
+  if (s.errors24h) items.push(['#dc2626','<b>'+s.errors24h+'</b> app error'+(s.errors24h>1?'s':'')+' in last 24h','support','Triage']);
+  if (r.lapsed.length) items.push(['#dc2626','<b>'+r.lapsed.length+'</b> paid '+(r.lapsed.length>1?'companies':'company')+' lapsed','health','View']);
+  if (r.trialEnding.length) items.push(['#d97706','<b>'+r.trialEnding.length+'</b> trial'+(r.trialEnding.length>1?'s':'')+' ending ≤7 days','health','Convert']);
+  if (r.dormantPaid.length) items.push(['#ea580c','<b>'+r.dormantPaid.length+'</b> paying '+(r.dormantPaid.length>1?'companies':'company')+' dormant 14d+','health','Re-engage']);
+  if (r.pendingPay.length) items.push(['#ea580c','<b>'+r.pendingPay.length+'</b> payment'+(r.pendingPay.length>1?'s':'')+' pending','revenue','Check']);
+  if (!items.length) { el.innerHTML = '<div class="attn attn-ok"><div class="attn-h" style="color:#059669">✓ All clear — nothing critical right now</div></div>'; return; }
+  el.innerHTML = '<div class="attn"><div class="attn-h">⚡ Needs attention now</div>' + items.map(a =>
+    '<div class="attn-row"><span class="attn-dot" style="background:'+a[0]+'"></span><span>'+a[1]+'</span><button class="attn-cta" onclick="switchTab(\''+a[2]+'\')">'+a[3]+'</button></div>').join('') + '</div>';
+}
+
+function kpi2(v,l,c,sub) {
+  return '<div class="kpi" style="border-left-color:'+c+'"><div class="kpi-val mono">'+v+'</div><div class="kpi-label">'+l+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div>';
+}
+
+function renderCommand() {
+  const c = document.getElementById('tabContent'), s = _data.stats||{}, d = _intel;
+  const conv = s.totalOrgs ? Math.round((d.paidEver||s.paidOrgs||0)/s.totalOrgs*100) : 0;
+  const active30 = d.companies.filter(x => x.dormantDays != null && x.dormantDays <= 30).length;
+  c.innerHTML = '<div class="sec-h">Business health — at a glance</div><div class="kpi-grid">'
+    + kpi2(inr(s.mrr), 'MRR', '#059669', (s.activeSubs||0)+' active subs')
+    + kpi2(inr(s.arr), 'ARR (run-rate)', '#059669', 'annualized')
+    + kpi2(inr(s.totalRevenue), 'Revenue collected', '#10b981', 'lifetime')
+    + kpi2(s.totalOrgs ?? '—', 'Companies', '#dc2626', active30+' active 30d')
+    + kpi2(s.activeToday ?? '—', 'Active today', '#ea580c', (s.activeWeek??0)+' this week')
+    + kpi2(d.payingNow ?? '—', 'Paying now', '#7c3aed', (d.paidEver||0)+' ever')
+    + kpi2(conv+'%', 'Paid conversion', '#2563eb', 'of all companies')
+    + kpi2((s.errors24h!=null?s.errors24h:'—'), 'Errors 24h', s.errors24h?'#dc2626':'#94a3b8', (s.errors7d!=null?s.errors7d+' in 7d':''))
+    + '</div><div class="note">MRR counts active subscriptions with a confirmed term (annual plans ÷ 12). “Revenue collected” is lifetime confirmed payments. Pending / abandoned checkouts are excluded from both.</div>';
+}
+
+function renderSupport() {
+  const c = document.getElementById('tabContent'), groups = _data.errorGroups||[], recent = _data.errors||[];
+  if (!groups.length && !recent.length) { c.innerHTML = '<div class="empty"><div class="empty-icon">🛟</div>No errors logged — clean run.</div>'; return; }
+  const recurring = groups.filter(g => g.count >= 3);
+  let h = '';
+  if (recurring.length) {
+    h += '<div class="sec-h" style="color:#dc2626">🔁 Recurring problems — fix at the product level</div><div class="cards">'
+      + recurring.map(g => '<div class="ec"><div class="ec-top"><span class="chip chip-red">'+g.count+'×</span><span class="ec-meta">'+(g.users||0)+' user'+(g.users===1?'':'s')+' · '+fmtDT(g.last_seen)+'</span></div><div class="ec-msg">'+esc(g.message)+'</div>'+(g.source?'<div class="sub">source: '+esc(g.source)+(g.app_version?' · v'+esc(g.app_version):'')+'</div>':'')+'</div>').join('') + '</div>';
+  }
+  h += '<div class="sec-h">Latest errors ('+recent.length+')</div><div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>When</th><th>Message</th><th>Source</th><th>User</th><th>Ver</th></tr></thead><tbody>';
+  recent.slice(0,80).forEach(e => {
+    h += '<tr><td class="nowrap" style="font-size:11px;color:#64748b">'+fmtDT(e.created_at)+'</td><td style="max-width:360px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(esc(e.message)||'—')+'</div></td><td style="color:#64748b">'+(esc(e.source)||'—')+'</td><td style="color:#64748b;font-size:11px">'+(esc(e.user_email)||'—')+'</td><td class="nowrap" style="color:#64748b">'+(esc(e.app_version)||'—')+'</td></tr>';
+  });
+  c.innerHTML = h + '</tbody></table></div>';
+}
+
+function companyRow(c) {
+  const wa = waLink(c.phone);
+  const reach = wa ? '<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener">WhatsApp</a>' : (c.email ? '<a class="abtn abtn-blue" href="mailto:'+esc(c.email)+'">Email</a>' : '<span style="color:#cbd5e1">—</span>');
+  return '<tr><td><div class="user-name">'+esc(c.name)+'</div><div class="user-email">'+esc(c.email||c.phone||'')+'</div></td><td class="center"><span class="chip chip-purple">'+esc(c.plan)+'</span></td><td class="center" style="font-size:11px;color:#64748b">'+(c.dormantDays!=null?c.dormantDays+'d ago':'never')+'</td><td class="center">'+c._act+'</td><td class="center nowrap">'+reach+'</td></tr>';
+}
+
+function renderHealth() {
+  const c = document.getElementById('tabContent'), r = _intel.risk;
+  const block = (title,color,list,act) => {
+    if (!list.length) return '';
+    list.forEach(x => x._act = act(x));
+    return '<div class="sec-h" style="color:'+color+'">'+title+' <span class="hcount">'+list.length+'</span></div><div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Company</th><th class="center">Plan</th><th class="center">Last active</th><th class="center">Do this</th><th class="center">Reach</th></tr></thead><tbody>'+list.map(companyRow).join('')+'</tbody></table></div>';
+  };
+  let h = '';
+  h += block('💸 Lapsed — paid, now expired', '#dc2626', r.lapsed, () => '<span class="hact">Call to renew</span>');
+  h += block('⏳ Trials ending ≤7 days', '#d97706', r.trialEnding, x => '<span class="hact">'+x.trialDaysLeft+'d left — close</span>');
+  h += block('😴 Paying but dormant 14d+', '#ea580c', r.dormantPaid, () => '<span class="hact">Re-engage</span>');
+  h += block('🧾 Payment pending', '#2563eb', r.pendingPay, () => '<span class="hact">Confirm payment</span>');
+  c.innerHTML = h || '<div class="empty"><div class="empty-icon">🛡️</div>No at-risk companies. Retention is healthy.</div>';
+}
+
+function renderSales() {
+  const c = document.getElementById('tabContent'), s = _data.stats||{}, leads = _data.leads||[], demo = _data.demoLeads||[];
+  const wk = Date.now() - 7*DAY, lw = leads.filter(l => tms(l.downloaded_at) > wk).length, dw = demo.filter(l => tms(l.created_at) > wk).length;
+  const conv = s.totalOrgs ? Math.round((_intel.paidEver||s.paidOrgs||0)/s.totalOrgs*100) : 0;
+  let h = '<div class="kpi-grid">'+kpi2(lw,'Downloads this week','#ea580c',leads.length+' total')+kpi2(dw,'Demo reqs this week','#7c3aed',demo.length+' total')+kpi2(conv+'%','Trial → Paid','#059669','all-time')+kpi2(_intel.payingNow,'Paying companies','#dc2626','')+'</div>';
+  h += '<div class="sec-h">🎥 Demo requests</div>';
+  if (!demo.length) h += '<div class="empty" style="padding:24px">No demo requests yet.</div>';
+  else {
+    h += '<div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Company</th><th>Phone</th><th>Interest</th><th class="center">When</th></tr></thead><tbody>';
+    demo.forEach(l => { const wa = waLink(l.phone); h += '<tr><td style="font-weight:600">'+(esc(l.name)||'—')+crmTag(l.phone,l.email)+'</td><td style="color:#64748b">'+(esc(l.company)||'—')+'</td><td>'+(wa?'<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener">'+esc(l.phone)+'</a>':(esc(l.phone)||'—'))+'</td><td style="color:#64748b">'+(esc(l.interest)||'—')+'</td><td class="center nowrap" style="font-size:11px;color:#64748b">'+fmtDT(l.created_at)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  h += '<div class="sec-h">⬇️ Download leads</div>';
+  if (!leads.length) h += '<div class="empty" style="padding:24px">No download leads yet.</div>';
+  else {
+    h += '<div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="center">Platform</th><th class="center">When</th></tr></thead><tbody>';
+    leads.forEach(l => { const wa = waLink(l.phone), pc = l.platform==='windows'?'chip-blue':'chip-green'; h += '<tr><td style="font-weight:600">'+(esc(l.name)||'—')+crmTag(l.phone,l.email)+'</td><td>'+(wa?'<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener">'+esc(l.phone)+'</a>':(esc(l.phone)||'—'))+'</td><td style="color:#64748b;font-size:12px">'+(esc(l.email)||'—')+'</td><td class="center"><span class="chip '+pc+'">'+(esc(l.platform)||'—')+'</span></td><td class="center nowrap" style="font-size:11px;color:#64748b">'+fmtDT(l.downloaded_at)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  c.innerHTML = h;
+}
+
+function renderProduct() {
+  const c = document.getElementById('tabContent'), mods = _data.moduleUsage||[];
+  if (!mods.length) { c.innerHTML = '<div class="empty"><div class="empty-icon">📊</div>No module usage recorded yet.</div>'; return; }
+  const max = Math.max.apply(null, mods.map(m => m.records||0).concat([1]));
+  const top = mods.slice(0,14), bottom = mods.slice().reverse().slice(0,10);
+  let h = '<div class="sec-h">🔥 Top modules by adoption (companies using each)</div><div class="bars">';
+  top.forEach(m => { h += '<div class="bar-row"><div class="bar-name">'+esc(m.module)+'</div><div class="bar-track"><div class="bar-fill" style="width:'+Math.max(4,Math.round((m.records/max)*100))+'%"></div></div><div class="bar-val">'+(m.records||0).toLocaleString('en-IN')+'<span style="color:#94a3b8"> · '+(m.orgs||0)+' co</span></div></div>'; });
+  h += '</div><div class="sec-h">🧊 Least-used — candidates to cut or fix</div><div class="chips">'+bottom.map(m => '<span class="uchip">'+esc(m.module)+' <b>'+(m.records||0)+'</b></span>').join('')+'</div>';
+  c.innerHTML = h;
+}
+
+function renderRevenue() {
+  const c = document.getElementById('tabContent'), s = _data.stats||{}, d = _intel;
+  const arpu = d.paidEver ? s.totalRevenue/Math.max(d.paidEver,1) : 0;
+  let h = '<div class="kpi-grid">'+kpi2(inr(s.mrr),'MRR','#059669',(s.activeSubs||0)+' active subs')+kpi2(inr(s.arr),'ARR (run-rate)','#059669','annualized')+kpi2(inr(s.totalRevenue),'Revenue collected','#10b981','lifetime')+kpi2(inr(d.activeBook),'Active book','#dc2626','valid subs')+kpi2(inr(arpu),'Avg / paid company','#2563eb','lifetime')+'</div>';
+  h += '<div class="sec-h">Revenue by plan</div>';
+  if (!d.planRev.length) h += '<div class="empty" style="padding:24px">No confirmed payments yet.</div>';
+  else {
+    h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Plan</th><th class="center">Paid companies</th><th class="right">Revenue</th></tr></thead><tbody>';
+    d.planRev.forEach(p => { h += '<tr><td><span class="chip chip-purple">'+esc(p.plan)+'</span></td><td class="center" style="font-weight:700">'+p.orgs+'</td><td class="right" style="font-weight:700">'+inr(p.revenue)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  h += '<div class="note">MRR &amp; ARR count active subscriptions with a confirmed term (annual ÷ 12). “Active book” is lifetime paid from companies whose paid period hasn’t expired. Cash received, not accrual.</div>';
+  c.innerHTML = h;
 }
 
 function switchTab(t, btn) {
+  _tab = t;
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  if (t==='users') renderUsers(); else if (t==='leads') renderLeads(); else renderOrgs();
+  const el = btn || document.querySelector('.tab[data-tab="'+t+'"]');
+  if (el) el.classList.add('active');
+  const map = { follow:renderFollow, command:renderCommand, support:renderSupport, health:renderHealth, sales:renderSales, product:renderProduct, revenue:renderRevenue, users:renderUsers, leads:renderLeads, orgs:renderOrgs };
+  (map[t] || renderCommand)();
 }
 
 // ═══ Users: filters ═══
@@ -330,7 +550,7 @@ function renderUsers() {
     if (u.paid_total) paySub = '₹' + Number(u.paid_total).toLocaleString('en-IN') + (u.last_paid_at ? ' · ' + fmtDate(u.last_paid_at) : '');
     if (u.paid_until) paySub += '<br>till ' + fmtDate(u.paid_until);
 
-    h += '<tr><td><div class="user-name">'+esc(u.name||u.email.split('@')[0])+'</div><div class="user-email">'+esc(u.email)+(u.phone?' · '+esc(u.phone):'')+'</div>'+(u.org_name?'<div class="user-org">'+esc(u.org_name)+'</div>':'')+'</td>';
+    h += '<tr><td><div class="user-name">'+esc(u.name||u.email.split('@')[0])+crmTag(u.phone,u.email)+'</div><div class="user-email">'+esc(u.email)+(u.phone?' · '+esc(u.phone):'')+'</div>'+(u.org_name?'<div class="user-org">'+esc(u.org_name)+'</div>':'')+'</td>';
     h += '<td class="center" style="font-weight:700;">'+(u.projects||0)+'</td>';
     h += '<td class="center"><span class="chip '+(pc[u.org_plan]||'chip-gray')+'">'+esc(u.org_plan||'free')+'</span></td>';
     h += '<td class="center">'+stChip+(paySub?'<div class="sub">'+paySub+'</div>':'')+'</td>';
@@ -448,6 +668,282 @@ function deleteUser(userId, email) {
 }
 
 document.getElementById('adminPass').addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
+
+// ═══ Follow-ups (simple CRM) ═══
+// One contact list from demo requests, download leads and sign-ups, matched by phone/email.
+// Each contact keeps a status, a next follow-up date, a do-not-contact flag and a log (table sa_crm).
+const CRM_ST = [
+  ['new','New'], ['contacted','Contacted'], ['demo_booked','Demo booked'], ['demo_done','Demo given'],
+  ['interested','Interested'], ['customer','Customer'], ['not_interested','Not interested'],
+];
+const CRM_ST_L = Object.fromEntries(CRM_ST);
+const CRM_TYPES = [['call','📞','Call'],['whatsapp','💬','WhatsApp'],['demo','🎥','Demo'],['email','✉️','Email'],['note','📝','Note']];
+const CRM_IC = { call:'📞', whatsapp:'💬', demo:'🎥', email:'✉️', note:'📝', status:'🔁' };
+const _cf = { f:'todo', src:'all', q:'' };
+const DEMO_MODES = [['meet','Google Meet / video call'],['phone','Phone call'],['office','At our office'],['site','At their site / office']];
+const DEMO_MODE_L = Object.fromEntries(DEMO_MODES);
+const fmtDemo = d => d ? new Date(d).toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}) : '';
+/** Google Calendar "add event" link, filled in — the user taps Save once. */
+function gcalUrl(c, at, mins, mode, extra) {
+  const st = new Date(at), en = new Date(st.getTime() + (mins || 30) * 60000);
+  const g = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const details = ['True Site Sync demo', 'Contact: ' + c.name + (c.company ? ' (' + c.company + ')' : ''),
+    c.phone ? 'Phone: ' + c.phone : '', c.phone && waLink(c.phone) ? 'WhatsApp: ' + waLink(c.phone) : '', c.email ? 'Email: ' + c.email : '',
+    mode ? 'How: ' + (DEMO_MODE_L[mode] || mode) : '', c.notes.length ? 'Their request: ' + c.notes.join(' · ') : '', extra || ''].filter(Boolean).join('\n');
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+    + '&text=' + encodeURIComponent('Demo: ' + c.name + (c.company ? ' — ' + c.company : '') + ' (True Site Sync)')
+    + '&dates=' + g(st) + '/' + g(en)
+    + '&details=' + encodeURIComponent(details)
+    + '&location=' + encodeURIComponent(mode ? (DEMO_MODE_L[mode] || '') : '');
+}
+const localDT = d => { const x = new Date(d); const z = new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString(); return [z.slice(0, 10), z.slice(11, 16)]; };
+const phoneKey = p => { const d = String(p||'').replace(/[^0-9]/g,''); return d.length >= 10 ? 'p:'+d.slice(-10) : ''; };
+const mailKey = e => { const m = String(e||'').trim().toLowerCase(); return m.includes('@') ? 'e:'+m : ''; };
+const todayISO = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const addDaysISO = n => { const d = new Date(); d.setDate(d.getDate()+n); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const agoTxt = d => { if (!d) return ''; const m = Math.floor((Date.now()-tms(d))/60000); if (m < 60) return m <= 1 ? 'just now' : m+'m ago'; const h = Math.floor(m/60); if (h < 24) return h+'h ago'; const dd = Math.floor(h/24); return dd === 1 ? 'yesterday' : dd+'d ago'; };
+
+function crmIndex() {
+  const idx = {};
+  (_data?.crm || []).forEach(r => { idx[r.key] = r; });
+  return idx;
+}
+
+function buildContacts() {
+  const list = [], byKey = {}, idx = crmIndex();
+  const add = (rec) => {
+    const pk = phoneKey(rec.phone), ek = mailKey(rec.email);
+    let c = (pk && byKey[pk]) || (ek && byKey[ek]) || null;
+    if (!c) { c = { name:'', company:'', phone:'', email:'', srcs:[], firstAt:null, notes:[], userIds:[] }; list.push(c); }
+    if (!c.name && rec.name) c.name = rec.name;
+    if (!c.company && rec.company) c.company = rec.company;
+    if (!c.phone && rec.phone) c.phone = rec.phone;
+    if (!c.email && rec.email) c.email = rec.email;
+    if (!c.srcs.includes(rec.src)) c.srcs.push(rec.src);
+    if (rec.at && (!c.firstAt || tms(rec.at) < tms(c.firstAt))) c.firstAt = rec.at;
+    if (rec.note) c.notes.push(rec.note);
+    if (rec.paid) c.paid = true;
+    if (rec.userId) c.userIds.push(rec.userId);
+    const npk = phoneKey(c.phone), nek = mailKey(c.email);
+    if (npk) byKey[npk] = c; if (nek) byKey[nek] = c;
+  };
+  (_data?.demoLeads || []).forEach(l => add({ src:'Demo', name:l.name, company:l.company, phone:l.phone, email:l.email, at:l.created_at, note:[l.interest, l.note].filter(Boolean).join(' · ') }));
+  (_data?.leads || []).forEach(l => add({ src:'Download', name:l.name, phone:l.phone, email:l.email, at:l.downloaded_at }));
+  (_data?.users || []).forEach(u => add({ src:'Sign-up', name:u.name, company:u.org_name, phone:u.phone, email:u.email, at:u.created_at, userId:u.id,
+    paid: u.payment_status === 'paid' || u.payment_status === 'manual' }));
+  list.forEach(c => {
+    const pk = phoneKey(c.phone), ek = mailKey(c.email);
+    c.key = pk || ek || ('id:' + (c.userIds[0] || c.name || Math.random()));
+    c.crm = idx[pk] || idx[ek] || idx[c.key] || null;
+    if (c.crm && c.crm.key !== c.key) c.key = c.crm.key;     // keep the key it was first saved under
+    c.status = c.crm?.status || (c.paid ? 'customer' : 'new');
+    c.dnd = !!c.crm?.dnd;
+    c.next = c.crm?.next_at || null;
+    c.last = (c.crm?.log || [])[0] || null;
+    c.demoAt = c.crm?.demo_at || null; c.demoMin = c.crm?.demo_min || 30; c.demoMode = c.crm?.demo_mode || 'meet';
+    if (!c.name) c.name = (c.email || '').split('@')[0] || c.phone || 'Unknown';
+  });
+  return list;
+}
+
+/** Contacts for the "N due" alert and other tabs. */
+function crmLookup(phone, email) {
+  const idx = crmIndex();
+  return idx[phoneKey(phone)] || idx[mailKey(email)] || null;
+}
+function crmTag(phone, email) {
+  const r = crmLookup(phone, email);
+  if (!r) return '';
+  if (r.dnd) return '<span class="crm-dnd-tag">🚫 Do not contact</span>';
+  return ' <span class="crm-st crm-'+r.status+'" style="margin-left:4px">'+esc(CRM_ST_L[r.status]||r.status)+'</span>';
+}
+function crmDemosToday() {
+  const t = todayISO();
+  return (_data?.crm || []).filter(r => !r.dnd && r.status === 'demo_booked' && r.demo_at && localDT(r.demo_at)[0] === t).length;
+}
+function crmDueCount() {
+  const t = todayISO();
+  return (_data?.crm || []).filter(r => !r.dnd && r.status !== 'customer' && r.next_at && r.next_at <= t).length;
+}
+
+const CRM_FILTERS = [
+  ['todo','To do'], ['due','Due today'], ['demos','Upcoming demos 📅'], ['new','Never contacted'], ['interested','Interested / demo'],
+  ['customer','Customers'], ['dnd','Not interested 🚫'], ['all','All'],
+];
+function crmMatch(c, f, t) {
+  if (f === 'all') return true;
+  if (f === 'dnd') return c.dnd;
+  if (c.dnd) return false;                       // never show do-not-contact people anywhere else
+  if (f === 'customer') return c.status === 'customer';
+  if (c.status === 'customer') return false;
+  if (f === 'todo') return !c.next || c.next <= t;
+  if (f === 'due') return !!c.next && c.next <= t;
+  if (f === 'demos') return c.status === 'demo_booked' && !!c.demoAt && localDT(c.demoAt)[0] >= t;
+  if (f === 'new') return !c.last;
+  if (f === 'interested') return ['interested','demo_booked','demo_done'].includes(c.status);
+  return true;
+}
+
+function renderFollow() {
+  const el = document.getElementById('tabContent'), t = todayISO();
+  const all = buildContacts();
+  const q = _cf.q.trim().toLowerCase();
+  const base = all.filter(c => (_cf.src === 'all' || c.srcs.includes(_cf.src))
+    && (!q || [c.name, c.company, c.phone, c.email].some(v => String(v||'').toLowerCase().includes(q))));
+  const rows = base.filter(c => crmMatch(c, _cf.f, t));
+  rows.sort((a, b) => {
+    if (_cf.f === 'demos') return tms(a.demoAt) - tms(b.demoAt);
+    const ad = a.next && a.next <= t, bd = b.next && b.next <= t;
+    if (ad !== bd) return ad ? -1 : 1;
+    if (ad && bd && a.next !== b.next) return a.next < b.next ? -1 : 1;
+    return tms(b.firstAt) - tms(a.firstAt);
+  });
+  window._crmRows = rows;
+
+  let h = '<div class="filters">' + CRM_FILTERS.map(([k, l]) =>
+    '<button class="fchip' + (_cf.f === k ? ' on' : '') + '" onclick="_cf.f=\'' + k + '\';renderFollow()">' + l + '<b>' + base.filter(c => crmMatch(c, k, t)).length + '</b></button>').join('') + '</div>';
+  h += '<div class="filters"><select class="fsel" onchange="_cf.src=this.value;renderFollow()">'
+    + [['all','From: everywhere'],['Demo','Demo requests'],['Download','App downloads'],['Sign-up','Sign-ups']].map(([k, l]) => '<option value="'+k+'"'+(_cf.src===k?' selected':'')+'>'+l+'</option>').join('')
+    + '</select><input class="fsearch" id="crmSearch" placeholder="Search name, company, phone, email…" value="'+esc(_cf.q)+'" oninput="_cf.q=this.value;crmKeepFocus()">'
+    + '<span class="fcount">'+rows.length+' of '+all.length+' contacts</span></div>';
+
+  if (!rows.length) { el.innerHTML = h + '<div class="tbl-wrap"><div class="empty">'+(_cf.f==='due'||_cf.f==='todo' ? '✓ Nothing to follow up right now' : 'No contacts here')+'</div></div>'; return; }
+
+  h += '<div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Contact</th><th class="center">Status</th><th>Last contact</th><th class="center">Next follow-up</th><th class="center">Actions</th></tr></thead><tbody>';
+  rows.slice(0, 300).forEach((c, i) => {
+    const wa = waLink(c.phone), tel = String(c.phone||'').replace(/[^0-9+]/g,'');
+    const last = c.last ? '<div class="crm-last">'+(CRM_IC[c.last.type]||'•')+' '+esc((c.last.text||'').slice(0,70)||({call:'Called',whatsapp:'WhatsApp sent',demo:'Demo given',email:'Email sent',note:'Note',status:'Status changed'}[c.last.type]||''))+'<div class="sub">'+agoTxt(c.last.at)+(c.crm?.log?.length>1?' · '+c.crm.log.length+' touches':'')+'</div></div>'
+      : '<span style="color:#cbd5e1;font-size:11px">Not contacted yet</span>';
+    let due = '<span style="color:#cbd5e1">—</span>';
+    if (c.dnd) due = '<span class="crm-dnd-tag" style="margin:0">🚫 Don\'t contact</span>';
+    else if (c.status === 'demo_booked' && c.demoAt) { const dd = localDT(c.demoAt)[0], past = tms(c.demoAt) < Date.now(); due = '<span class="crm-due" style="color:'+(past?'#dc2626':dd===t?'#d97706':'#7c3aed')+'">🎥 '+(dd===t?'Today, '+new Date(c.demoAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):fmtDemo(c.demoAt))+'</span><div class="sub">'+esc(DEMO_MODE_L[c.demoMode]||'')+'</div><a class="crm-gcal" href="'+gcalUrl(c, c.demoAt, c.demoMin, c.demoMode)+'" target="_blank" rel="noopener">📅 Google Calendar</a>'; }
+    else if (c.next) { const od = c.next < t, td = c.next === t; due = '<span class="crm-due" style="color:'+(od?'#dc2626':td?'#d97706':'#475569')+'">'+(td?'Today':od?'Overdue · ':'')+(td?'':fmtDate(c.next))+'</span>'; }
+    const acts = c.dnd ? '<button class="abtn" onclick="crmOpen('+i+')">View / undo</button>'
+      : (tel ? '<a class="abtn abtn-blue" href="tel:'+esc(tel)+'" onclick="crmOpen('+i+',\'call\')">📞 Call</a>' : '')
+      + (wa ? '<a class="abtn abtn-green" href="'+wa+'" target="_blank" rel="noopener" onclick="crmOpen('+i+',\'whatsapp\')">💬 WhatsApp</a>' : '')
+      + '<button class="abtn" onclick="crmOpen('+i+',null,true)">📅 Book demo</button>'
+      + '<button class="abtn" onclick="crmOpen('+i+')">✏️ Log</button>';
+    h += '<tr class="'+(c.dnd?'crm-row-dnd':'')+'"><td><div class="user-name">'+esc(c.name)+'</div>'
+      + (c.company ? '<div class="user-org">'+esc(c.company)+'</div>' : '')
+      + '<div class="user-email">'+c.srcs.map(s => '<span class="crm-src">'+s+'</span>').join('')+esc([c.phone, c.email].filter(Boolean).join(' · '))+'</div></td>'
+      + '<td class="center"><span class="crm-st crm-'+c.status+'">'+esc(CRM_ST_L[c.status]||c.status)+'</span></td>'
+      + '<td style="max-width:260px">'+last+'</td><td class="center">'+due+'</td><td class="center nowrap">'+acts+'</td></tr>';
+  });
+  el.innerHTML = h + '</tbody></table></div>' + (rows.length > 300 ? '<div class="note">Showing the first 300 — search to narrow down.</div>' : '');
+}
+
+function crmKeepFocus() {
+  const pos = document.getElementById('crmSearch')?.selectionStart;
+  renderFollow();
+  const el = document.getElementById('crmSearch');
+  if (el) { el.focus(); if (pos != null) el.setSelectionRange(pos, pos); }
+}
+
+let _crmCur = null;
+function crmOpen(i, type, book) {
+  const c = (window._crmRows || [])[i]; if (!c) return;
+  _crmCur = { c, type: type || (book ? 'note' : 'call') };
+  crmClose();
+  const hist = (c.crm?.log || []).map(e => '<div class="crm-h-item"><div class="crm-h-ic">'+(CRM_IC[e.type]||'•')+'</div><div style="flex:1"><div>'+esc(e.text || ({call:'Called',whatsapp:'WhatsApp sent',demo:'Demo given',email:'Email sent',note:'Note'}[e.type]||''))+'</div><div class="crm-h-meta">'+fmtDT(e.at)+(e.by?' · '+esc(String(e.by).split('@')[0]):'')+'</div></div></div>').join('');
+  const notes = c.notes.length ? '<div class="sub" style="margin-top:4px">From their form: '+esc(c.notes.join(' · ').slice(0,200))+'</div>' : '';
+  const ov = document.createElement('div');
+  ov.className = 'crm-ov'; ov.id = 'crmOv';
+  ov.onclick = e => { if (e.target === ov) crmClose(); };
+  ov.innerHTML = '<div class="crm-box" role="dialog" aria-label="Follow-up">'
+    + '<div class="crm-hd"><div><h3>'+esc(c.name)+'</h3><div class="user-email">'+c.srcs.map(s => '<span class="crm-src">'+s+'</span>').join('')+esc([c.company, c.phone, c.email].filter(Boolean).join(' · '))+'</div>'+notes+'</div><button class="crm-x" onclick="crmClose()" aria-label="Close">✕</button></div>'
+    + '<div class="crm-bd">'
+    + '<div><div class="crm-lbl">What did you do?</div><div class="crm-types" id="crmTypes">'+CRM_TYPES.map(([k, ic, l]) => '<button class="crm-type'+(k===_crmCur.type?' on':'')+'" data-t="'+k+'" onclick="crmPick(\''+k+'\')">'+ic+' '+l+'</button>').join('')+'</div></div>'
+    + '<div><div class="crm-lbl">What happened?</div><textarea class="crm-in" id="crmText" rows="2" placeholder="e.g. No answer / Asked to call after Diwali / Wants pricing for 3 sites"></textarea></div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><div class="crm-lbl">Status</div><select class="crm-in" id="crmStatus" onchange="crmStatusChanged()">'+CRM_ST.map(([k, l]) => '<option value="'+k+'"'+(k===(book?'demo_booked':c.status)?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
+    + '<div style="flex:1;min-width:150px"><div class="crm-lbl">Next follow-up</div><input type="date" class="crm-in" id="crmNext" value="'+(c.next||'')+'"></div></div>'
+    + '<div class="crm-quick">'+[['Tomorrow',1],['In 3 days',3],['In a week',7],['In 2 weeks',14],['In a month',30]].map(([l, n]) => '<button onclick="crmSetNext('+n+')">'+l+'</button>').join('')+'<button onclick="crmSetNext(null)">No date</button></div>'
+    + crmDemoBoxHTML(c, book)
+    + '<label class="crm-dndbox"><input type="checkbox" id="crmDnd"'+(c.dnd?' checked':'')+' onchange="crmDndChanged()"> 🚫 Not interested — do not contact again</label>'
+    + (hist ? '<div class="crm-hist"><div class="crm-lbl">History ('+c.crm.log.length+')</div>'+hist+'</div>' : '<div class="sub">No contact logged yet.</div>')
+    + '</div><div class="crm-ft"><button class="abtn" style="padding:10px 14px;font-size:12px" onclick="crmClose()">Cancel</button><button class="crm-save" id="crmSaveBtn" onclick="crmSave()">Save</button></div></div>';
+  document.body.appendChild(ov);
+  setTimeout(() => document.getElementById('crmText')?.focus(), 50);
+}
+function crmDemoBoxHTML(c, book) {
+  const show = book || c.status === 'demo_booked';
+  const [d, tm] = c.demoAt ? localDT(c.demoAt) : [addDaysISO(1), '11:00'];
+  return '<div id="crmDemoBox" class="crm-demo"'+(show?'':' hidden')+'><div class="crm-lbl" style="color:#7c3aed">🎥 Demo booking</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" class="crm-in" id="crmDemoDate" value="'+d+'" style="flex:1;min-width:140px"><input type="time" class="crm-in" id="crmDemoTime" value="'+tm+'" step="900" style="flex:1;min-width:110px"></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select class="crm-in" id="crmDemoMin" style="flex:1;min-width:110px">'+[[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hour'],[90,'1½ hours']].map(([v,l]) => '<option value="'+v+'"'+(v==c.demoMin?' selected':'')+'>'+l+'</option>').join('')+'</select>'
+    + '<select class="crm-in" id="crmDemoMode" style="flex:2;min-width:160px">'+DEMO_MODES.map(([k,l]) => '<option value="'+k+'"'+(k===c.demoMode?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
+    + '<div class="sub" style="margin-top:6px">Google Calendar opens when you save — tap <b>Save</b> there once.</div>'
+    + (c.demoAt ? '<a class="crm-gcal" href="'+gcalUrl(c, c.demoAt, c.demoMin, c.demoMode)+'" target="_blank" rel="noopener">📅 Add the booked demo ('+esc(fmtDemo(c.demoAt))+') to Google Calendar again</a>' : '')
+    + '</div>';
+}
+function crmClose() { document.getElementById('crmOv')?.remove(); }
+function crmPick(t) {
+  _crmCur.type = t;
+  document.querySelectorAll('#crmTypes .crm-type').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  const st = document.getElementById('crmStatus');
+  if (t === 'demo' && ['new','contacted','demo_booked'].includes(st.value)) st.value = 'demo_done';
+  else if ((t === 'call' || t === 'whatsapp' || t === 'email') && st.value === 'new') st.value = 'contacted';
+}
+function crmSetNext(n) { document.getElementById('crmNext').value = n == null ? '' : addDaysISO(n); }
+function crmStatusChanged() {
+  const v = document.getElementById('crmStatus').value, d = document.getElementById('crmDnd');
+  const box = document.getElementById('crmDemoBox'); if (box) box.hidden = v !== 'demo_booked';
+  if (v === 'not_interested') { d.checked = true; crmSetNext(null); }
+  else if (d.checked) d.checked = false;
+}
+function crmDndChanged() {
+  const d = document.getElementById('crmDnd'), st = document.getElementById('crmStatus');
+  if (d.checked) { st.value = 'not_interested'; crmSetNext(null); const box = document.getElementById('crmDemoBox'); if (box) box.hidden = true; }
+  else if (st.value === 'not_interested') st.value = 'contacted';
+}
+
+async function crmSave() {
+  const c = _crmCur?.c; if (!c) return;
+  const btn = document.getElementById('crmSaveBtn');
+  const text = document.getElementById('crmText').value.trim();
+  const status = document.getElementById('crmStatus').value;
+  const dnd = document.getElementById('crmDnd').checked;
+  let next_at = dnd ? null : (document.getElementById('crmNext').value || null);
+  // Demo booking: date + time, length, how. New or changed bookings open Google Calendar.
+  let demo = null, calWin = null;
+  if (status === 'demo_booked' && !dnd) {
+    const dd = document.getElementById('crmDemoDate').value, tt = document.getElementById('crmDemoTime').value;
+    if (!dd || !tt) { alert('Pick the demo date and time.'); return; }
+    const at = new Date(dd + 'T' + tt);
+    demo = { at: at.toISOString(), min: parseInt(document.getElementById('crmDemoMin').value) || 30, mode: document.getElementById('crmDemoMode').value };
+    next_at = dd;
+    const changed = !c.demoAt || tms(c.demoAt) !== at.getTime() || c.demoMin !== demo.min || c.demoMode !== demo.mode || c.status !== 'demo_booked';
+    if (changed) calWin = window.open(gcalUrl(c, demo.at, demo.min, demo.mode, text ? 'Note: ' + text : ''), '_blank');
+    demo.changed = changed;
+  }
+  const touched = text || ['call','whatsapp','demo','email'].includes(_crmCur.type);
+  let entry = null;
+  const bookTxt = demo?.changed ? 'Demo booked for ' + fmtDemo(demo.at) + ' · ' + (DEMO_MODE_L[demo.mode] || '') : '';
+  if (touched) entry = { type: _crmCur.type, text: [text, bookTxt].filter(Boolean).join(' — ') };
+  else if (bookTxt) entry = { type: 'note', text: '📅 ' + bookTxt };
+  else if (status !== c.status || dnd !== c.dnd) entry = { type: 'status', text: dnd ? 'Marked not interested — do not contact' : 'Status → ' + (CRM_ST_L[status] || status) };
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Session expired — log in again');
+    const res = await fetch(SB_URL + '/functions/v1/admin-data', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ op: 'crm_save', key: c.key, name: c.name, status, dnd, next_at, entry },
+        demo ? { demo_at: demo.at, demo_min: demo.min, demo_mode: demo.mode } : {})),
+    });
+    const out = await res.json();
+    if (!res.ok || out.error) throw new Error(out.error || ('Error ' + res.status));
+    const list = _data.crm = _data.crm || [];
+    const at = list.findIndex(r => r.key === out.row.key);
+    if (at >= 0) list[at] = out.row; else list.push(out.row);
+    crmClose();
+    renderAttention();
+    switchTab(_tab);
+  } catch (e) {
+    alert('Could not save: ' + e.message);
+    btn.disabled = false; btn.textContent = 'Save';
+  }
+}
 </script>
 </body>
 </html>

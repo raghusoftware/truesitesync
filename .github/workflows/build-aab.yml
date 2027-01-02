@@ -53,7 +53,7 @@ jobs:
           cp -r assets www/
 
       - name: Install Capacitor
-        run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor-community/file-opener@6 @capacitor/app@6 @capacitor/geolocation@6 @codetrix-studio/capacitor-google-auth@3.4.0-rc.4 capacitor-voice-recorder@5 --legacy-peer-deps
+        run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/camera@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor-community/file-opener@6 @capacitor/app@6 @capacitor/geolocation@6 @capacitor/push-notifications@6 @codetrix-studio/capacitor-google-auth@3.4.0-rc.4 capacitor-voice-recorder@5 --legacy-peer-deps
 
       - name: Confirm Google Sign-In client ID
         run: grep -A3 '"GoogleAuth"' capacitor.config.json
@@ -123,7 +123,7 @@ jobs:
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"${VN}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
 
-      - name: Add Firebase Analytics (only when google-services.json is provided)
+      - name: Add Firebase Analytics + Messaging (push) (only when google-services.json is provided)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -143,6 +143,7 @@ jobs:
           dependencies {
               implementation platform('com.google.firebase:firebase-bom:33.7.0')
               implementation 'com.google.firebase:firebase-analytics'
+              implementation 'com.google.firebase:firebase-messaging'
           }
           GRADLE
           echo "----- Firebase added -----"; tail -5 android/app/build.gradle
@@ -162,7 +163,7 @@ jobs:
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           # Save exports to Documents/TrueSiteSync on Android 10 and older (11+ needs no permission)
           grep -q 'WRITE_EXTERNAL_STORAGE' "$MANIFEST" || sed -i '0,/<manifest[^>]*>/s##&\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />#' "$MANIFEST"
-          # Site-capture permissions for the Execution Intelligence platform (photos / voice / GPS)
+          # Site-capture permissions for the Execution Intelligence platform (photos / voice / GPS) — CAMERA here also serves the purchase-bill OCR scan.
           if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
             sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />#' "$MANIFEST"
           fi
@@ -210,11 +211,18 @@ jobs:
           import androidx.core.view.WindowInsetsCompat;
           import com.getcapacitor.BridgeActivity;
           public class MainActivity extends BridgeActivity {
-              private static final int STATUS_STRIP = Color.parseColor("#0f172a");
+              // Same red the app bar starts with, so the status-bar band reads as part of the header.
+              private static final int STATUS_STRIP = Color.parseColor("#c2321f");
               private static final int NAV_STRIP = Color.WHITE;
               private boolean insetsReady = false;
               @Override protected void onCreate(Bundle savedInstanceState) {
-                  // Light icons on the dark status strip, dark icons on the white navigation strip.
+                  // EdgeToEdge.enable() creates the window decor, so the no-title-bar theme must be in
+                  // place first. The activity starts on the splash theme (title bar + splash logo as
+                  // the view background); Capacitor only swaps themes after super.onCreate(), which
+                  // left a "True Site Sync" title bar with a squashed logo above the app.
+                  getApplication().setTheme(com.getcapacitor.android.R.style.AppTheme_NoActionBar);
+                  setTheme(com.getcapacitor.android.R.style.AppTheme_NoActionBar);
+                  // Light icons on the red status strip, dark icons on the white navigation strip.
                   EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT));
                   super.onCreate(savedInstanceState);
                   setupInsets();

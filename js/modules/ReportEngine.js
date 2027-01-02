@@ -72,6 +72,8 @@ export const REPORT_CATEGORIES = [
       _R('labour_productivity', 'Labour Productivity'),
       _R('pf_report', 'PF Report'),
       _R('esic_register', 'ESIC Register'),
+      _R('ppe_issued', 'PPE Issue Register'),
+      _R('staff_attendance_monthly', 'Staff Attendance (Monthly)'),
     ],
   },
   {
@@ -80,6 +82,7 @@ export const REPORT_CATEGORIES = [
       _R('stock_register', 'Stock Register'),
       _R('cement_reconciliation', 'Cement Reconciliation'),
       _R('steel_reconciliation', 'Steel Reconciliation'),
+      _R('tools_issued', 'Tools Issued (Out with Workers)'),
     ],
   },
   {
@@ -134,6 +137,22 @@ export const REPORT_CATEGORIES = [
       _R('ppe_compliance', 'PPE Compliance'),
     ],
   },
+  // Newer modules (reportsExtra.js computes these).
+  {
+    id: 'subcon', name: 'Sub Contractors', icon: '🤝', color: '#0f766e',
+    reports: [
+      _R('subcon_summary', 'Sub Contractor Summary (Work Done · Paid · Balance)'),
+      _R('work_order_register', 'Work Order Register'),
+      _R('subcon_daily_log', 'Sub Contractor Daily Log'),
+    ],
+  },
+  {
+    id: 'planning', name: 'Planning & Delays', icon: '📅', color: '#4338ca',
+    reports: [
+      _R('plan_vs_actual', 'Plan vs Actual (Location Activities)'),
+      _R('issue_delay_register', 'Issue, Change & Delay Register'),
+    ],
+  },
 ];
 
 // ────────────────────────────────────────────
@@ -156,7 +175,7 @@ export class ReportEngine {
    */
   query({ dataSource, dateRange, filters = {}, groupBy, aggregates = [] }) {
     // Get raw data from state
-    let data = this._getDataSource(dataSource);
+    let data = this._getDataSource(dataSource, { all: true });   // registers list every document, cancelled ones included
     if (!data || !data.length) return { rows: [], summary: {}, columns: [], kpis: {} };
 
     // Apply date filter
@@ -196,7 +215,7 @@ export class ReportEngine {
   }
 
   // ── Get data from localStorage state (live read) ──
-  _getDataSource(source) {
+  _getDataSource(source, { all = false } = {}) {
     if (!source) return [];
     const map = {
       saleInvoices: 'saleInvoices',
@@ -233,8 +252,10 @@ export class ReportEngine {
     };
     const stateKey = map[source] || source;
     const data = state[stateKey];
-    if (Array.isArray(data)) return [...data];
-    return [];
+    if (!Array.isArray(data)) return [];
+    // Cancelled (void) sale invoices stay on record for audit but never count in totals / GST.
+    if (!all && stateKey === 'saleInvoices') return data.filter(r => r.status !== 'Cancelled');
+    return [...data];
   }
 
   // ── Infer table columns from data ──
@@ -1367,7 +1388,7 @@ export class ReportEngine {
     const leads = this._filterByParams(state.leads || [], params);
     const rows = leads.map((l, i) => ({
       leadNo: l.leadNo || `LEAD-${String(i + 1).padStart(4, '0')}`,
-      date: l.createdAt?.split('T')[0] || l.date || '',
+      date: l.date || (typeof l.createdAt === 'string' ? l.createdAt.split('T')[0] : l.createdAt ? new Date(l.createdAt).toISOString().slice(0, 10) : ''),
       clientName: l.name || l.clientName || '—',
       contact: l.phone || l.contact || l.contactPerson || '—',
       source: l.source || 'Direct',

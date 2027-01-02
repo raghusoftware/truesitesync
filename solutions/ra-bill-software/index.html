@@ -31,6 +31,7 @@
 {"@type":"Question","name":"How much does RA bill software cost?","acceptedAnswer":{"@type":"Answer","text":"True Site Sync starts at ₹2,400/year for the Solo plan and includes a free 6-day trial of the full platform."}}]}
 </script>
 <script src="/js/analytics.js" defer></script>
+<script src="/js/wa-float.js" defer></script>
 </head>
 <body>
 <nav><div class="nav-inner">
@@ -80,14 +81,7 @@
     </div>
     <p class="mock-cap">Illustrative RA bill summary — previous vs current quantities and retention computed automatically.</p>
 
-    <div class="video">
-      <!-- To embed a demo: replace this whole .video block's inner with:
-           <iframe src="https://www.youtube.com/embed/YOUR_VIDEO_ID" title="RA bill software demo" allowfullscreen></iframe> -->
-      <div class="ph" onclick="window.location.href='/app.html'">
-        <div class="play">▶</div>
-        <span>Product walkthrough — measurement to RA bill (demo video coming soon)</span>
-      </div>
-    </div>
+    <div class="callout" style="margin-top:18px"><strong>See it working on your own site.</strong> Send us one BOQ or measurement sheet on WhatsApp. We'll load it into the app and show you the RA bill on a free 10-minute call. Or start the trial and try it yourself.<div class="btn-row" style="margin-top:12px"><a class="btn btn-pri" href="/app.html?utm_source=seo&amp;utm_campaign=ra-bill-software_walkthrough">Start free 6-day trial</a><a class="btn btn-sec" href="https://wa.me/917043274323?text=Hi%20True%20Site%20Sync%2C%20I%27d%20like%20a%20free%2010-minute%20setup%20on%20my%20own%20BOQ.%20%28Ref%3A%20ra-bill-software%29" rel="noopener">Send your BOQ on WhatsApp</a></div></div>
   </section>
 
   <section class="block">
@@ -120,6 +114,25 @@
       <div class="usecase"><div class="who">Sub-contractor</div><h3>Billing the main contractor</h3><p>Raises running bills for plastering and tiling against an agreed rate list, with previous quantities carried forward so the main contractor's QS approves first time.</p></div>
       <div class="usecase"><div class="who">Govt / PWD work</div><h3>Item-rate RA bills</h3><p>Bills against a sanctioned item-rate BOQ with deviation items flagged, keeping the running account reconciled to the work order value.</p></div>
     </div>
+  </section>
+
+  <section class="block">
+    <h2>Worked example: a ₹10,00,000 RA bill, deduction by deduction</h2>
+    <p>This is how a typical government works bill moves from the work-done value to the amount that reaches your bank. True Site Sync works out every line from the measurement book, so the billing engineer only checks it.</p>
+    <div class="tbl" style="overflow-x:auto"><table class="compare" style="min-width:520px">
+      <thead><tr><th>Line</th><th>Basis</th><th style="text-align:right">Amount (₹)</th></tr></thead>
+      <tbody>
+        <tr><td>Value of work done this bill</td><td>Up-to-date minus previous quantities × BOQ rates</td><td style="text-align:right">10,00,000</td></tr>
+        <tr><td>+ GST</td><td>18% on works contracts (SAC 9954)</td><td style="text-align:right">1,80,000</td></tr>
+        <tr><td><strong>Gross bill</strong></td><td></td><td style="text-align:right"><strong>11,80,000</strong></td></tr>
+        <tr><td>− Income-tax TDS</td><td>2% for a firm or company (1% for individual/HUF), Section 393 (formerly 194C), on the value excluding GST</td><td style="text-align:right">20,000</td></tr>
+        <tr><td>− GST TDS</td><td>2% on government contracts above ₹2.5 lakh, on the value excluding GST</td><td style="text-align:right">20,000</td></tr>
+        <tr><td>− Labour welfare cess</td><td>1% BOCW cess</td><td style="text-align:right">10,000</td></tr>
+        <tr><td>− Retention</td><td>5%, released after the defect liability period</td><td style="text-align:right">50,000</td></tr>
+        <tr><td><strong>Net payable to your bank</strong></td><td></td><td style="text-align:right"><strong>10,80,000</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p style="font-size:13px;color:#64748b">Rates as of 2026 for a typical works contract. Your contract, client type and registration can change them, so confirm with your CA. Try your own numbers in the free <a href="/resources/ra-bill-format/">RA bill format in Excel</a>.</p>
   </section>
 
   <section class="block">
@@ -198,7 +211,7 @@
     <h2>Make your next RA bill in minutes</h2>
     <p>Start free — no card required. Generate RA bills from real site measurements today.</p>
     <a href="/app.html" class="btn btn-pri">Start free 6-day trial</a>
-    <div class="related"><a href="/resources/ra-bill-format/">RA bill format</a><a href="/solutions/price-escalation-calculator/">Escalation calculator</a>
+    <div class="related"><a href="/blog/ra-bill-vs-final-bill/">RA bill vs final bill</a><a href="/resources/ra-bill-format/">RA bill format</a><a href="/solutions/price-escalation-calculator/">Escalation calculator</a>
       <a href="/solutions/measurement-sheet-software/">Measurement sheet software</a>
       <a href="/solutions/boq-management-software/">BOQ management software</a>
       <a href="/solutions/construction-billing-software-india/">Construction billing software</a>
@@ -209,6 +222,6 @@
 </main>
 <footer><div class="wrap">© <span id="yr"></span> True Site Sync · <a href="/">Home</a> · <a href="/solutions/">Solutions</a> · <a href="/#pricing">Pricing</a> · <a href="https://play.google.com/store/apps/details?id=com.truesitesync.app" rel="noopener">True Site Sync on Google Play</a></div></footer>
 <script>document.getElementById('yr').textContent=new Date().getFullYear();</script>
-<script src="/js/site-nav.js?v=4" defer></script>
+<script src="/js/site-nav.js?v=6" defer></script>
 </body>
 </html>

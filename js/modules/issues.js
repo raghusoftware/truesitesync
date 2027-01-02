@@ -14,6 +14,7 @@ import { state, saveAllData } from './state.js';
 import { showToast } from './utils.js';
 import { getCurrentUser } from './rbac.js';
 import { uploadExecMedia, signedExecUrl, removeExecMedia } from './execMedia.js';
+import './delayLog.js?v=1.0.0';
 
 export const ISSUE_CATEGORIES = ['Client', 'Communication', 'Compliance', 'Design', 'Environmental', 'Financial', 'Management', 'Operational', 'Quality', 'Request for Information', 'Safety', 'Supply', 'Technical', 'Other'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
@@ -104,16 +105,34 @@ export function renderIssues() {
       <p style="font-size:13px;">Issues are tracked per project.</p></div>`;
     return;
   }
-  if (_section === 'pending') return _renderList(root, 'Pending');
-  if (_section === 'delayed') return _renderList(root, 'Delayed');
-  if (_section === 'solved') return _renderList(root, 'Solved');
-  return _renderDashboard(root);
+  if (_area === 'delays') {
+    root.innerHTML = `${_areaSwitch()}<div id="dlRoot"></div>`;
+    window.renderDelayLog?.(document.getElementById('dlRoot'));
+    return;
+  }
+  if (_section === 'pending') _renderList(root, 'Pending');
+  else if (_section === 'delayed') _renderList(root, 'Delayed');
+  else if (_section === 'solved') _renderList(root, 'Solved');
+  else _renderDashboard(root);
+  root.insertAdjacentHTML('afterbegin', _areaSwitch());
 }
 window._isOpen = function (section) { _section = section; renderIssues(); };
 
+// Two areas on this screen: snags (below) and Delays & Changes (delayLog.js).
+let _area = 'delays';   // Delays & Changes is the main area; the Snag list (incomplete / defective work) is the second tab
+window._isArea = a => { _area = a; renderIssues(); };
+window._isAreaNow = () => _area;
+window._isSetArea = a => { _area = a; };
+/** Open Issues straight on Delays & Changes (Project Home tile). */
+window._dlOpen = () => { _area = 'delays'; renderIssues(); };
+function _areaSwitch() {
+  const b = (k, l) => `<button type="button" role="tab" aria-selected="${_area === k}" class="is-area${_area === k ? ' on' : ''}" onclick="window._isArea('${k}')">${l}</button>`;
+  return `<div class="is-areas" role="tablist">${b('delays', '⏱ Delays &amp; Changes')}${b('snags', '🚩 Snag list')}</div>`;
+}
+
 function _toolbar() {
   return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
-      <button onclick="_isOpenForm()" style="padding:9px 16px;background:#1e3a8a;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">+ Add Issue</button>
+      <button onclick="_isOpenForm()" style="padding:9px 16px;background:#1e3a8a;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">+ Add snag</button>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;">
         ${[['dashboard', '&#128202; Dashboard'], ['pending', '&#9203; Pending'], ['delayed', '&#9888;&#65039; Delayed'], ['solved', '&#9989; Solved']]
       .map(([k, l]) => `<button onclick="_isOpen('${k}')" style="padding:7px 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${_section === k ? '#1e3a8a' : '#e2e8f0'};background:${_section === k ? '#1e3a8a' : '#fff'};color:${_section === k ? '#fff' : '#475569'};">${l}</button>`).join('')}

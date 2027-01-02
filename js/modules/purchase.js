@@ -13,6 +13,11 @@ import { settledAmount } from './deductions.js';
 import { showToast, getCurrencySymbol, getCompanyHeaderForPDF, getPdfCurrency, mobileSavePDF } from './utils.js';
 import { computePurchaseTotal } from './purchaseCalc.js';
 import { materialUnitOptions, toBaseQty } from './units.js';
+import { groupByMonth } from './pendingGroups.js?v=1.0.0';
+import { pendingMonthsHTML, mountTaxScope, autoTaxScope, syncTaxScopeFromLines } from './billPickers.js?v=1.0.1';
+import { txCard, txMount } from './txList.js?v=1.1.0';
+import './docExcel.js?v=1.0.0';
+import { billMatch } from './vendorInsightCalc.js?v=1.0.0';
 
 /** Display a stored ISO date (yyyy-mm-dd) as dd/mm/yyyy. */
 function _purFmtDate(iso) {
@@ -70,37 +75,31 @@ export function renderPurchaseLedger() {
   filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
 
   const tbody = document.getElementById('plTableBody');
-  tbody.innerHTML = '';
   let kpiTotal = 0, kpiPaid = 0, kpiOut = 0;
   const allLocs = getAllLocations();
-
   const sym = getCurrencySymbol();
   const nf = v => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
   const today = new Date().toISOString().split('T')[0];
   let kpiOverdue = 0;
-  let rowsHtml = '';
-  filtered.forEach((b, i) => {
+  const cards = filtered.map(b => {
     const v = state.vendors.find(x => x.id === b.vendorId);
     const site = allLocs.find(x => x.id === b.siteId);
     kpiTotal += b.totalAmount; kpiPaid += b.paidAmt; kpiOut += b.outstanding;
     const isOverdue = (b.outstanding > 0) && b.dueDate && b.dueDate < today;
     if (isOverdue) kpiOverdue += b.outstanding;
-    const pill = b.status === 'Paid' ? '<span class="lx-pill paid">Paid</span>'
-      : (b.status === 'Partial' ? '<span class="lx-pill partial">Partial</span>' : '<span class="lx-pill pending">Unpaid</span>');
-    const nm = v?.name || 'Unknown';
-    rowsHtml += `<tr style="animation-delay:${Math.min(i * 28, 320)}ms">
-      <td style="color:var(--lx-muted)">${_lxDate(b.date)}</td>
-      <td><span class="doc-no">${b.billNo}</span>${window.attributionHTML(b, 'Created')}</td>
-      <td><span class="lx-party"><span class="lx-av" style="background:${_lxAv(nm)}">${_lxInit(nm)}</span><span style="font-weight:650">${nm}</span></span></td>
-      <td style="color:var(--lx-muted)">${site?.name || '—'}</td>
-      <td class="num" style="font-weight:750">${sym}${nf(b.totalAmount)}</td>
-      <td class="num" style="${b.outstanding > 0 ? 'color:var(--lx-bad);font-weight:800' : 'color:var(--lx-faint)'}">${sym}${nf(b.outstanding)}</td>
-      <td style="color:${isOverdue ? 'var(--lx-bad);font-weight:700' : 'var(--lx-muted)'}">${b.dueDate ? _lxDate(b.dueDate) : '—'}</td>
-      <td style="text-align:center">${pill}</td>
-      <td style="text-align:center"><div class="lx-act"><button onclick="viewPurchaseBill('${b.id}')" class="lx-btn view">View</button><button onclick="openPurchaseFormPanel('${b.id}')" class="lx-btn edit">Edit</button><button onclick="deletePurchaseBill('${b.id}')" class="lx-btn del">Del</button></div></td>
-    </tr>`;
-  });
-  tbody.innerHTML = rowsHtml || `<tr><td colspan="9" style="padding:44px;text-align:center;color:var(--lx-faint);font-weight:600">No purchases match your filters.</td></tr>`;
+    return txCard({
+      id: b.id, no: b.billNo || 'Bill', date: b.date, party: v?.name || 'Unknown supplier',
+      sub: [site?.name, b.dueDate ? (isOverdue ? 'Overdue since ' : 'Due ') + _lxDate(b.dueDate) : '', b.match?.status === 'mismatch' ? `⚠ Doesn't match ${b.match.poNo || 'PO'}` : b.match?.status === 'matched' ? `✓ Matched ${b.match.poNo || ''}`.trim() : ''].filter(Boolean).join(' · '),
+      amount: sym + nf(b.totalAmount), badge: isOverdue ? 'Overdue' : b.status,
+      amountSub: b.outstanding > 0 && b.status !== 'Unpaid' ? `${sym}${nf(b.outstanding)} due` : '',
+      tap: `window._pbMenu('${b.id}')`, menu: `window._pbMenu('${b.id}')`,
+      // Swipe right → Share PDF · Excel; swipe left → Duplicate · Delete.
+      left: [{ label: 'Share PDF', cls: 'share', onclick: `window.savePurchaseBillPDF('${b.id}')` }, { label: 'Excel', cls: 'xls', onclick: `window.exportPurchaseBillExcel('${b.id}')` }],
+      right: [{ label: 'Duplicate', cls: 'dup', onclick: `window._pbDuplicate('${b.id}')` }, { label: 'Delete', cls: 'del', onclick: `window.deletePurchaseBill('${b.id}')` }],
+    });
+  }).join('');
+  txMount(tbody, cards, { empty: bills.length ? 'No purchases match your filters' : 'No purchase bills yet',
+    summary: `<span>${filtered.length} bill${filtered.length === 1 ? '' : 's'}</span><span>Total <b>${sym}${nf(kpiTotal)}</b> · Payable <b>${sym}${nf(kpiOut)}</b></span>` });
   document.getElementById('plKpiTotal').textContent = sym + nf(kpiTotal);
   document.getElementById('plKpiPaid').textContent = sym + nf(kpiPaid);
   document.getElementById('plKpiOutstanding').textContent = sym + nf(kpiOut);
@@ -111,6 +110,32 @@ export function renderPurchaseLedger() {
   setSub('plKpiPaidSub', pct + '% settled');
   setSub('plKpiOutstandingSub', (100 - pct) + '% payable');
 }
+
+window._pbMenu = function (id) {
+  const b = (state.vendorMaterials || []).find(x => x.id === id); if (!b) return;
+  window.shellSheet?.(b.billNo || 'Purchase bill', [
+    { icon: '👁', title: 'View', run: () => window.viewPurchaseBill?.(id) },
+    { icon: '✏️', title: 'Edit', run: () => window.openPurchaseFormPanel?.(id) },
+    { icon: '🔍', title: 'Check against PO & receipts', desc: 'Three-way match: rate and quantity', run: () => window._viBill?.(id) },
+    { icon: '📄', title: 'Share PDF', run: () => window.savePurchaseBillPDF?.(id) },
+    { icon: '📊', title: 'Excel', run: () => window.exportPurchaseBillExcel?.(id) },
+    { icon: '⧉', title: 'Duplicate', desc: 'A new bill with the same lines, dated today', run: () => window._pbDuplicate(id) },
+    { icon: '🗑', title: 'Delete', danger: true, run: () => window.deletePurchaseBill?.(id) },
+  ]);
+};
+
+/** Duplicate: the form pre-filled from a bill, saved as a NEW bill. The supplier's bill no. is left
+ *  blank (it is theirs to give) and GRN links are dropped, so no stock or GRN is claimed twice. */
+window._pbDuplicate = function (id) {
+  const b = (state.vendorMaterials || []).find(x => x.id === id); if (!b) return;
+  openPurchaseFormPanel(id);
+  const panel = document.getElementById('purchaseFormPanel'); if (panel) panel.dataset.editId = '';
+  const no = document.getElementById('plFormBillNo'); if (no) no.value = '';
+  const dt = document.getElementById('plFormDate'); if (dt) dt.value = new Date().toISOString().split('T')[0];
+  document.querySelectorAll('#plFormTableBody tr').forEach(tr => { delete tr.dataset.grnId; const r = tr.querySelector('.pur-ref'); if (r) r.value = ''; });
+  showToast(`Copy of ${b.billNo || 'bill'} — enter the new bill no. and save`, 'info');
+  setTimeout(() => no?.focus(), 200);
+};
 
 export function clearPurchaseLedgerFilters() {
   ['plSearch', 'plFilterVendor', 'plFilterSite', 'plFilterStatus', 'plFromDate', 'plToDate'].forEach(id => {
@@ -260,12 +285,18 @@ export function openPurchaseFormPanel(editId) {
   vendorSel.onchange = () => {
     window._purRefreshGrnPicker && window._purRefreshGrnPicker();
     window._purFillPO && window._purFillPO(vendorSel.value, '');
+    _purAutoScope();
   };
+  // Tax scope: segmented control over #plFormDefType; a new bill starts on the default.
+  const typeSel = document.getElementById('plFormDefType');
+  if (typeSel) { delete typeSel.dataset.userPicked; delete typeSel.dataset.mixed; if (!editId) typeSel.value = 'CGST_SGST'; mountTaxScope(typeSel, { label: 'Tax' }); }
 
   // Populate site dropdown
   const siteSel = document.getElementById('plFormSite');
   siteSel.innerHTML = '<option value="">-- Select Site / Location --</option>';
   getAllLocations().forEach(l => siteSel.innerHTML += `<option value="${l.id}">${l.name}</option>`);
+  // The Pending GRNs list follows the site: pick one → only GRNs received there.
+  siteSel.onchange = () => { window._purRefreshGrnPicker && window._purRefreshGrnPicker(); };
 
   const existing = editId ? (state.vendorMaterials || []).find(m => m.id === editId) : null;
   const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); };
@@ -295,6 +326,7 @@ export function openPurchaseFormPanel(editId) {
     addPurchaseRowToPanel(3);
   }
   calcPanelPurchaseTotal();
+  _purAutoScope();
   // Show any GRNs already received from this vendor that haven't been billed yet.
   if (window._purRefreshGrnPicker) window._purRefreshGrnPicker();
   // Populate the Purchase Order dropdown for the (existing) vendor.
@@ -375,18 +407,18 @@ function _addPurRow(data) {
   const tOpt = (v) => `<option value="${v}" ${type === v ? 'selected' : ''}>`;
   const tr = document.createElement('tr');
   tr.innerHTML =
-    `<td class="p-1 border text-center text-xs font-bold text-slate-400 plf-row-num"></td>`
-    + `<td class="p-1 border"><select class="table-input pur-mat font-bold" onchange="window._purMatChanged(this)">${_rmOptionsHtml()}</select></td>`
-    + `<td class="p-1 border"><input type="text" class="table-input pur-ref" value="${(data?.ref || '').replace(/"/g, '&quot;')}" placeholder="—" title="Source reference — auto-filled with the GRN no. (editable)"></td>`
-    + `<td class="p-1 border"><input type="text" class="table-input pur-hsn" value="${data?.hsn || ''}"></td>`
-    + `<td class="p-1 border"><input type="number" class="table-input pur-qty" value="${data?.qty ?? ''}" oninput="calcPanelPurchaseTotal()"></td>`
-    + `<td class="p-1 border"><select class="table-input pur-unit" title="Purchase unit — stock stores in the base unit">${_purUnitOptions(data?.rawMatId, data?.unit)}</select></td>`
-    + `<td class="p-1 border"><input type="number" class="table-input pur-rate" value="${data?.rate ?? ''}" oninput="calcPanelPurchaseTotal()"></td>`
-    + `<td class="p-1 border"><input type="number" class="table-input pur-disc" value="${data?.discPct ?? ''}" oninput="calcPanelPurchaseTotal()"></td>`
-    + `<td class="p-1 border"><input type="number" class="table-input pur-tax" value="${tax}" oninput="calcPanelPurchaseTotal()"></td>`
-    + `<td class="p-1 border"><select class="table-input pur-taxtype" onchange="calcPanelPurchaseTotal()">${tOpt('CGST_SGST')}CGST+SGST</option>${tOpt('IGST')}IGST</option>${tOpt('NONE')}No Tax</option></select></td>`
-    + `<td class="p-1 border bg-slate-50"><input type="text" class="table-input pur-amt font-bold text-blue-800 text-right" readonly></td>`
-    + `<td class="p-1 border text-center"><button onclick="this.closest('tr').remove(); updatePanelRowNums(); calcPanelPurchaseTotal();" class="text-red-400 hover:bg-red-50 p-1 rounded font-bold">✕</button></td>`;
+    `<td class="pr-num p-1 border text-center text-xs font-bold text-slate-400 plf-row-num"></td>`
+    + `<td class="pr-mat p-1 border"><select class="table-input pur-mat font-bold" onchange="window._purMatChanged(this)">${_rmOptionsHtml()}</select></td>`
+    + `<td class="pr-ref p-1 border"><input type="text" class="table-input pur-ref" value="${(data?.ref || '').replace(/"/g, '&quot;')}" placeholder="—" title="Source reference — auto-filled with the GRN no. (editable)"></td>`
+    + `<td class="pr-hsn p-1 border"><input type="text" class="table-input pur-hsn" value="${data?.hsn || ''}"></td>`
+    + `<td class="pr-qty p-1 border"><input type="number" class="table-input pur-qty" value="${data?.qty ?? ''}" oninput="calcPanelPurchaseTotal()"></td>`
+    + `<td class="pr-unit p-1 border"><select class="table-input pur-unit" title="Purchase unit — stock stores in the base unit">${_purUnitOptions(data?.rawMatId, data?.unit)}</select></td>`
+    + `<td class="pr-rate p-1 border"><input type="number" class="table-input pur-rate" value="${data?.rate ?? ''}" oninput="calcPanelPurchaseTotal()"></td>`
+    + `<td class="pr-disc p-1 border"><input type="number" class="table-input pur-disc" value="${data?.discPct ?? ''}" oninput="calcPanelPurchaseTotal()"></td>`
+    + `<td class="pr-tax p-1 border"><input type="number" class="table-input pur-tax" value="${tax}" oninput="calcPanelPurchaseTotal()"></td>`
+    + `<td class="pr-type p-1 border"><select class="table-input pur-taxtype" onchange="calcPanelPurchaseTotal()">${tOpt('CGST_SGST')}CGST+SGST</option>${tOpt('IGST')}IGST</option>${tOpt('NONE')}No Tax</option></select></td>`
+    + `<td class="pr-amt p-1 border bg-slate-50"><input type="text" class="table-input pur-amt font-bold text-blue-800 text-right" readonly></td>`
+    + `<td class="pr-del p-1 border text-center"><button onclick="this.closest('tr').remove(); updatePanelRowNums(); calcPanelPurchaseTotal();" class="pr-del-btn text-red-400 hover:bg-red-50 p-1 rounded font-bold" aria-label="Remove line" title="Remove line">✕</button></td>`;
   // Tag the row with the originating GRN id (if this line came from a received
   // GRN) so save() links to that GRN instead of creating a duplicate.
   if (data && data.grnId) tr.dataset.grnId = data.grnId;
@@ -404,6 +436,90 @@ export function addPurchaseRowToPanel(count = 1) {
   for (let i = 0; i < count; i++) _addPurRow();
   updatePanelRowNums();
 }
+
+/* ─────────────────────────────────────────────────────────────
+ *  OCR scan → form auto-fill  (data comes from purchaseScan.js)
+ * ───────────────────────────────────────────────────────────── */
+
+/** Normalize a string for loose name matching (lowercase, alnum-spaced). */
+function _purNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+/** Loosely match a scanned name to the best {id,name} in a list; '' if none. */
+function _purBestMatch(name, list) {
+  const n = _purNorm(name);
+  if (!n || !Array.isArray(list) || !list.length) return '';
+  const exact = list.find(x => _purNorm(x.name) === n);
+  if (exact) return exact.id;
+  const nt = n.split(' ').filter(t => t.length > 2);
+  let best = '', bestScore = 0;
+  for (const x of list) {
+    const xn = _purNorm(x.name); if (!xn) continue;
+    if (xn.includes(n) || n.includes(xn)) return x.id;          // substring either way
+    const xt = new Set(xn.split(' ').filter(t => t.length > 2));
+    if (!nt.length || !xt.size) continue;
+    const overlap = nt.filter(t => xt.has(t)).length;
+    const score = overlap / Math.min(nt.length, xt.size);
+    if (overlap >= 1 && score > bestScore) { bestScore = score; best = x.id; }
+  }
+  return bestScore >= 0.5 ? best : '';
+}
+
+/**
+ * Apply OCR-scanned bill data to the OPEN purchase panel. Only fills fields the
+ * user hasn't already typed, matches vendor/material names loosely against the
+ * masters, injects detected line items (dropping blank starter rows first), and
+ * recalculates. Returns a summary {vendor,billNo,date,items} for the toast.
+ * Called by purchaseScan.js via window.purApplyScan.
+ */
+window.purApplyScan = function (data) {
+  data = data || {};
+  const summary = { vendor: false, billNo: false, date: false, items: 0, unmatched: 0 };
+
+  const vSel = document.getElementById('plFormVendor');
+  if (vSel && !vSel.value && data.vendorName) {
+    const id = _purBestMatch(data.vendorName, state.vendors || []);
+    if (id) { vSel.value = id; vSel.dispatchEvent(new Event('change')); summary.vendor = true; }
+  }
+  const bEl = document.getElementById('plFormBillNo');
+  if (bEl && !bEl.value && data.billNo) { bEl.value = String(data.billNo).trim(); summary.billNo = true; }
+  const dEl = document.getElementById('plFormDate');
+  if (dEl && data.dateISO) { dEl.value = data.dateISO; summary.date = true; }
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (items.length) {
+    // Remove untouched starter rows (no material, qty, or rate) before injecting.
+    [...document.querySelectorAll('#plFormTableBody tr')].forEach(tr => {
+      const mat = tr.querySelector('.pur-mat')?.value;
+      const qty = tr.querySelector('.pur-qty')?.value;
+      const rate = tr.querySelector('.pur-rate')?.value;
+      if (!mat && !qty && !rate) tr.remove();
+    });
+    items.forEach(it => {
+      const rawMatId = it.name ? _purBestMatch(it.name, state.rawMaterials || []) : '';
+      _addPurRow({
+        rawMatId: rawMatId || undefined,
+        qty: (it.qty != null ? it.qty : undefined),
+        rate: (it.rate != null ? it.rate : undefined),
+        hsn: it.hsn || undefined,
+        taxPct: (it.taxPct != null ? it.taxPct : undefined),
+        unit: it.unit || undefined,
+      });
+      if (!rawMatId) {
+        summary.unmatched++;
+        // Surface the OCR text in the editable Ref cell so the user can pick a material.
+        const rows = document.querySelectorAll('#plFormTableBody tr');
+        const tr = rows[rows.length - 1];
+        const refEl = tr && tr.querySelector('.pur-ref');
+        if (refEl && !refEl.value && it.name) refEl.value = String(it.name).slice(0, 40);
+      }
+      summary.items++;
+    });
+    updatePanelRowNums();
+  }
+  calcPanelPurchaseTotal();
+  _purAutoScope();
+  return summary;
+};
 
 /** Repopulate the row's unit picker with the chosen material's units. */
 window._purMatChanged = function(sel) {
@@ -426,30 +542,52 @@ function _pendingGrnsForVendor(vendorId) {
   );
 }
 
-/** Render the "Pending GRNs" picker for the currently selected vendor. */
+const _escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Render the "Pending GRNs" picker for the currently selected vendor (and site, if one is picked). */
 window._purRefreshGrnPicker = function() {
   const section = document.getElementById('plFormGrnSection');
   const list = document.getElementById('plFormGrnList');
   const countEl = document.getElementById('plFormGrnCount');
   if (!section || !list) return;
   const vendorId = document.getElementById('plFormVendor')?.value || '';
-  const pending = vendorId ? _pendingGrnsForVendor(vendorId) : [];
-  if (!pending.length) { section.classList.add('hidden'); list.innerHTML = ''; if (countEl) countEl.textContent = ''; return; }
+  const siteId = document.getElementById('plFormSite')?.value || '';
+  const all = vendorId ? _pendingGrnsForVendor(vendorId) : [];
+  // Ticks the user already made survive a re-render, as long as the GRN is still listed.
+  const ticked = new Set([...list.querySelectorAll('.pur-grn-chk:checked')].map(c => c.value));
+  if (!all.length) { section.classList.add('hidden'); list.innerHTML = ''; if (countEl) countEl.textContent = ''; return; }
   section.classList.remove('hidden');
-  if (countEl) countEl.textContent = `${pending.length} pending`;
+  // Site chosen → only GRNs received at that site; no site → every site, each row labelled.
+  const pending = siteId ? all.filter(g => g.siteId === siteId) : all;
+  const dropped = [...ticked].filter(id => !pending.some(g => g.id === id)).length;
+  if (dropped) showToast(`${dropped} ticked GRN${dropped > 1 ? 's were' : ' was'} from another site — cleared`, 'info');
+  const siteName = id => { const l = getAllLocations().find(x => x.id === id); return l ? (l.projectName || l.name) : ''; };
+  if (countEl) countEl.textContent = siteId ? `${pending.length} of ${all.length} pending · ${siteName(siteId) || 'this site'}` : `${all.length} pending · all sites`;
+  if (!pending.length) {
+    list.innerHTML = `<div class="pg-empty" role="status">
+      <span class="pg-empty-ic" aria-hidden="true">📭</span>
+      <b>No pending GRNs for ${_escH(siteName(siteId) || 'this location')}</b>
+      <small>This supplier has ${all.length} unbilled GRN${all.length > 1 ? 's' : ''} at other sites.</small>
+      <button type="button" class="pg-empty-btn" onclick="document.getElementById('plFormSite').value='';window._purRefreshGrnPicker()">Show all sites</button>
+    </div>`;
+    return;
+  }
   const cur = getCurrencySymbol();
-  list.innerHTML = pending.map(g => {
-    const m = (state.rawMaterials || []).find(r => r.id === g.matId);
-    const amt = g.amount || (g.qty * (g.rate || 0));
-    return `<label class="flex items-center gap-2 bg-white border border-amber-200 rounded-lg px-3 py-2 cursor-pointer hover:bg-amber-50">
-      <input type="checkbox" class="pur-grn-chk" value="${g.id}" style="width:15px;height:15px;">
-      <span class="font-mono text-[11px] text-amber-700 font-bold">${g.grnNo || '—'}</span>
-      <span class="text-xs font-bold text-slate-700">${m ? m.name : (g.category || 'Material')}</span>
-      <span class="text-[11px] text-slate-500">${g.qty} ${m?.unit || ''} × ${cur}${(g.rate || 0).toLocaleString('en-IN')}</span>
-      <span class="ml-auto text-[11px] text-slate-400">${_purFmtDate(g.date)}</span>
-      <span class="text-xs font-bold text-slate-800">${cur}${amt.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-    </label>`;
-  }).join('');
+  const money = n => cur + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const amtOf = g => g.amount || (g.qty * (g.rate || 0));
+  // Oldest first under month headers — the order GRNs are billed in.
+  list.innerHTML = pendingMonthsHTML('purGrn', groupByMonth(pending, g => g.date), {
+    selectable: true, money, sum: amtOf,
+    rowHTML: g => {
+      const m = (state.rawMaterials || []).find(r => r.id === g.matId);
+      const where = !siteId && g.siteId ? ` · 📍 ${_escH(siteName(g.siteId))}` : '';
+      return `<label class="pg-row">
+        <input type="checkbox" class="pur-grn-chk" value="${g.id}" ${ticked.has(g.id) ? 'checked' : ''}>
+        <span class="pg-date">${_purFmtDate(g.date) || '—'}</span>
+        <span class="pg-main"><b>${m ? m.name : (g.category || 'Material')}</b><small><span class="pg-no">${g.grnNo || '—'}</span> · ${g.qty} ${m?.unit || ''} × ${cur}${(g.rate || 0).toLocaleString('en-IN')}${where}</small></span>
+        <span class="pg-amt">${money(amtOf(g))}</span>
+      </label>`;
+    },
+  });
 };
 
 window._purToggleAllGrns = function(on) {
@@ -475,6 +613,8 @@ window._purAddSelectedGrns = function() {
   // Default the bill's site to the GRN's site if none chosen yet.
   const siteSel = document.getElementById('plFormSite');
   if (siteSel && !siteSel.value && firstSite) siteSel.value = firstSite;
+  const sites = new Set(checked.map(gid => (state.grnRecords || []).find(x => x.id === gid)?.siteId).filter(Boolean));
+  if (sites.size > 1) showToast('These GRNs were received at different sites — the bill is booked to one site. Check the Location.', 'warning');
   // Auto-fill the bill's Purchase Order from the selected GRN (if it carried one
   // and the user hasn't already picked a PO). Otherwise they can pick one below.
   const poSel = document.getElementById('plFormPO');
@@ -486,15 +626,24 @@ window._purAddSelectedGrns = function() {
 };
 
 /** Apply the default GST % / type to every line. */
-window._purApplyDefaults = function() {
+/** Header defaults → every line. 'type' / 'rate' apply just that one, so picking a
+ *  tax scope never resets per-line GST rates (and vice versa). No arg = both. */
+window._purApplyDefaults = function(which) {
   const defGst = document.getElementById('plFormDefGst')?.value || '18';
   const defType = document.getElementById('plFormDefType')?.value || 'CGST_SGST';
   document.querySelectorAll('#plFormTableBody tr').forEach(tr => {
-    const taxEl = tr.querySelector('.pur-tax'); if (taxEl) taxEl.value = defGst;
-    const typeEl = tr.querySelector('.pur-taxtype'); if (typeEl) typeEl.value = defType;
+    if (which !== 'type') { const taxEl = tr.querySelector('.pur-tax'); if (taxEl) taxEl.value = defGst; }
+    if (which !== 'rate') { const typeEl = tr.querySelector('.pur-taxtype'); if (typeEl) typeEl.value = defType; }
   });
   calcPanelPurchaseTotal();
 };
+/** Suggest Intra/Inter-state from your GSTIN vs the supplier's (see billPickers). */
+function _purAutoScope() {
+  const sel = document.getElementById('plFormDefType'); if (!sel) return;
+  const v = (state.vendors || []).find(x => x.id === document.getElementById('plFormVendor')?.value);
+  const editing = !!document.getElementById('purchaseFormPanel')?.dataset.editId;
+  autoTaxScope(sel, state.companyProfile?.GST, v && (v.gst || v.GST), 'Supplier', { editing });
+}
 
 export function updatePanelRowNums() {
   document.querySelectorAll('#plFormTableBody tr').forEach((tr, idx) => {
@@ -525,6 +674,8 @@ function _purLineCalc(tr, taxIncl) {
 }
 
 export function calcPanelPurchaseTotal() {
+  // Header tax scope mirrors the lines (one shared type, or "mixed" after a per-line edit).
+  syncTaxScopeFromLines(document.getElementById('plFormDefType'), [...document.querySelectorAll('#plFormTableBody .pur-taxtype')].map(e => e.value));
   const taxIncl = document.getElementById('plFormTaxIncl')?.checked;
   let gross = 0, discount = 0, taxable = 0, cgst = 0, sgst = 0, igst = 0;
   document.querySelectorAll('#plFormTableBody tr').forEach(tr => {
@@ -600,8 +751,19 @@ export function savePanelPurchaseBill() {
 
   const poId = document.getElementById('plFormPO')?.value || '';
   const poNo = (state.purchaseOrders || []).find(o => o.id === poId)?.poNo || '';
+  // Projected settlement date from the vendor's terms (Net days from the bill, or from
+  // the earliest linked GRN when the vendor's terms start at delivery). Cash Flow reads it.
+  const _v = (state.vendors || []).find(v => v.id === vendorId) || {};
+  const _days = _v.paymentTermsDays != null && _v.paymentTermsDays !== '' ? +_v.paymentTermsDays : (+state.cashFlowSettings?.creditDays || 30);
+  const _grnDates = purItems.map(it => it.grnId && (state.grnRecords || []).find(g => g.id === it.grnId)?.date).filter(Boolean).sort();
+  const _basis = _v.termsBasis === 'delivery' && _grnDates.length ? _grnDates[0] : date;
+  const _due = new Date(_basis + 'T00:00:00Z');
+  // Weekly suppliers are paid on their pay day (Saturday unless set) on or after the bill.
+  if (_v.termsType === 'weekly') _due.setUTCDate(_due.getUTCDate() + ((+(_v.payWeekday ?? 6) - _due.getUTCDay() + 7) % 7));
+  else _due.setUTCDate(_due.getUTCDate() + _days);
   const rec = {
     id: billId, vendorId, siteId, billNo, date, poId, poNo, items: purItems,
+    dueDate: isNaN(_due) ? '' : _due.toISOString().slice(0, 10), termsDays: _days,
     grossTotal: Math.round(gross * 100) / 100, totalDiscount: Math.round(discount * 100) / 100,
     taxableAmount: Math.round(taxable * 100) / 100, cgst: Math.round(cgst * 100) / 100,
     sgst: Math.round(sgst * 100) / 100, igst: Math.round(igst * 100) / 100,
@@ -616,6 +778,21 @@ export function savePanelPurchaseBill() {
   } else {
     window.stampCreate(rec);
   }
+  // Three-way match (PO ↔ goods receipts ↔ this bill): warn before saving, keep the result on the bill.
+  try {
+    const mName = id => (state.rawMaterials || []).find(r => r.id === id)?.name || id;
+    const m = billMatch(rec, { pos: state.purchaseOrders || [], grns: state.grnRecords || [], bills: state.vendorMaterials || [], name: mName });
+    if (m.status === 'mismatch') {
+      const same = existing?.match?.override && JSON.stringify(existing.match.issues) === JSON.stringify(m.issues);
+      if (!same) {
+        const note = prompt(`This bill doesn't match ${m.poNo || 'the PO'} / goods receipts:\n\n• ${m.issues.slice(0, 6).join('\n• ')}${m.issues.length > 6 ? `\n• …and ${m.issues.length - 6} more` : ''}\n\nTo save anyway, give a reason (e.g. rate revised by phone, balance coming tomorrow):`);
+        if (note == null) return;
+        if (!note.trim()) return showToast('Give a reason to save a bill that does not match', 'warning');
+        m.override = { by: rec.updatedBy || rec.createdBy || '', note: note.trim(), at: new Date().toISOString() };
+      } else m.override = existing.match.override;
+    }
+    rec.match = { status: m.status, issues: m.issues, poNo: m.poNo, checkedAt: new Date().toISOString(), ...(m.override ? { override: m.override } : {}) };
+  } catch (e) { console.warn('bill match', e); }
   if (!state.vendorMaterials) state.vendorMaterials = [];
   if (!state.grnRecords) state.grnRecords = [];
   if (existing) {

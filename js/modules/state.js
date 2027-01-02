@@ -1,5 +1,7 @@
+import * as syncMod from '../database/sync.js';
 import { syncPush, syncReplace, syncRecordDeletions, syncPullAll, syncPushAll, registerStorageKeys, getLocalKeyTs, setLocalKeyTs, markSyncReady, seedSyncBaseline, hasPendingPush } from '../database/sync.js';
 import { idbSet, idbGet, idbClear, idbKeys } from '../database/idbCache.js';
+import { guardSheetsBbs, mergeBbsData } from './bbsDraft.js?v=1.0.0';
 
 const STORAGE_KEYS = {
   clients: 'mes_clients',
@@ -15,6 +17,7 @@ const STORAGE_KEYS = {
   wpsRuns: 'mes_wps_runs',
   contractTerms: 'mes_contract_terms',
   retentionReleases: 'mes_retention_releases',
+  retentionBills: 'mes_retention_bills',
   guarantees: 'mes_guarantees',
   subcontracts: 'mes_subcontracts',
   subPayments: 'mes_sub_payments',
@@ -91,6 +94,8 @@ const STORAGE_KEYS = {
   labourPPE: 'mes_labour_ppe',
   workItemRates: 'mes_work_item_rates',
   workMeasurements: 'mes_work_measurements',
+  labourBills: 'mes_labour_bills',
+  workOrders: 'mes_work_orders',
   fuelStorages: 'mes_fuel_storages',
   fuelTxns: 'mes_fuel_txns',
   grnRecords: 'mes_grn_records',
@@ -113,7 +118,66 @@ const STORAGE_KEYS = {
   execChanges: 'mes_exec_changes',         // append-only change/audit log (with reasons)
   execActuals: 'mes_exec_actuals',         // Stage-3 daily actual-execution records
   execAssignments: 'mes_exec_assignments', // daily worker → activity labour assignments
-  scheduleLocations: 'mes_schedule_locations' // drag-drop location-wise task schedule
+  scheduleLocations: 'mes_schedule_locations', // drag-drop location-wise task schedule
+  // Location-based planning (sitePlan.js): locations with a date window, their activities
+  // (plan + schedule), and daily actuals logged from the Daily Report.
+  planLocations: 'mes_plan_locations',
+  planActivities: 'mes_plan_activities',
+  planActuals: 'mes_plan_actuals',
+  planBaselines: 'mes_plan_baselines',
+  planMilestones: 'mes_plan_milestones',
+  inspections: 'mes_inspections',
+  checklistRuns: 'mes_checklist_runs',
+  checklistTemplates: 'mes_checklist_templates',
+  siteInstructions: 'mes_site_instructions',
+  meetingMinutes: 'mes_meeting_minutes',
+  sitePhotos: 'mes_site_photos',
+  docRegister: 'mes_doc_register',
+  docRfis: 'mes_doc_rfis',
+  docSubmittals: 'mes_doc_submittals',
+  docTransmittals: 'mes_doc_transmittals',
+  docHandover: 'mes_doc_handover',
+  costCodes: 'mes_cost_codes',
+  projectBudgets: 'mes_project_budgets',
+  costEntries: 'mes_cost_entries',
+  contractChanges: 'mes_contract_changes',
+  contractDeposits: 'mes_contract_deposits',
+  pvSetup: 'mes_pv_setup',
+  bankRecons: 'mes_bank_recons',
+  tallyLedgers: 'mes_tally_ledgers',
+  payrollRuns: 'mes_payroll_runs',
+  labourLeaves: 'mes_labour_leaves',
+  hrSettings: 'mes_hr_settings',
+  machinePlans: 'mes_machine_plans',
+  machineServices: 'mes_machine_services',
+  machineAllocs: 'mes_machine_allocs',
+  machineHires: 'mes_machine_hires',
+  vehicleTrips: 'mes_vehicle_trips',
+  machinePings: 'mes_machine_pings',
+  stockReservations: 'mes_stock_reservations',
+  gatePasses: 'mes_gate_passes',
+  contracts: 'mes_contracts',
+  labTests: 'mes_lab_tests',
+  capas: 'mes_capas',
+  permits: 'mes_permits',
+  toolboxTalks: 'mes_toolbox_talks',
+  ppeInspections: 'mes_ppe_inspections',
+  jsas: 'mes_jsas',
+  safetyAudits: 'mes_safety_audits',
+  complianceItems: 'mes_compliance_items',
+  ownerTargets: 'mes_owner_targets',
+  ownerPrefs: 'mes_owner_prefs',
+  staffPunches: 'mes_staff_punches',
+  staffFaces: 'mes_staff_faces',
+  staffLeaves: 'mes_staff_leaves',
+  staffAttSettings: 'mes_staff_att_settings',
+  workerTasks: 'mes_worker_tasks',
+  // Issue, Change & Delay register + meetings (delayLog.js)
+  delayItems: 'mes_delay_items',
+  meetings: 'mes_meetings',
+  // Purchasing: Material Request → RFQ → quotes → approval → PO (procurement.js)
+  materialRequests: 'mes_material_requests',
+  rfqs: 'mes_rfqs'
 };
 
 // Register keys so sync engine can map state key → localStorage key
@@ -216,6 +280,7 @@ export const state = {
   wpsRuns: load(STORAGE_KEYS.wpsRuns, []),
   contractTerms: load(STORAGE_KEYS.contractTerms, {}),
   retentionReleases: load(STORAGE_KEYS.retentionReleases, []),
+  retentionBills: load(STORAGE_KEYS.retentionBills, []),
   guarantees: load(STORAGE_KEYS.guarantees, []),
   subcontracts: load(STORAGE_KEYS.subcontracts, []),
   subPayments: load(STORAGE_KEYS.subPayments, []),
@@ -292,6 +357,8 @@ export const state = {
   labourPPE: load(STORAGE_KEYS.labourPPE, []),
   workItemRates: load(STORAGE_KEYS.workItemRates, []),
   workMeasurements: load(STORAGE_KEYS.workMeasurements, []),
+  labourBills: load(STORAGE_KEYS.labourBills, []),
+  workOrders: load(STORAGE_KEYS.workOrders, []),
   fuelStorages: load(STORAGE_KEYS.fuelStorages, []),
   fuelTxns: load(STORAGE_KEYS.fuelTxns, []),
   grnRecords: load(STORAGE_KEYS.grnRecords, []),
@@ -314,6 +381,61 @@ export const state = {
   execActuals: load(STORAGE_KEYS.execActuals, []),
   execAssignments: load(STORAGE_KEYS.execAssignments, []),
   scheduleLocations: load(STORAGE_KEYS.scheduleLocations, []),
+  planLocations: load(STORAGE_KEYS.planLocations, []),
+  planActivities: load(STORAGE_KEYS.planActivities, []),
+  planActuals: load(STORAGE_KEYS.planActuals, []),
+  planBaselines: load(STORAGE_KEYS.planBaselines, []),
+  planMilestones: load(STORAGE_KEYS.planMilestones, []),
+  inspections: load(STORAGE_KEYS.inspections, []),
+  checklistRuns: load(STORAGE_KEYS.checklistRuns, []),
+  checklistTemplates: load(STORAGE_KEYS.checklistTemplates, []),
+  siteInstructions: load(STORAGE_KEYS.siteInstructions, []),
+  meetingMinutes: load(STORAGE_KEYS.meetingMinutes, []),
+  sitePhotos: load(STORAGE_KEYS.sitePhotos, []),
+  docRegister: load(STORAGE_KEYS.docRegister, []),
+  docRfis: load(STORAGE_KEYS.docRfis, []),
+  docSubmittals: load(STORAGE_KEYS.docSubmittals, []),
+  docTransmittals: load(STORAGE_KEYS.docTransmittals, []),
+  docHandover: load(STORAGE_KEYS.docHandover, []),
+  costCodes: load(STORAGE_KEYS.costCodes, []),
+  projectBudgets: load(STORAGE_KEYS.projectBudgets, []),
+  costEntries: load(STORAGE_KEYS.costEntries, []),
+  contractChanges: load(STORAGE_KEYS.contractChanges, []),
+  contractDeposits: load(STORAGE_KEYS.contractDeposits, []),
+  pvSetup: load(STORAGE_KEYS.pvSetup, {}),
+  bankRecons: load(STORAGE_KEYS.bankRecons, []),
+  tallyLedgers: load(STORAGE_KEYS.tallyLedgers, {}),
+  payrollRuns: load(STORAGE_KEYS.payrollRuns, []),
+  labourLeaves: load(STORAGE_KEYS.labourLeaves, []),
+  hrSettings: load(STORAGE_KEYS.hrSettings, {}),
+  machinePlans: load(STORAGE_KEYS.machinePlans, []),
+  machineServices: load(STORAGE_KEYS.machineServices, []),
+  machineAllocs: load(STORAGE_KEYS.machineAllocs, []),
+  machineHires: load(STORAGE_KEYS.machineHires, []),
+  vehicleTrips: load(STORAGE_KEYS.vehicleTrips, []),
+  machinePings: load(STORAGE_KEYS.machinePings, []),
+  stockReservations: load(STORAGE_KEYS.stockReservations, []),
+  gatePasses: load(STORAGE_KEYS.gatePasses, []),
+  contracts: load(STORAGE_KEYS.contracts, []),
+  labTests: load(STORAGE_KEYS.labTests, []),
+  capas: load(STORAGE_KEYS.capas, []),
+  permits: load(STORAGE_KEYS.permits, []),
+  toolboxTalks: load(STORAGE_KEYS.toolboxTalks, []),
+  ppeInspections: load(STORAGE_KEYS.ppeInspections, []),
+  jsas: load(STORAGE_KEYS.jsas, []),
+  safetyAudits: load(STORAGE_KEYS.safetyAudits, []),
+  complianceItems: load(STORAGE_KEYS.complianceItems, []),
+  ownerTargets: load(STORAGE_KEYS.ownerTargets, []),
+  ownerPrefs: load(STORAGE_KEYS.ownerPrefs, []),
+  staffPunches: load(STORAGE_KEYS.staffPunches, []),
+  staffFaces: load(STORAGE_KEYS.staffFaces, []),
+  staffLeaves: load(STORAGE_KEYS.staffLeaves, []),
+  staffAttSettings: load(STORAGE_KEYS.staffAttSettings, {}),
+  workerTasks: load(STORAGE_KEYS.workerTasks, []),
+  delayItems: load(STORAGE_KEYS.delayItems, []),
+  meetings: load(STORAGE_KEYS.meetings, []),
+  materialRequests: load(STORAGE_KEYS.materialRequests, []),
+  rfqs: load(STORAGE_KEYS.rfqs, []),
 
   currentProjectId: null,
   currentSheetId: null,
@@ -464,6 +586,15 @@ export function saveAllData() {
     // Always push to cloud regardless of local success.
     syncPush(key, state[key]);
   }
+  notifySaved();
+}
+
+/** Tell live views (e.g. the cash forecast) that the books changed. One event per task. */
+let _savedQueued = false;
+export function notifySaved() {
+  if (_savedQueued || typeof window === 'undefined') return;
+  _savedQueued = true;
+  queueMicrotask(() => { _savedQueued = false; try { window.dispatchEvent(new CustomEvent('tss:data-saved')); } catch {} });
 }
 
 /** Persist ONE key locally + normal (union-merge) cloud push. */
@@ -474,12 +605,73 @@ export function saveKey(key) {
   try { localStorage.setItem(STORAGE_KEYS[key], json); } catch { try { localStorage.removeItem(STORAGE_KEYS[key]); } catch {} idbSet(STORAGE_KEYS[key], json); }
   setLocalKeyTs(key, Date.now());
   syncPush(key, state[key]);
+  notifySaved();
 }
 
 /** Record permanent deletions ({key,id}[]) as lasting server-side tombstones so
  *  the records can't be resurrected by a stale device after the bin is emptied. */
 export async function recordPermanentDeletions(entries) {
   try { return await syncRecordDeletions(entries); } catch { return false; }
+}
+
+// ── Record scope: data this device may hold ───────────────────────────────────
+// Petty cash is private per person (pettyAccess.js). A restricted user's device keeps only the
+// petty cash they may see — in memory, localStorage and IndexedDB — so no screen, total, report,
+// export or cache can show anyone else's. Pushes stay safe: the server MERGES a push into the
+// org copy (union + tombstones), so a device holding a subset never drops the hidden records.
+// Staff attendance (staffAttendance.js) adds its own keys: staff see only their own records.
+export const SCOPED_KEYS = ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin', 'staffPunches', 'staffAttendance', 'staffFaces', 'staffLeaves'];
+const _scopeFns = {};                // key → fn
+const _partial = new Set();          // keys held under a restriction (may lack rows) → never hard-replace
+/** Petty cash: fn(key, rows, rawCustodians?) → the rows this device may hold, or null for all of them. */
+export function setRecordScope(fn) { ['pettyCashCustodians', 'pettyCashTxns', 'recycleBin'].forEach(k => { _scopeFns[k] = typeof fn === 'function' ? fn : null; }); }
+/** Another module's scope for its own keys (same contract). */
+export function addRecordScope(keys, fn) { (keys || []).forEach(k => { _scopeFns[k] = typeof fn === 'function' ? fn : null; }); }
+export const isKeyPartial = key => _partial.has(key);
+// Incoming cloud/realtime copy of a key, as this device should take it: scoped (petty cash)
+// and, for measurement BBS, never older than the bars already saved on this phone.
+function _scoped(key, data, rawCustodians) { return _bbsGuard(key, _scopeOnly(key, data, rawCustodians)); }
+let _bbsHealT = null;
+function _bbsGuard(key, data) {
+  try {
+    if (key === 'sheets') {
+      const r = guardSheetsBbs(data, state.sheets);
+      if (r.kept) { clearTimeout(_bbsHealT); _bbsHealT = setTimeout(() => { try { syncPush('sheets', state.sheets); } catch {} }, 1500); }
+      return r.data;
+    }
+    if (key === 'bbsData' && data && typeof data === 'object' && !Array.isArray(data)) return mergeBbsData(data, state.bbsData, state.sheets);
+  } catch (e) { console.warn('[bbs guard]', e); }
+  return data;
+}
+function _scopeOnly(key, data, rawCustodians) {
+  const fn = _scopeFns[key];
+  if (!fn || !SCOPED_KEYS.includes(key) || !Array.isArray(data)) return data;
+  let out = null;
+  try { out = fn(key, data, rawCustodians); } catch (e) { console.warn('[scope]', key, e); }
+  if (!Array.isArray(out)) { _partial.delete(key); syncMod.setMergeOnly?.(key, false); return data; }
+  _partial.add(key);   // restricted: this device may lack other people's rows at any moment
+  syncMod.setMergeOnly?.(key, _partial.has(key));
+  return out;
+}
+const _cloudOrder = obj => [...Object.entries(obj)].sort(([a], [b]) => SCOPED_KEYS.indexOf(a) - SCOPED_KEYS.indexOf(b));
+function _persistLocal(key) {
+  const json = JSON.stringify(state[key]);
+  try { localStorage.setItem(STORAGE_KEYS[key], json); } catch { try { localStorage.removeItem(STORAGE_KEYS[key]); } catch {} idbSet(STORAGE_KEYS[key], json); }
+}
+/**
+ * Re-apply the scope to what this device already holds (after login / a role or site change).
+ * widen=true: the user may now see more — forget local timestamps so the next pull adopts the
+ * cloud copy, then pull.
+ */
+export function rescopeLocal(widen = false) {
+  SCOPED_KEYS.forEach(key => {
+    if (!Array.isArray(state[key])) return;
+    const before = state[key].length;
+    state[key] = _scoped(key, state[key]);
+    if (state[key].length !== before) { _persistLocal(key); seedSyncBaseline(key, state[key]); }
+    if (widen) setLocalKeyTs(key, 0);
+  });
+  if (widen) { try { pullRemoteUpdates(); } catch {} }
 }
 
 /** Persist ONE key locally + HARD-overwrite the cloud (bypasses the union merge).
@@ -491,6 +683,8 @@ export function saveKeyReplace(key) {
   const json = JSON.stringify(state[key]);
   try { localStorage.setItem(STORAGE_KEYS[key], json); } catch { try { localStorage.removeItem(STORAGE_KEYS[key]); } catch {} idbSet(STORAGE_KEYS[key], json); }
   setLocalKeyTs(key, Date.now());
+  // A device holding only part of a key must never overwrite the org copy with it.
+  if (_partial.has(key)) { syncPush(key, state[key]); return; }
   syncReplace(key, state[key]);
 }
 
@@ -583,9 +777,11 @@ export async function loadFromCloud() {
     if (!cloudData || !Object.keys(cloudData).length) { markSyncReady(); return false; }
 
     let merged = 0, kept = 0;
-    for (const [key, storageKey] of Object.entries(STORAGE_KEYS)) {
-      const c = cloudData[key];
-      if (!c || c.data === undefined || c.data === null) continue;
+    const rawCust = cloudData.pettyCashCustodians?.data;
+    for (const [key, storageKey] of _cloudOrder(STORAGE_KEYS)) {
+      const c0 = cloudData[key];
+      if (!c0 || c0.data === undefined || c0.data === null) continue;
+      const c = { ...c0, data: _scoped(key, c0.data, rawCust) };
       const cloudTs = Date.parse(c.updatedAt) || 0;
       const localTs = getLocalKeyTs(key);
       let newJson; try { newJson = JSON.stringify(c.data); } catch { newJson = null; }
@@ -621,6 +817,7 @@ export async function loadFromCloud() {
     // If login booted the app before this slow cloud pull finished, the current
     // view was rendered from empty state (the "Add Client" screen). Now that the
     // real data is in, refresh the view so it appears without the user navigating.
+    if (merged > 0) notifySaved();
     if (merged > 0 && typeof window !== 'undefined' && typeof window.refreshCurrentView === 'function') {
       try { window.refreshCurrentView(); } catch {}
     }
@@ -718,6 +915,12 @@ let _rtChangedKeys = new Set();
 export function applyRemoteChange(key, data, opts = {}) {
   const storageKey = STORAGE_KEYS[key];
   if (!storageKey) { console.warn('[rt] unknown module key:', key); return; }
+  data = _scoped(key, data);
+  if (_partial.has(key)) {
+    seedSyncBaseline(key, data);   // our subset is the baseline — don't re-push it on every save
+    let a, b; try { a = JSON.stringify(data); b = JSON.stringify(state[key]); } catch {}
+    if (a !== undefined && a === b) return;
+  }
   // An emptied recycle bin is legitimate — adopt it (keeping only newer offline deletes).
   if (_adoptEmptyBin(key, data, Date.now() - 5000)) { _rtChangedKeys.add(key); return; }
   // ANTI-CLOBBER: ignore a realtime event that would replace our populated local
@@ -764,10 +967,11 @@ function _renderForKeys(keys) {
     changeOrders: ['renderRABilling'],
     guarantees: ['renderGuarantees'],
     subcontracts: ['renderSubcontractors'],
-    subPayments: ['renderSubcontractors'],
+    subPayments: ['renderSubcontractors', 'renderCashFlow'],
+    labourBills: ['renderCashFlow'],
     paymentsIn: ['renderPaymentInList', 'renderPartiesList', 'renderCashFlow'],
     vendors: ['renderVendorLedger', 'renderPartiesList'],
-    vendorMaterials: ['renderVendorLedger', 'renderPartiesList', 'renderCashFlow'],
+    vendorMaterials: ['renderVendorLedger', 'renderPartiesList', 'renderCashFlow', '_viRefresh'],
     vendorPayments: ['renderVendorLedger', 'renderPartiesList', 'renderCashFlow'],
     labourMaster: ['renderLabourMasterList', 'renderMonthlyMuster', 'renderPartiesList'],
     attendanceLogs: ['renderMonthlyMuster'],
@@ -789,6 +993,66 @@ function _renderForKeys(keys) {
     execActuals: ['renderExecEngine'],
     execAssignments: ['renderExecEngine'],
     scheduleLocations: ['renderScheduleBuilder'],
+    planLocations: ['renderScheduleBuilder', 'renderExecEngine'],
+    planActivities: ['renderScheduleBuilder', 'renderExecEngine'],
+    planActuals: ['renderScheduleBuilder', 'renderExecEngine'],
+    planBaselines: ['renderExecEngine'],
+    planMilestones: ['renderExecEngine'],
+    inspections: ['renderInspections', 'renderScheduleBuilder'],
+    checklistRuns: ['renderInspections'],
+    checklistTemplates: ['renderInspections'],
+    siteInstructions: ['renderSiteActions'],
+    meetingMinutes: ['renderSiteActions'],
+    sitePhotos: ['renderFieldMedia'],
+    docRegister: ['renderDocControl'],
+    docRfis: ['renderDocControl'],
+    docSubmittals: ['renderDocControl'],
+    docTransmittals: ['renderDocControl'],
+    docHandover: ['renderDocControl'],
+    costCodes: ['renderCostControl'],
+    projectBudgets: ['renderCostControl'],
+    costEntries: ['renderCostControl'],
+    contractChanges: ['renderContractChanges'],
+    contractDeposits: ['renderContractChanges'],
+    pvSetup: ['renderContractChanges'],
+    bankRecons: ['renderAccountsDesk'],
+    tallyLedgers: ['renderAccountsDesk'],
+    payrollRuns: ['renderPayroll'],
+    labourLeaves: ['renderPayroll'],
+    hrSettings: ['renderPayroll'],
+    machinePlans: ['renderMachineDesk'],
+    machineServices: ['renderMachineDesk'],
+    machineAllocs: ['renderMachineDesk'],
+    machineHires: ['renderMachineDesk'],
+    vehicleTrips: ['renderMachineDesk'],
+    machinePings: ['renderMachineDesk'],
+    stockReservations: ['renderInventoryDesk'],
+    gatePasses: ['renderInventoryDesk'],
+    contracts: ['renderCrmDesk'],
+    labTests: ['renderQsDesk'],
+    capas: ['renderQsDesk'],
+    permits: ['renderQsDesk'],
+    toolboxTalks: ['renderQsDesk'],
+    ppeInspections: ['renderQsDesk'],
+    jsas: ['renderQsDesk'],
+    safetyAudits: ['renderQsDesk'],
+    complianceItems: ['renderCompliance'],
+    ownerTargets: ['renderOwnerDesk'],
+    ownerPrefs: ['renderOwnerDesk'],
+    leads: ['renderCrmDesk'],
+    tenders: ['renderCrmDesk'],
+    staffPunches: ['_stfRefresh'],
+    staffFaces: ['_stfRefresh'],
+    staffLeaves: ['_stfRefresh'],
+    staffAttSettings: ['_stfRefresh'],
+    workerTasks: ['_wpRefresh'],
+    delayItems: ['renderIssues', 'renderSiteActions'],
+    meetings: ['renderIssues'],
+    materialRequests: ['_prRefresh', 'renderProjectHome'],
+    rfqs: ['_prRefresh'],
+    purchaseOrders: ['renderPurchaseOrders', '_prRefresh', '_rvRefresh'],
+    purchaseReturns: ['renderPurchaseReturns', '_rvRefresh'],
+    grnRecords: ['_rvRefresh', '_viRefresh'],
     toolRegister: ['renderToolsModule'],
     toolIssues: ['renderToolsModule'],
     currencySettings: ['hideRestrictedSidebar'],
@@ -822,9 +1086,11 @@ export async function pullRemoteUpdates() {
     const cloud = await syncPullAll();
     if (!cloud) return 0;
     let applied = 0;
-    for (const [key, storageKey] of Object.entries(STORAGE_KEYS)) {
-      const c = cloud[key];
-      if (!c || c.data === undefined || c.data === null) continue;
+    const rawCust = cloud.pettyCashCustodians?.data;
+    for (const [key, storageKey] of _cloudOrder(STORAGE_KEYS)) {
+      const c0 = cloud[key];
+      if (!c0 || c0.data === undefined || c0.data === null) continue;
+      const c = { ...c0, data: _scoped(key, c0.data, rawCust) };
       let newJson; try { newJson = JSON.stringify(c.data); } catch { continue; }
       let curJson; try { curJson = JSON.stringify(state[key]); } catch { curJson = null; }
       const cloudTs = Date.parse(c.updatedAt) || 0;

@@ -95,7 +95,7 @@ const WORKSPACE_VIEWS = new Set([
   'salesLedgerView', 'saleOrderView', 'proformaInvoiceView', 'deliveryChallanView', 'estimatesView', 'estimationView',
   'paymentInView', 'saleReturnView', 'otherIncomeView', 'saleFixedAssetsView', 'purchaseBillsView', 'purchaseOrderView',
   'paymentOutView', 'purchaseReturnView', 'expensesView', 'purchaseAssetsView', 'vendorView', 'partiesLedgerView',
-  'accountsManagerView', 'cashFlowView', 'costProfitView', 'creditBookView', 'calcView',
+  'accountsManagerView', 'cashFlowView', 'costProfitView', 'acctDeskView', 'payrollView', 'machDeskView', 'invDeskView', 'crmView', 'complianceView', 'ownerView', 'creditBookView', 'calcView', 'staffAttView', 'procurementView', 'receivingView', 'vendorInsightView',
 ]);
 const MASTER_VIEWS = new Set([
   'masterView', 'systemHubView', 'itemsMasterView', 'masterData', 'planBillingView', 'settingsView', 'recycleBinView',
@@ -112,13 +112,13 @@ export function tabOf(viewId) {
 export const VIEW_TITLES = {
   projectsHome: 'Sites', bizHomeView: 'Home', workspaceView: 'Business', masterView: 'Setup', profileView: 'My Profile',
   projectDashboard: 'Project Home', execEngineView: 'Planning', scheduleBuilderView: 'Scheduling', executionView: 'Daily Progress',
-  issuesView: 'Issues & Snags', chatView: 'Chat', labourView: 'Labour & Attendance', equipmentView: 'Equipment',
+  issuesView: 'Delays & Changes', chatView: 'Chat', labourView: 'Labour & Attendance', equipmentView: 'Equipment',
   inventoryView: 'Manage Materials', recipeView: 'Mix Design', assetsView: 'Tools & Assets', measurementListView: 'Measurement',
-  entrySheet: 'Measurement Entry', abstractsView: 'Abstracts', documentsView: 'Drawings & Documents', pettyCashView: 'Petty Cash',
+  entrySheet: 'Measurement Entry', abstractsView: 'Abstracts', documentsView: 'Drawings & Documents', pettyCashView: 'Petty Cash', staffAttView: 'Staff Attendance',
   planningView: 'Planning', microPlanView: 'Micro Plan', wpsView: 'WPS Salary', guaranteesView: 'Guarantees',
   subcontractorsView: 'Subcontractors', savedSheets: 'Saved Sheets', billingView: 'Billing', clientDashboardView: 'Client',
   salesHubView: 'Sales', purchaseHubView: 'Purchase', financeHubView: 'Finance', systemHubView: 'System', paymentsHubView: 'Payments',
-  analyticsView: 'Charts & Performance', reportsView: 'Reports', salesLedgerView: 'Sale Invoices', saleOrderView: 'Sale Orders',
+  analyticsView: 'Dashboard', reportsView: 'Reports', salesLedgerView: 'Sale Invoices', saleOrderView: 'Sale Orders',
   proformaInvoiceView: 'Proforma Invoices', deliveryChallanView: 'Delivery Challans', estimatesView: 'Estimates',
   estimationView: 'Estimation', paymentInView: 'Payment In', saleReturnView: 'Sale Returns', otherIncomeView: 'Other Income',
   saleFixedAssetsView: 'Sale Fixed Assets', purchaseBillsView: 'Purchase Bills', purchaseOrderView: 'Purchase Orders',
@@ -126,7 +126,7 @@ export const VIEW_TITLES = {
   vendorView: 'Vendor Purchase', partiesLedgerView: 'Party', accountsManagerView: 'Bank & Cash', cashFlowView: 'Cash Flow',
   costProfitView: 'Cost & Profit', creditBookView: 'Udhaar Book', itemsMasterView: 'Materials & Items', masterData: 'Team & Roles',
   planBillingView: 'Subscription', settingsView: 'Settings', recycleBinView: 'Recycle Bin', superAdminView: 'Admin Panel',
-  calcView: 'Engineer Tools',
+  calcView: 'Engineer Tools', payrollView: 'Payroll & HR', machDeskView: 'Maintenance & Fleet', invDeskView: 'Stock Control', crmView: 'Sales & Tenders', qsView: 'Quality & Safety', complianceView: 'Compliance', ownerView: 'Owner Cockpit', procurementView: 'Purchasing', receivingView: 'Receiving & Returns', inspectView: 'Inspections & Checklists', photosView: 'Site Photos & QR', docControlView: 'Document Control', costCtrlView: 'Budget & Cost', variationsView: 'Variations & Claims', acctDeskView: 'Accounts Desk', siteActionsView: 'Instructions & Actions', vendorInsightView: 'Rates & Suppliers',
 };
 
 export function viewTitle(viewId) {

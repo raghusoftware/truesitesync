@@ -159,7 +159,7 @@ export function materialIcon(m) {
 export function pendingOrders(purchaseOrders = [], grnRecords = []) {
   const closed = /deliver|cancel|closed/i;
   const received = {};
-  grnRecords.forEach(g => { if (g.poId && g.matId) { const k = g.poId + '|' + g.matId; received[k] = (received[k] || 0) + _n(g.qty); } });
+  grnRecords.forEach(g => { if (g.poId && g.matId) { const k = g.poId + '|' + g.matId; received[k] = (received[k] || 0) + _n(g.qty) - _n(g.rejectedQty) - _n(g.returnedGoodQty); } });
   const out = {};
   purchaseOrders.forEach(po => {
     if (closed.test(String(po.deliveryStatus || ''))) return;

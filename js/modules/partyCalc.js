@@ -33,13 +33,16 @@ export function partyRows(S) {
   (S.clients || []).forEach(c => {
     const billed = (S.abstracts || []).filter(a => a.clientId === c.id && a.status !== 'invoiced').reduce((s, a) => s + _n(a.totalAmount), 0)
       + (S.invoices || []).filter(i => i.clientId === c.id && i.status !== 'Cancelled').reduce((s, i) => s + _n(i.taxAmount), 0)
-      + (S.saleInvoices || []).filter(i => i.clientId === c.id && i.status !== 'Cancelled').reduce((s, i) => s + _n(i.total), 0);
-    const paid = (S.paymentsIn || []).filter(p => p.clientId === c.id).reduce((s, p) => s + settledAmount(p), 0);
+      + (S.saleInvoices || []).filter(i => i.clientId === c.id && i.status !== 'Cancelled').reduce((s, i) => s + _n(i.total), 0)
+      + (S.retentionBills || []).filter(b => b.clientId === c.id && b.status !== 'Cancelled').reduce((s, b) => s + _n(b.amount), 0);
+    const paid = (S.paymentsIn || []).filter(p => p.clientId === c.id).reduce((s, p) => s + settledAmount(p), 0)
+      + (S.saleReturns || []).filter(r => r.clientId === c.id && r.status !== 'Cancelled').reduce((s, r) => s + _n(r.amount), 0);
     rows.push({ id: c.id, name: c.name || '', type: 'Client', balance: billed - paid, phone: c.contact || c.phone || '' });
   });
   (S.vendors || []).forEach(v => {
     const bought = (S.vendorMaterials || []).filter(m => m.vendorId === v.id).reduce((s, m) => s + (_n(m.totalAmount) || _n(m.amount)), 0);
-    const paid = (S.vendorPayments || []).filter(p => p.vendorId === v.id).reduce((s, p) => s + settledAmount(p), 0);
+    const paid = (S.vendorPayments || []).filter(p => p.vendorId === v.id).reduce((s, p) => s + settledAmount(p), 0)
+      + (S.purchaseReturns || []).filter(r => r.vendorId === v.id && r.status !== 'Cancelled').reduce((s, r) => s + _n(r.amount), 0);
     rows.push({ id: v.id, name: v.name || '', type: 'Vendor', balance: bought - paid, phone: v.contact || v.phone || '' });
   });
   (S.labourMaster || []).forEach(l => {
@@ -95,10 +98,13 @@ export function partyEntries(S, id, type) {
     (S.abstracts || []).filter(a => a.clientId === id && a.status !== 'invoiced').forEach(a => t.push({ date: a.date, number: a.abstractNum || 'Abstract', type: 'Sale (Abstract)', total: _n(a.totalAmount), isDebit: true, src: 'abstracts', id: a.id }));
     (S.invoices || []).filter(i => i.clientId === id && i.status !== 'Cancelled').forEach(i => t.push({ date: i.date, number: i.invoiceNum || 'Invoice', type: 'Sale (GST)', total: _n(i.taxAmount), isDebit: true, src: 'invoices', id: i.id }));
     (S.saleInvoices || []).filter(i => i.clientId === id && i.status !== 'Cancelled').forEach(i => t.push({ date: i.date, number: i.invoiceNo || 'Invoice', type: 'Sale Invoice', total: _n(i.total), isDebit: true, src: 'saleInvoices', id: i.id }));
+    (S.retentionBills || []).filter(b => b.clientId === id && b.status !== 'Cancelled').forEach(b => t.push({ date: b.date, number: b.billNo || 'Retention', type: 'Retention Release Bill', total: _n(b.amount), isDebit: true, src: 'retentionBills', id: b.id }));
     (S.paymentsIn || []).filter(p => p.clientId === id).forEach(p => t.push({ date: p.date, number: p.ref || p.receiptNo || 'Receipt', type: 'Payment In', total: settledAmount(p), isDebit: false, src: 'paymentsIn', id: p.id, rec: p }));
+    (S.saleReturns || []).filter(r => r.clientId === id && r.status !== 'Cancelled').forEach(r => t.push({ date: r.date, number: r.returnNo || 'Credit Note', type: 'Credit Note', total: _n(r.amount), isDebit: false, src: 'saleReturns', id: r.id }));
   } else if (type === 'Vendor') {
     (S.vendorMaterials || []).filter(m => m.vendorId === id).forEach(m => t.push({ date: m.date, number: m.billNo || 'Purchase', type: 'Purchase', total: _n(m.totalAmount) || _n(m.amount), isDebit: false, src: 'vendorMaterials', id: m.id }));
     (S.vendorPayments || []).filter(p => p.vendorId === id).forEach(p => t.push({ date: p.date, number: p.ref || 'Payment', type: 'Payment Out', total: settledAmount(p), isDebit: true, src: 'vendorPayments', id: p.id, rec: p }));
+    (S.purchaseReturns || []).filter(r => r.vendorId === id && r.status !== 'Cancelled').forEach(r => t.push({ date: r.date, number: r.returnNo || 'Debit Note', type: 'Debit Note', total: _n(r.amount), isDebit: true, src: 'purchaseReturns', id: r.id }));
   } else if (type === 'Labour') {
     (S.labourSalaries || []).filter(s => s.labourId === id).forEach(s => t.push({ date: s.date, number: 'Month: ' + (s.month || ''), type: 'Wages', total: _n(s.amount), isDebit: false, src: 'labourSalaries', id: s.id }));
     (S.labourPayments || []).filter(p => p.labourId === id).forEach(p => t.push({ date: p.date, number: p.ref || 'Cash / Bank', type: 'Payment Out', total: settledAmount(p), isDebit: true, src: 'labourPayments', id: p.id, rec: p }));

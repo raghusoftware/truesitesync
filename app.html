@@ -55,15 +55,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;450;500;550;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;450;500;550;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"></noscript>
-    <link rel="stylesheet" href="css/style.css?v=1.6.64">
+    <link rel="stylesheet" href="css/style.css?v=1.6.65">
     <link rel="stylesheet" href="css/ledger.css?v=1.6.31">
-    <link rel="stylesheet" href="css/mobile-polish.css?v=1.6.102">
-    <link rel="stylesheet" href="css/chat.css?v=1.1.0">
-    <link rel="stylesheet" href="css/data-module.css?v=1.0.3">
+    <link rel="stylesheet" href="css/mobile-polish.css?v=1.6.103">
+    <link rel="stylesheet" href="css/chat.css?v=1.1.1">
+    <link rel="stylesheet" href="css/data-module.css?v=1.0.4">
     <link rel="stylesheet" href="css/theme-twotone.css?v=1.0.4">
-    <link rel="stylesheet" href="css/shell.css?v=1.0.27">
+    <link rel="stylesheet" href="css/shell.css?v=1.0.97">
     <link rel="stylesheet" href="css/tools.css?v=1.0.0">
-    <script type="module" src="js/app.js?v=1.6.224"></script>
+    <script type="module" src="js/app.js?v=1.6.321"></script>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -234,9 +234,9 @@
 
         <!-- ── Support (moved out of the top bar to de-clutter the header) ── -->
         <p class="px-3 text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-4 mb-1.5">Help</p>
-        <a href="tel:+917383503062" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs" style="color:#6ee7b7;"><span style="font-size:13px">&#128222;</span> Call Support</a>
+        <a href="tel:+917043274323" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs" style="color:#6ee7b7;"><span style="font-size:13px">&#128222;</span> Call Support</a>
         <div class="px-3 pt-1 pb-2 text-[10px] text-slate-400 leading-relaxed">
-          <a href="tel:+917383503062" class="hover:text-emerald-300">73835&nbsp;03062</a> · <a href="tel:+917043274323" class="hover:text-emerald-300">70432&nbsp;74323</a>
+          <a href="tel:+917043274323" class="hover:text-emerald-300">70432&nbsp;74323</a>
         </div>
       </nav>
     </aside>
@@ -348,7 +348,7 @@
     </div>
 
     <!-- ═══════ ADD/EDIT PROJECT FORM (Full-Screen) ═══════ -->
-    <div id="projectFormPanel" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#f1f5f9;display:none;flex-direction:column;">
+    <div id="projectFormPanel" class="pf-modern" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#f1f5f9;display:none;flex-direction:column;">
       <input type="hidden" id="projFormId">
       <!-- Top Bar -->
       <div class="flex items-center justify-between px-6 py-3 bg-white border-b border-slate-200 flex-shrink-0" style="box-shadow:0 1px 3px rgba(0,0,0,.06);">
@@ -429,6 +429,7 @@
               <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wide">Client *</label>
               <select id="projFormClientSelect" onchange="_projFormClientChanged()" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:border-green-400 font-semibold bg-white"></select>
               <p class="text-[10px] text-slate-400 mt-1">This project belongs to the selected client. Client details (contact, GST, PAN, address) are managed on the client itself &mdash; Home &rarr; client card &rarr; Edit.</p>
+              <div id="projRulesSlot" class="mt-4"></div>
             </div>
           </div>
 
@@ -698,8 +699,6 @@
 
         <!-- ═══════ REPORTS ═══════ -->
         <div id="reportsView" class="view-section hide">
-            <h2 class="text-3xl font-extrabold text-slate-800 mb-1">Reports & Analytics</h2>
-            <p class="text-slate-500 font-medium text-sm mb-6">Ready-made reports across GST, finance, labour, inventory, measurement and site</p>
             <div id="reportsDashContent"></div>
         </div>
 
@@ -726,12 +725,12 @@
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('grn')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🚚</span><span class="ts-lbl">Material Received</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('gang')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🧱</span><span class="ts-lbl">Material Issue</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('transfer')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🔄</span><span class="ts-lbl">Material Transfer</span></div>
-    <div class="ts-tile" role="button" tabindex="0" onclick="switchView('purchaseOrderView')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🧾</span><span class="ts-lbl">Purchase Order</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('stores')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🏬</span><span class="ts-lbl">Central Store</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('grnregister')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>📋</span><span class="ts-lbl">GRN Register</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('statement')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>📊</span><span class="ts-lbl">Stock Register</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('tools')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🔧</span><span class="ts-lbl">Tools</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openInvSection('audit')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🔍</span><span class="ts-lbl">Physical Audit</span></div>
+    <div class="ts-tile" role="button" tabindex="0" onclick="switchView('invDeskView')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🧮</span><span class="ts-lbl">Stock Control</span></div>
             </div>
 
             <button id="invBackBtn" onclick="_openInvSection(null)" style="display:none;margin-bottom:14px;padding:6px 14px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;color:#64748b;font-size:12px;font-weight:600;cursor:pointer;">← Back to Inventory</button>
@@ -813,6 +812,28 @@
         <div id="pettyCashView" class="view-section hide">
           <div id="pettyCashRoot"></div>
         </div>
+        <div id="staffAttView" class="view-section hide">
+          <div id="staffAttRoot"></div>
+        </div>
+        <div id="receivingView" class="view-section hide"><div id="rcvRoot"></div></div>
+        <div id="inspectView" class="view-section hide"><div id="insRoot"></div></div>
+        <div id="siteActionsView" class="view-section hide"><div id="saRoot"></div></div>
+        <div id="photosView" class="view-section hide"><div id="phRoot"></div></div>
+        <div id="docControlView" class="view-section hide"><div id="dcRoot"></div></div>
+        <div id="costCtrlView" class="view-section hide"><div id="ccRoot"></div></div>
+        <div id="variationsView" class="view-section hide"><div id="voRoot"></div></div>
+        <div id="acctDeskView" class="view-section hide"><div id="adRoot"></div></div>
+        <div id="payrollView" class="view-section hide"><div id="pyRoot"></div></div>
+        <div id="machDeskView" class="view-section hide"><div id="mdRoot"></div></div>
+        <div id="invDeskView" class="view-section hide"><div id="ivRoot"></div></div>
+        <div id="crmView" class="view-section hide"><div id="crRoot"></div></div>
+        <div id="qsView" class="view-section hide"><div id="qsRoot"></div></div>
+        <div id="complianceView" class="view-section hide"><div id="cpRoot"></div></div>
+        <div id="ownerView" class="view-section hide"><div id="owRoot"></div></div>
+        <div id="vendorInsightView" class="view-section hide"><div id="viRoot"></div></div>
+        <div id="procurementView" class="view-section hide">
+          <div id="procRoot"></div>
+        </div>
         <div id="documentsView" class="view-section hide">
           <h2 class="text-3xl font-extrabold text-slate-800">Documents</h2>
           <p class="text-sm text-slate-400 mb-5">Drawings & project files, organised into folders. Files are stored securely in the cloud.</p>
@@ -876,7 +897,7 @@
 
         <div id="estimatesView" class="view-section hide">
             <div class="flex justify-between items-end mb-6"><div><h2 class="text-3xl font-extrabold text-slate-800">Estimates & Quotations</h2></div><button onclick="createNewEstimate()" class="bg-emerald-600 text-white px-5 py-2 rounded-lg font-bold">➕ New Estimate</button></div>
-            <div id="estimateEditor" class="hide bg-white p-6 rounded-xl shadow-sm border border-emerald-200 mb-8 border-t-4"><div class="flex justify-between items-center mb-4 border-b pb-2"><h3 class="font-bold text-lg text-emerald-800" id="estEditorTitle">Draft Estimate</h3><button onclick="closeEstimateEditor()" class="text-slate-500 hover:text-red-500 font-bold">✕ Close</button></div><div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4"><div><label class="block text-xs font-bold text-slate-500 uppercase">Client</label><select id="estClient" class="w-full p-2 border rounded bg-slate-50 outline-none"></select></div><div><label class="block text-xs font-bold text-slate-500 uppercase">Date</label><input type="date" id="estDate" class="w-full p-2 border rounded bg-slate-50 outline-none"></div><div><label class="block text-xs font-bold text-slate-500 uppercase">Est Ref No.</label><input type="text" id="estNum" class="w-full p-2 border rounded bg-slate-50 font-bold text-emerald-700 outline-none" readonly></div></div><div class="overflow-x-auto border rounded mb-4"><table class="min-w-full excel-table text-sm"><thead class="bg-slate-100"><tr class="text-left text-slate-600 uppercase font-bold text-xs"><th class="p-2 w-10">#</th><th class="p-2">Description</th><th class="p-2 w-24">Qty</th><th class="p-2 w-24">Unit</th><th class="p-2 w-32">Rate (₹)</th><th class="p-2 w-32">Amount (₹)</th><th class="p-2 w-10 text-center">Del</th></tr></thead><tbody id="estTableBody" class="bg-white"></tbody></table></div><div class="flex justify-between items-start"><button onclick="addEstimateRow()" class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded font-bold hover:bg-emerald-100">+ Add Row</button><div class="text-right"><div class="flex justify-end items-center gap-3 text-sm text-slate-600 mb-1"><span class="font-bold uppercase text-xs text-slate-500">Subtotal</span><span class="font-bold min-w-[110px]" id="estSubTotalVal">₹0.00</span></div><div class="flex justify-end items-center gap-2 text-sm mb-2"><span class="font-bold uppercase text-xs text-slate-500">Discount</span><input type="number" id="estDiscount" min="0" step="any" placeholder="0" oninput="calcEstimateTotal()" class="w-20 p-1 border rounded bg-slate-50 outline-none text-right font-bold"><select id="estDiscountType" onchange="calcEstimateTotal()" class="p-1 border rounded bg-slate-50 outline-none font-bold"><option value="pct">%</option><option value="amt">₹</option></select><span class="font-bold text-red-600 min-w-[110px]" id="estDiscountVal">− ₹0.00</span></div><p class="text-sm font-bold text-slate-500 uppercase">Total Estimated Value</p><p class="text-3xl font-extrabold text-emerald-600" id="estTotalVal">₹0.00</p></div></div><div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4"><div><label class="block text-xs font-bold text-slate-500 uppercase">Terms & Conditions</label><textarea id="estTerms" class="w-full p-2 border rounded bg-slate-50 outline-none text-sm h-20" placeholder=""></textarea></div><div><label class="block text-xs font-bold text-slate-500 uppercase">Private Notes</label><textarea id="estNotes" class="w-full p-2 border rounded bg-slate-50 outline-none text-sm h-20" placeholder="Internal notes..."></textarea></div></div><div class="mt-4 text-right border-t pt-4"><button onclick="saveEstimate()" class="bg-emerald-600 text-white px-8 py-2 rounded-lg font-bold shadow hover:bg-emerald-700">💾 Save Estimate</button></div></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="estimatesListContainer"></div>
+            <div id="estimateEditor" class="hide bg-white p-6 rounded-xl shadow-sm border border-emerald-200 mb-8 border-t-4"><div class="flex justify-between items-center mb-4 border-b pb-2"><h3 class="font-bold text-lg text-emerald-800" id="estEditorTitle">Draft Estimate</h3><button onclick="closeEstimateEditor()" class="text-slate-500 hover:text-red-500 font-bold">✕ Close</button></div><div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4"><div><label class="block text-xs font-bold text-slate-500 uppercase">Client</label><select id="estClient" class="w-full p-2 border rounded bg-slate-50 outline-none"></select></div><div><label class="block text-xs font-bold text-slate-500 uppercase">Date</label><input type="date" id="estDate" class="w-full p-2 border rounded bg-slate-50 outline-none"></div><div><label class="block text-xs font-bold text-slate-500 uppercase">Est Ref No.</label><input type="text" id="estNum" class="w-full p-2 border rounded bg-slate-50 font-bold text-emerald-700 outline-none" readonly></div></div><div class="overflow-x-auto border rounded mb-4"><table class="min-w-full excel-table text-sm"><thead class="bg-slate-100"><tr class="text-left text-slate-600 uppercase font-bold text-xs"><th class="p-2 w-10">#</th><th class="p-2">Description</th><th class="p-2 w-24">Qty</th><th class="p-2 w-24">Unit</th><th class="p-2 w-32">Rate (₹)</th><th class="p-2 w-32">Amount (₹)</th><th class="p-2 w-10 text-center">Del</th></tr></thead><tbody id="estTableBody" class="bg-white"></tbody></table></div><div class="flex justify-between items-start"><button onclick="addEstimateRow()" class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded font-bold hover:bg-emerald-100">+ Add Row</button><div class="text-right"><div class="flex justify-end items-center gap-3 text-sm text-slate-600 mb-1"><span class="font-bold uppercase text-xs text-slate-500">Subtotal</span><span class="font-bold min-w-[110px]" id="estSubTotalVal">₹0.00</span></div><div class="flex justify-end items-center gap-2 text-sm mb-2"><span class="font-bold uppercase text-xs text-slate-500">Discount</span><input type="number" id="estDiscount" min="0" step="any" placeholder="0" oninput="calcEstimateTotal()" class="w-20 p-1 border rounded bg-slate-50 outline-none text-right font-bold"><select id="estDiscountType" onchange="calcEstimateTotal()" class="p-1 border rounded bg-slate-50 outline-none font-bold"><option value="pct">%</option><option value="amt">₹</option></select><span class="font-bold text-red-600 min-w-[110px]" id="estDiscountVal">− ₹0.00</span></div><p class="text-sm font-bold text-slate-500 uppercase">Total Estimated Value</p><p class="text-3xl font-extrabold text-emerald-600" id="estTotalVal">₹0.00</p></div></div><div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4"><div><label class="block text-xs font-bold text-slate-500 uppercase">Terms & Conditions</label><textarea id="estTerms" class="w-full p-2 border rounded bg-slate-50 outline-none text-sm h-20" placeholder=""></textarea></div><div><label class="block text-xs font-bold text-slate-500 uppercase">Private Notes</label><textarea id="estNotes" class="w-full p-2 border rounded bg-slate-50 outline-none text-sm h-20" placeholder="Internal notes..."></textarea></div></div><div class="mt-4 text-right border-t pt-4"><button onclick="saveEstimate()" class="bg-emerald-600 text-white px-8 py-2 rounded-lg font-bold shadow hover:bg-emerald-700">💾 Save Estimate</button></div></div><div class="esl-list" id="estimatesListContainer" role="list"></div>
         </div>
 
         <!-- ═══════ MEASUREMENT ENTRY ═══════ -->
@@ -1049,7 +1070,7 @@
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6 hide" id="bbsSection">
               <div class="p-3 bg-[#7c3aed]">
                 <div class="flex justify-between items-center mb-2">
-                  <h3 class="text-sm font-bold text-white uppercase tracking-wider ml-2">Detail of Steel (BBS)</h3>
+                  <h3 class="text-sm font-bold text-white uppercase tracking-wider ml-2">Detail of Steel (BBS) <span class="bbs-save-state bbs-on-dark normal-case tracking-normal ml-2" aria-live="polite"></span></h3>
                   <div class="flex gap-2">
                     <button onclick="addBBSRow(6)" class="text-xs bg-white text-purple-900 px-3 py-1.5 rounded shadow-sm hover:bg-gray-100 font-bold">+ Add Bar</button>
                     <button onclick="toggleBBSSection()" class="text-xs text-white hover:text-purple-200 font-bold px-2">Hide</button>
@@ -1134,9 +1155,9 @@
               <button onclick="toggleBBSSection()" class="bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-700 flex items-center gap-2 text-sm font-bold shadow-sm" id="btnToggleBBS">+ Add BBS</button>
               <button onclick="toggleAttachmentsSection()" class="bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-teal-700 flex items-center gap-2 text-sm font-bold shadow-sm" id="btnToggleAttach">+ Attachments</button>
               <div class="flex-1"></div>
-              <button onclick="exportSimpleMeasurementPdf()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2 text-sm font-bold shadow-sm">Simple PDF</button>
-              <button onclick="exportDetailedMeasurementPdf()" class="bg-indigo-700 text-white px-4 py-2 rounded-md hover:bg-indigo-800 flex items-center gap-2 text-sm font-bold shadow-sm">Detailed RA PDF</button>
-              <button onclick="exportDetailedMeasurementExcel()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 flex items-center gap-2 text-sm font-bold shadow-sm">RA Bill Excel</button>
+              <!-- Two-step export: pick the format here, then Simple / Detailed in the sheet that opens -->
+              <button onclick="openMeasExport('pdf')" class="mx-trigger bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2 text-sm font-bold shadow-sm"><span data-keep-emoji>📄</span> Export to PDF</button>
+              <button onclick="openMeasExport('excel')" class="mx-trigger bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 flex items-center gap-2 text-sm font-bold shadow-sm"><span data-keep-emoji>📊</span> Export to Excel</button>
             </div>
           </div><!-- /sheet-scroll-area -->
         </div>
@@ -1157,35 +1178,11 @@
         </div>
 
         <!-- ═══════ BILLING & INVOICES ═══════ -->
-        <div id="billingView" class="view-section hide"><h2 class="text-3xl font-extrabold text-slate-800 mb-6">Billing & Invoice Management</h2><div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 border-t-4 border-t-blue-500 mb-8"><h3 class="font-bold text-lg mb-4 text-blue-900">Step 1: Select Client to Invoice</h3><select id="billingClientSelect" class="w-full md:w-1/3 p-3 bg-slate-50 border border-slate-300 rounded-lg font-semibold outline-none focus:border-blue-500" onchange="loadPendingAbstractsForBilling()"></select><div id="billingAbstractsContainer" class="mt-6 hide"><h4 class="font-bold mb-3 text-slate-700">Step 2: Select Pending Abstracts to include</h4><div class="border rounded-lg max-h-48 overflow-y-auto bg-slate-50" id="billingCheckboxesList"></div><div class="mt-6 border-t pt-6 grid grid-cols-1 md:grid-cols-2 gap-6"><div><h4 class="font-bold mb-3 text-slate-700">Step 3: Apply GST</h4><div class="flex gap-4 mb-3"><label class="flex items-center gap-2"><input type="radio" name="gstType" value="intra" checked onchange="toggleGstInputs()"> <span>Intra-State (CGST + SGST)</span></label><label class="flex items-center gap-2"><input type="radio" name="gstType" value="inter" onchange="toggleGstInputs()"> <span>Inter-State (IGST)</span></label></div><div class="flex gap-3" id="gstInputContainer"><div class="flex-1"><label class="text-xs font-bold text-slate-500">CGST %</label><input type="number" id="billCgst" value="9" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div class="flex-1"><label class="text-xs font-bold text-slate-500">SGST %</label><input type="number" id="billSgst" value="9" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div class="flex-1 hide" id="igstWrapper"><label class="text-xs font-bold text-slate-500">IGST %</label><input type="number" id="billIgst" value="18" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div></div><div class="mt-5"><h4 class="font-bold mb-3 text-slate-700">Step 4: Deductions &amp; Recovery</h4><div class="grid grid-cols-2 gap-3"><div><label class="text-xs font-bold text-slate-500">Retention %</label><input type="number" id="billRetention" value="0" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div><label class="text-xs font-bold text-slate-500">TDS %</label><input type="number" id="billTds" value="0" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div><label class="text-xs font-bold text-slate-500">Advance Recovery (₹)</label><input type="number" id="billAdvanceRec" value="0" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div><label class="text-xs font-bold text-slate-500">LD / Penalty (₹)</label><input type="number" id="billLD" value="0" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div></div><p class="text-[11px] text-slate-400 mt-2">Retention &amp; TDS are computed on work value (pre-GST).</p></div></div><div class="bg-blue-50 p-4 rounded-lg border border-blue-200"><h4 class="font-bold mb-2 text-blue-900">Bill Summary</h4><div class="flex justify-between mb-1 text-sm"><span class="text-slate-600 font-medium">Work Value:</span><span class="font-bold" id="billPreviewSub">₹0.00</span></div><div class="flex justify-between mb-1 text-sm"><span class="text-slate-600 font-medium">GST:</span><span class="font-bold" id="billPreviewTax">₹0.00</span></div><div class="flex justify-between mb-1 text-sm border-t border-blue-200 pt-1.5"><span class="text-slate-700 font-semibold">Bill Value (Gross):</span><span class="font-bold" id="billPreviewGross">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600 mt-1.5" id="rowRetention"><span>Less Retention:</span><span id="billPreviewRetention">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600" id="rowAdvance"><span>Less Advance Recovery:</span><span id="billPreviewAdvance">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600" id="rowLd"><span>Less LD / Penalty:</span><span id="billPreviewLd">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600" id="rowTds"><span>Less TDS:</span><span id="billPreviewTds">₹0.00</span></div><div class="border-t border-blue-300 mt-2 pt-2 flex justify-between"><span class="font-bold text-blue-900">Net Payable:</span><span class="font-extrabold text-blue-700 text-lg" id="billPreviewNet">₹0.00</span></div><div class="flex justify-between text-[11px] text-slate-400 mt-1"><span>Invoice value (incl GST):</span><span id="billPreviewTotal">₹0.00</span></div><button onclick="generateFinalInvoice()" class="w-full mt-4 bg-blue-600 text-white py-3 rounded-lg font-bold shadow hover:bg-blue-700">Generate Final Invoice</button></div></div></div></div><div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 border-t-4 border-t-emerald-500 mb-8"><div class="flex flex-wrap justify-between items-center gap-3 mb-2"><div><h3 class="font-bold text-lg text-emerald-900">📜 Final Account Statement</h3><p class="text-xs text-slate-500 mt-0.5">Project closeout — all RA bills consolidated, retention held &amp; net position for the selected client.</p></div><div class="flex gap-2"><button onclick="renderFinalAccount()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-emerald-700 shadow-sm">Generate</button><button onclick="printFinalAccount()" class="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-bold text-sm hover:bg-slate-200">🖨️ Print</button></div></div><div id="finalAccountPanel" class="mt-4 text-sm text-slate-400">Select a client above and click <b>Generate</b> to build the final account.</div></div><h3 class="text-2xl font-extrabold text-slate-800 mb-4">Invoice Ledger</h3><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="invoiceHistoryContainer"></div></div>
+        <div id="billingView" class="view-section hide"><h2 class="text-3xl font-extrabold text-slate-800 mb-6">Billing & Invoice Management</h2><div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 border-t-4 border-t-blue-500 mb-8"><h3 class="font-bold text-lg mb-4 text-blue-900">Step 1: Select Client to Invoice</h3><select id="billingClientSelect" class="w-full md:w-1/3 p-3 bg-slate-50 border border-slate-300 rounded-lg font-semibold outline-none focus:border-blue-500" onchange="loadPendingAbstractsForBilling()"></select><div id="billingAbstractsContainer" class="mt-6 hide"><h4 class="font-bold mb-3 text-slate-700">Step 2: Select Pending Abstracts to include</h4><div class="border rounded-lg max-h-48 overflow-y-auto bg-slate-50" id="billingCheckboxesList"></div><div class="mt-6 border-t pt-6 grid grid-cols-1 md:grid-cols-2 gap-6"><div><h4 class="font-bold mb-3 text-slate-700">Step 3: Apply GST</h4><div class="flex gap-4 mb-3"><label class="flex items-center gap-2"><input type="radio" name="gstType" value="intra" checked onchange="toggleGstInputs()"> <span>Intra-State (CGST + SGST)</span></label><label class="flex items-center gap-2"><input type="radio" name="gstType" value="inter" onchange="toggleGstInputs()"> <span>Inter-State (IGST)</span></label></div><div class="flex gap-3" id="gstInputContainer"><div class="flex-1"><label class="text-xs font-bold text-slate-500">CGST %</label><input type="number" id="billCgst" value="9" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div class="flex-1"><label class="text-xs font-bold text-slate-500">SGST %</label><input type="number" id="billSgst" value="9" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div class="flex-1 hide" id="igstWrapper"><label class="text-xs font-bold text-slate-500">IGST %</label><input type="number" id="billIgst" value="18" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div></div><div class="mt-5"><h4 class="font-bold mb-3 text-slate-700">Step 4: Deductions &amp; Recovery</h4><div class="grid grid-cols-2 gap-3"><div><label class="text-xs font-bold text-slate-500">Retention %</label><input type="number" id="billRetention" value="0" class="w-full p-2 border rounded" oninput="this.dataset.touched=1;calculateLiveBill()"></div><div><label class="text-xs font-bold text-slate-500">TDS %</label><input type="number" id="billTds" value="0" class="w-full p-2 border rounded" oninput="this.dataset.touched=1;calculateLiveBill()"></div><div><label class="text-xs font-bold text-slate-500">Advance Recovery (₹)</label><input type="number" id="billAdvanceRec" value="0" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div><div><label class="text-xs font-bold text-slate-500">LD / Penalty (₹)</label><input type="number" id="billLD" value="0" class="w-full p-2 border rounded" oninput="calculateLiveBill()"></div></div><p class="text-[11px] text-slate-400 mt-2">Retention &amp; TDS are computed on work value (pre-GST).</p></div></div><div class="bg-blue-50 p-4 rounded-lg border border-blue-200"><h4 class="font-bold mb-2 text-blue-900">Bill Summary</h4><div class="flex justify-between mb-1 text-sm"><span class="text-slate-600 font-medium">Work Value:</span><span class="font-bold" id="billPreviewSub">₹0.00</span></div><div class="flex justify-between mb-1 text-sm"><span class="text-slate-600 font-medium">GST:</span><span class="font-bold" id="billPreviewTax">₹0.00</span></div><div class="flex justify-between mb-1 text-sm border-t border-blue-200 pt-1.5"><span class="text-slate-700 font-semibold">Bill Value (Gross):</span><span class="font-bold" id="billPreviewGross">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600 mt-1.5" id="rowRetention"><span>Less Retention:</span><span id="billPreviewRetention">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600" id="rowAdvance"><span>Less Advance Recovery:</span><span id="billPreviewAdvance">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600" id="rowLd"><span>Less LD / Penalty:</span><span id="billPreviewLd">₹0.00</span></div><div class="flex justify-between text-sm text-rose-600" id="rowTds"><span>Less TDS:</span><span id="billPreviewTds">₹0.00</span></div><div class="border-t border-blue-300 mt-2 pt-2 flex justify-between"><span class="font-bold text-blue-900">Net Payable:</span><span class="font-extrabold text-blue-700 text-lg" id="billPreviewNet">₹0.00</span></div><div class="flex justify-between text-[11px] text-slate-400 mt-1"><span>Invoice value (incl GST):</span><span id="billPreviewTotal">₹0.00</span></div><button onclick="generateFinalInvoice()" class="w-full mt-4 bg-blue-600 text-white py-3 rounded-lg font-bold shadow hover:bg-blue-700">Generate Final Invoice</button></div></div></div></div><div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 border-t-4 border-t-emerald-500 mb-8"><div class="flex flex-wrap justify-between items-center gap-3 mb-2"><div><h3 class="font-bold text-lg text-emerald-900">📜 Final Account Statement</h3><p class="text-xs text-slate-500 mt-0.5">Project closeout — all RA bills consolidated, retention held &amp; net position for the selected client.</p></div><div class="flex gap-2"><button onclick="renderFinalAccount()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-emerald-700 shadow-sm">Generate</button><button onclick="printFinalAccount()" class="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-bold text-sm hover:bg-slate-200">🖨️ Print</button></div></div><div id="finalAccountPanel" class="mt-4 text-sm text-slate-400">Select a client above and click <b>Generate</b> to build the final account.</div></div><h3 class="text-2xl font-extrabold text-slate-800 mb-4">Invoice Ledger</h3><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="invoiceHistoryContainer"></div></div>
 
         <!-- ═══════ ACCOUNTS MANAGER ═══════ -->
         <div id="accountsManagerView" class="view-section hide">
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-2xl font-extrabold text-slate-800">Bank & Cash</h2>
-            <div class="flex gap-2">
-              <button onclick="_acctTransfer()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 font-bold text-sm transition">🔄 Transfer</button>
-              <button onclick="openAccountModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 font-bold text-sm transition">➕ Add Account</button>
-            </div>
-          </div>
-          <div class="flex flex-col md:flex-row gap-4" style="height:78vh;">
-            <!-- Left: account list -->
-            <div class="w-full md:w-96 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col overflow-hidden flex-shrink-0">
-              <div class="p-3 border-b bg-slate-50"><input type="text" id="acctSearch" placeholder="🔍 Search account..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm outline-none focus:border-blue-500" oninput="renderAccounts()"></div>
-              <div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase px-4 py-2 border-b bg-slate-100"><span>Account Name</span><span>Balance</span></div>
-              <div id="accountsCardsContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
-            </div>
-            <!-- Right: transactions -->
-            <div class="flex-1 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col overflow-hidden relative">
-              <div id="acctEmptyState" class="absolute inset-0 bg-slate-50 flex flex-col items-center justify-center z-10"><p class="text-4xl mb-3">🏦</p><h3 class="text-lg font-bold text-slate-700">Select an Account</h3><p class="text-slate-500 text-sm mt-1">Choose an account to view its ledger.</p></div>
-              <div class="p-4 border-b flex justify-between items-center">
-                <div><h3 class="font-extrabold text-lg text-slate-800" id="acctSelName">—</h3><span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200" id="acctSelType">TYPE</span></div>
-                <div class="flex gap-2 flex-wrap"><button onclick="_acctDeposit()" class="bg-green-50 text-green-700 border border-green-200 px-3 py-1.5 rounded-lg text-xs font-bold">+ Deposit</button><button onclick="_acctWithdraw()" class="bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-xs font-bold">− Withdraw</button><button onclick="_editAccount(window._selAcct)" class="bg-blue-50 text-blue-600 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-bold">Edit</button><button onclick="_deleteAccount(window._selAcct)" class="bg-slate-50 text-slate-500 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold">Delete</button></div>
-              </div>
-              <div class="flex-1 overflow-y-auto" id="acctTxnsContainer"></div>
-              <div class="bg-slate-800 text-white p-4 flex justify-between items-center text-sm font-bold"><span>Closing Balance:</span><span id="acctClosingBal" class="text-xl font-extrabold">₹0.00</span></div>
-            </div>
-          </div>
+          <div id="bankCashRoot"></div>
         </div>
 
         <!-- Payments hub removed -->
@@ -1477,14 +1474,10 @@
   </div>
   <div class="shub-grid">
     <div class="shub-card" style="animation-delay:0.02s" onclick="switchView('salesLedgerView')"><span class="arw">→</span><div class="shub-ic" style="background:#eaf1ff;color:#2563eb">🧾</div><h4>Sale Invoices</h4><p>Tax invoices &amp; billing</p></div>
-    <div class="shub-card" style="animation-delay:0.06s" onclick="switchView('saleOrderView')"><span class="arw">→</span><div class="shub-ic" style="background:#f1ecfe;color:#7c3aed">📋</div><h4>Sale Orders</h4><p>Confirmed customer orders</p></div>
     <div class="shub-card" style="animation-delay:0.10s" onclick="switchView('proformaInvoiceView')"><span class="arw">→</span><div class="shub-ic" style="background:#e5f6fb;color:#0891b2">📄</div><h4>Proforma Invoices</h4><p>Quotes &amp; pre-invoices</p></div>
-    <div class="shub-card" style="animation-delay:0.14s" onclick="switchView('deliveryChallanView')"><span class="arw">→</span><div class="shub-ic" style="background:#fdeee3;color:#ea580c">🚚</div><h4>Delivery Challans</h4><p>Goods dispatch notes</p></div>
     <div class="shub-card" style="animation-delay:0.18s" onclick="switchView('estimatesView')"><span class="arw">→</span><div class="shub-ic" style="background:#e6f6ec;color:#c2401c">📝</div><h4>Estimates</h4><p>Cost estimates &amp; proposals</p></div>
     <div class="shub-card" style="animation-delay:0.22s" onclick="switchView('estimationView'); if(window.renderEstimationView)window.renderEstimationView();"><span class="arw">→</span><div class="shub-ic" style="background:#e4f5ee;color:#d6402c">📏</div><h4>Estimation</h4><p>Rate analysis &amp; build-up</p></div>
-    <div class="shub-card" style="animation-delay:0.26s" onclick="switchView('saleReturnView')"><span class="arw">→</span><div class="shub-ic" style="background:#fdeaea;color:#dc2626">🔄</div><h4>Sale Returns</h4><p>Credit notes &amp; returns</p></div>
     <div class="shub-card" style="animation-delay:0.30s" onclick="switchView('otherIncomeView')"><span class="arw">→</span><div class="shub-ic" style="background:#fdf1e0;color:#d97706">💰</div><h4>Other Income</h4><p>Non-sale income</p></div>
-    <div class="shub-card" style="animation-delay:0.34s" onclick="switchView('saleFixedAssetsView')"><span class="arw">→</span><div class="shub-ic" style="background:#eef1f5;color:#64748b">🏗️</div><h4>Sale Fixed Assets</h4><p>Asset sales &amp; disposals</p></div>
   </div>
 </div>
 
@@ -1498,7 +1491,6 @@
     <div class="shub-card" style="animation-delay:0.06s" onclick="switchView('purchaseOrderView')"><span class="arw">→</span><div class="shub-ic" style="background:#f1ecfe;color:#7c3aed">📋</div><h4>Purchase Orders</h4><p>POs raised to vendors</p></div>
     <div class="shub-card" style="animation-delay:0.10s" onclick="switchView('purchaseReturnView')"><span class="arw">→</span><div class="shub-ic" style="background:#fdf1e0;color:#d97706">🔄</div><h4>Purchase Returns</h4><p>Debit notes &amp; returns</p></div>
     <div class="shub-card" style="animation-delay:0.14s" onclick="switchView('expensesView')"><span class="arw">→</span><div class="shub-ic" style="background:#eaf1ff;color:#2563eb">🧾</div><h4>Expenses</h4><p>Overheads &amp; site expenses</p></div>
-    <div class="shub-card" style="animation-delay:0.18s" onclick="switchView('purchaseAssetsView')"><span class="arw">→</span><div class="shub-ic" style="background:#eef1f5;color:#64748b">🏗️</div><h4>Fixed Assets</h4><p>Asset purchases</p></div>
   </div>
 </div>
 
@@ -1530,7 +1522,7 @@
   </div>
 </div>
 
-<div id="salesLedgerView" class="view-section hide lx">
+<div id="salesLedgerView" class="view-section hide lx txv">
   <div class="lx-hero lx-anim">
     <div class="lx-hero-ic">🧾</div>
     <div class="lx-hero-txt">
@@ -1581,7 +1573,7 @@
 </div>
 
 <!-- ═══════ PROFORMA INVOICE ═══════ -->
-<div id="proformaInvoiceView" class="view-section hide">
+<div id="proformaInvoiceView" class="view-section hide txv">
   <div class="flex justify-between items-end mb-6">
     <div><h2>Proforma Invoices</h2><p class="text-slate-500 font-medium mt-1">Create and manage proforma invoices before final billing.</p></div>
     <button onclick="openProformaInvoiceForm()" class="bg-[#1e3a8a] text-white px-5 py-2.5 rounded-lg font-bold hover:bg-blue-900 transition">➕ Create Proforma Invoice</button>
@@ -1763,37 +1755,10 @@
 </div>
 
 <!-- ═══════ OTHER INCOME ═══════ -->
-<div id="otherIncomeView" class="view-section hide">
-  <div class="flex justify-between items-end mb-6">
-    <div><h2>Other Income</h2><p class="text-slate-500 font-medium mt-1">Track miscellaneous income sources like interest, rent, etc.</p></div>
-    <button onclick="openOtherIncomeForm()" class="bg-green-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-green-700 transition">➕ Add Other Income</button>
-  </div>
-  <div class="bg-white rounded-xl border shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-center">
-    <input type="text" id="oiSearch" placeholder="Search source, category..." class="flex-1 min-w-48 p-2.5 border rounded-lg text-sm font-medium outline-none focus:border-green-400" oninput="renderOtherIncome()">
-    <select id="oiFilterCategory" class="p-2.5 border rounded-lg text-sm font-bold outline-none focus:border-green-400 bg-white" onchange="renderOtherIncome()"><option value="">All Categories</option><option value="Interest">Interest</option><option value="Rent">Rent</option><option value="Commission">Commission</option><option value="Scrap Sale">Scrap Sale</option><option value="Other">Other</option></select>
-    <input type="date" id="oiFromDate" class="p-2.5 border rounded-lg text-sm outline-none" onchange="renderOtherIncome()">
-    <span class="text-slate-400 font-bold text-xs">TO</span>
-    <input type="date" id="oiToDate" class="p-2.5 border rounded-lg text-sm outline-none" onchange="renderOtherIncome()">
-    <button onclick="clearOIFilters()" class="text-xs font-bold text-slate-500 hover:text-red-500 px-3 py-2 border rounded-lg hover:border-red-300 transition">✕ Clear</button>
-  </div>
-  <div class="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
-    <div class="bg-white rounded-xl border shadow-sm p-4 border-l-4 border-l-green-500"><p class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-1">Total Income</p><p class="text-2xl font-extrabold text-green-600" id="oiKpiTotal">₹0</p></div>
-    <div class="bg-white rounded-xl border shadow-sm p-4 border-l-4 border-l-blue-500"><p class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-1">This Month</p><p class="text-2xl font-extrabold text-blue-700" id="oiKpiMonth">₹0</p></div>
-    <div class="bg-white rounded-xl border shadow-sm p-4 border-l-4 border-l-orange-500"><p class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-1">Entries</p><p class="text-2xl font-extrabold text-orange-600" id="oiKpiCount">0</p></div>
-  </div>
-  <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
-    <div class="p-4 bg-slate-800 flex justify-between items-center text-white rounded-t-xl"><h3 class="font-bold">Other Income Register</h3><button onclick="printReport('oiTableWrapper','Other Income')" class="bg-slate-600 px-3 py-1.5 rounded text-xs font-bold hover:bg-slate-500">Print</button></div>
-    <div class="overflow-x-auto" id="oiTableWrapper">
-      <table class="min-w-full text-sm divide-y">
-        <thead class="bg-slate-50"><tr class="text-left text-[10px] font-bold uppercase text-slate-500"><th class="px-4 py-3">Income No</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Source</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Payment Type</th><th class="px-4 py-3 text-right">Amount</th><th class="px-4 py-3 text-center">Actions</th></tr></thead>
-        <tbody id="oiTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
-      </table>
-    </div>
-  </div>
-</div>
+<div id="otherIncomeView" class="view-section hide"><div id="oiRoot"></div></div>
 
         <!-- ═══════ PURCHASE BILLS (was Purchase Ledger) ═══════ -->
-<div id="purchaseBillsView" class="view-section hide lx lx-purchase">
+<div id="purchaseBillsView" class="view-section hide lx lx-purchase txv">
   <div class="lx-hero lx-anim">
     <div class="lx-hero-ic">📦</div>
     <div class="lx-hero-txt">
@@ -1914,7 +1879,7 @@
 </div>
 
 <!-- ═══════ PURCHASE ORDER ═══════ -->
-<div id="purchaseOrderView" class="view-section hide">
+<div id="purchaseOrderView" class="view-section hide txv">
   <div class="flex justify-between items-center mb-5">
     <div><h2>Purchase Orders</h2><p class="text-slate-500 font-medium mt-1">Create and track purchase orders to vendors.</p></div>
     <button onclick="openPurchaseOrderForm()" class="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-blue-700 transition flex items-center gap-2">➕ Create Purchase Order</button>
@@ -1942,7 +1907,7 @@
 </div>
 
 <!-- ═══════ PURCHASE RETURN / DEBIT NOTE ═══════ -->
-<div id="purchaseReturnView" class="view-section hide">
+<div id="purchaseReturnView" class="view-section hide txv">
   <div class="flex justify-between items-center mb-5">
     <div><h2>Purchase Return / Debit Note</h2><p class="text-slate-500 font-medium mt-1">Manage purchase returns and adjustment entries.</p></div>
     <button onclick="openPurchaseReturnForm()" class="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-blue-700 transition flex items-center gap-2">➕ Create Purchase Return</button>
@@ -2005,7 +1970,7 @@
   <div id="labHomeWrap"><div id="labourHome"></div></div>
 
   <!-- Back button (shown when a section is open) -->
-  <button id="labourBackBtn" onclick="_openLabourSection(null)" style="display:none;margin-bottom:14px;padding:6px 14px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;color:#64748b;font-size:12px;font-weight:600;cursor:pointer;">← Back to Labour</button>
+  <button id="labourBackBtn" onclick="window._navBack ? window._navBack() : _openLabourSection(null)" style="display:none;margin-bottom:14px;padding:6px 14px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;color:#64748b;font-size:12px;font-weight:600;cursor:pointer;">← Back</button>
 
   <!-- Section: Mark Attendance -->
   <div id="labourSecMarkAtt" class="labour-section hide">
@@ -2048,15 +2013,7 @@
   </div>
 
   <!-- Section: Piece-Rate Work -->
-  <div id="labourSecPiecerate" class="labour-section hide">
-    <div class="flex gap-1 mb-4 bg-slate-100 p-1 rounded-xl" style="max-width:fit-content;">
-      <button onclick="_prTab('rates',this)" class="pr-tab px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-sm">📋 Rate Card</button>
-      <button onclick="_prTab('measure',this)" class="pr-tab px-4 py-2 rounded-lg text-xs font-bold text-slate-500">📏 Log Work</button>
-      <button onclick="_prTab('approve',this)" class="pr-tab px-4 py-2 rounded-lg text-xs font-bold text-slate-500">✓ Approvals</button>
-      <button onclick="_prTab('payout',this)" class="pr-tab px-4 py-2 rounded-lg text-xs font-bold text-slate-500">💰 Gang Payout</button>
-    </div>
-    <div id="prContent"></div>
-  </div>
+  <div id="labourSecPiecerate" class="labour-section hide"></div>
 </div>
 
         <!-- ═══════ EQUIPMENT & VEHICLES ═══════ -->
@@ -2067,6 +2024,7 @@
     <div class="ts-tile" role="button" tabindex="0" onclick="_openEquipSection('fleet')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🚜</span><span class="ts-lbl">Equipment List</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openEquipSection('activity')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>📊</span><span class="ts-lbl">Usage History</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="_openEquipSection('fuel')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>⛽</span><span class="ts-lbl">Fuel</span></div>
+    <div class="ts-tile" role="button" tabindex="0" onclick="switchView('machDeskView')" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>🛠️</span><span class="ts-lbl">Service &amp; Fleet</span></div>
     <div class="ts-tile" role="button" tabindex="0" onclick="window._eqAddSheet()" onkeydown="if(event.key==='Enter')this.click()"><span class="ts-emo" data-keep-emoji>➕</span><span class="ts-lbl">Add Equipment</span></div>
   </div>
 
@@ -2308,7 +2266,7 @@
         </div>
     </div>
 
-    <div id="vendorModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-md p-6"><h3 class="text-xl font-bold mb-4">Add / Edit Vendor</h3><input type="text" id="modalVenName" placeholder="Vendor Name *" class="w-full mb-3 p-3 border rounded font-bold outline-none focus:border-blue-500"><input type="text" id="modalVenContact" placeholder="Contact Person & Phone" class="w-full mb-3 p-3 border rounded outline-none focus:border-blue-500"><input type="text" id="modalVenGST" placeholder="GST Number" class="w-full mb-3 p-3 border rounded font-mono uppercase outline-none focus:border-blue-500"><input type="number" id="modalVenTerms" placeholder="Payment terms — credit days (e.g. 30)" min="0" max="365" class="w-full mb-3 p-3 border rounded outline-none focus:border-blue-500"><textarea id="modalVenAddress" placeholder="Vendor Address" class="w-full mb-4 p-3 border rounded h-20 outline-none focus:border-blue-500"></textarea><div class="flex justify-end gap-2"><button onclick="document.getElementById('vendorModal').classList.add('hidden')" class="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded">Cancel</button><button onclick="saveVendor()" class="px-4 py-2 bg-blue-600 text-white rounded font-bold">Save Vendor</button></div></div></div>
+    <div id="vendorModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-md p-6"><h3 class="text-xl font-bold mb-4">Add / Edit Vendor</h3><input type="text" id="modalVenName" placeholder="Vendor Name *" class="w-full mb-3 p-3 border rounded font-bold outline-none focus:border-blue-500"><input type="text" id="modalVenContact" placeholder="Contact Person & Phone" class="w-full mb-3 p-3 border rounded outline-none focus:border-blue-500"><input type="text" id="modalVenGST" placeholder="GST Number" class="w-full mb-3 p-3 border rounded font-mono uppercase outline-none focus:border-blue-500"><input type="number" id="modalVenTerms" placeholder="Payment terms — credit days * (0 = immediate)" min="0" max="365" class="w-full mb-1 p-3 border rounded outline-none focus:border-blue-500"><div class="terms-chips" data-for="modalVenTerms"></div><select id="modalVenTermsBasis" class="w-full mb-3 p-3 border rounded outline-none focus:border-blue-500" aria-label="Payment terms start from"><option value="bill">Terms start from the bill / invoice date</option><option value="delivery">Terms start when material is received (GRN)</option><option value="weekly">Paid weekly, every Saturday</option></select><textarea id="modalVenAddress" placeholder="Vendor Address" class="w-full mb-4 p-3 border rounded h-20 outline-none focus:border-blue-500"></textarea><div class="flex justify-end gap-2"><button onclick="document.getElementById('vendorModal').classList.add('hidden')" class="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded">Cancel</button><button onclick="saveVendor()" class="px-4 py-2 bg-blue-600 text-white rounded font-bold">Save Vendor</button></div></div></div>
     <div id="abstractModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-4xl p-6 shadow-2xl max-h-[90vh] flex flex-col"><div class="flex justify-between items-center border-b pb-3 mb-4"><h3 class="text-2xl font-extrabold text-blue-900">Abstract Preview</h3><button onclick="document.getElementById('abstractModal').classList.add('hidden')" class="text-red-500 font-bold text-xl">&times;</button></div><div class="grid grid-cols-2 gap-4 mb-4 bg-slate-50 p-4 rounded border"><div><p class="text-xs text-slate-500 uppercase font-bold">Client</p><p id="absModalClient" class="font-bold"></p></div><div><p class="text-xs text-slate-500 uppercase font-bold">Ref Sheet</p><p id="absModalRef" class="font-bold text-blue-700"></p></div></div><div class="overflow-y-auto flex-1 border rounded mb-4"><table class="min-w-full excel-table text-sm"><thead class="bg-slate-100 sticky top-0"><tr><th class="p-2">Code</th><th class="p-2">Desc</th><th class="p-2">Ref</th><th class="p-2 text-right">Qty</th><th class="p-2 text-right">Rate</th><th class="p-2 text-right">Amount</th></tr></thead><tbody id="absModalBody"></tbody></table></div><div class="flex justify-between items-center border-t pt-4"><div><p class="text-sm font-bold text-slate-500 uppercase">Total Billed</p><p class="text-3xl font-extrabold text-orange-600" id="absModalTotal">₹0</p></div><button onclick="confirmAndSaveAbstract()" class="bg-green-600 text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:bg-green-700 text-lg">💳 Save Abstract</button></div></div></div>
     <div id="abstractEditModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-5xl p-6 shadow-2xl max-h-[92vh] flex flex-col"><div class="flex justify-between items-center border-b pb-3 mb-4"><div><h3 class="text-2xl font-extrabold text-blue-900">Edit Abstract <span id="absEditNum" class="text-blue-600"></span></h3><p class="text-xs text-slate-500 mt-1"><span id="absEditClient" class="font-semibold text-slate-700"></span> · Sheet <span id="absEditSheet" class="font-mono"></span></p></div><button onclick="closeAbstractEditor()" class="text-red-500 font-bold text-2xl">&times;</button></div><div class="flex flex-wrap gap-3 items-end mb-3"><div><label class="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Date</label><input id="absEditDate" type="date" class="border rounded px-2 py-1 text-sm"></div><div class="flex-1 min-w-[200px]"><label class="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Area / Location</label><input id="absEditArea" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Area / location"></div></div><div class="overflow-y-auto flex-1 border rounded mb-4"><table class="min-w-full excel-table text-sm"><thead class="bg-slate-100 sticky top-0 z-10"><tr><th class="p-2" style="width:36px;">#</th><th class="p-2 text-left" style="width:110px;">Code</th><th class="p-2 text-left">Description</th><th class="p-2" style="width:70px;">Unit</th><th class="p-2 text-right" style="width:100px;">Qty</th><th class="p-2 text-right" style="width:110px;">Rate</th><th class="p-2 text-right" style="width:130px;">Amount</th><th class="p-2" style="width:40px;"></th></tr></thead><tbody id="absEditBody"></tbody></table></div><div class="flex flex-wrap justify-between items-center border-t pt-4 gap-3"><button onclick="addAbstractEditRow()" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-blue-700 shadow-sm">+ Add Item</button><div class="flex items-center gap-6"><div class="text-right"><p class="text-xs font-bold text-slate-500 uppercase">Grand Total</p><p class="text-2xl font-extrabold text-orange-600" id="absEditTotal">₹0</p></div><button onclick="saveAbstractEdits()" class="bg-green-600 text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:bg-green-700">💾 Save Abstract</button></div></div></div></div>
     <style>
@@ -2393,7 +2351,31 @@
       </div>
     </div>
     <div id="invoiceInfoModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-md p-6"><div class="flex justify-between items-center border-b pb-2 mb-4"><h3 class="text-xl font-bold" id="invInfoTitle">Invoice Details</h3><button onclick="document.getElementById('invoiceInfoModal').classList.add('hidden')" class="text-red-500 font-bold text-lg">&times;</button></div><div id="invInfoContent" class="space-y-2 text-sm"></div><div class="mt-6 text-right"><button onclick="document.getElementById('invoiceInfoModal').classList.add('hidden')" class="bg-slate-200 px-4 py-2 rounded font-bold">Close</button></div></div></div>
-    <div id="clientModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-lg p-6"><h3 id="clientModalTitle" class="text-xl font-bold mb-4">Add Client</h3><input type="hidden" id="modalClientId"><div class="grid grid-cols-2 gap-3"><div class="col-span-2"><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Client / Company Name *</label><input type="text" id="modalClientName" placeholder="" class="w-full p-2.5 border rounded-lg font-medium"></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Contact Person</label><input type="text" id="modalClientContact" placeholder="Contact person" class="w-full p-2.5 border rounded-lg"></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Phone</label><input type="text" id="modalClientPhone" placeholder="Mobile / Phone" class="w-full p-2.5 border rounded-lg"></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Email</label><input type="email" id="modalClientEmail" placeholder="client@email.com" class="w-full p-2.5 border rounded-lg"></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">GSTIN</label><input type="text" id="modalClientGst" placeholder="22AAAAA0000A1Z5" maxlength="15" class="w-full p-2.5 border rounded-lg font-mono uppercase"></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">PAN</label><input type="text" id="modalClientPan" placeholder="ABCDE1234F" maxlength="10" class="w-full p-2.5 border rounded-lg font-mono uppercase"></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Payment Terms — Credit Days</label><input type="number" id="modalClientTerms" placeholder="" min="0" max="365" class="w-full p-2.5 border rounded-lg"><p class="text-[9px] text-slate-400 mt-1">Days you give this client to pay. Drives the cash-flow forecast.</p></div><div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Credit Limit (optional)</label><input type="number" id="modalClientCreditLimit" placeholder="Max outstanding" min="0" class="w-full p-2.5 border rounded-lg"></div><div class="col-span-2"><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Billing Address</label><input type="text" id="modalClientAddr" placeholder="Full billing address" class="w-full p-2.5 border rounded-lg"></div></div><div class="flex justify-end gap-2 mt-5"><button onclick="document.getElementById('clientModal').classList.add('hidden')" class="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded">Cancel</button><button onclick="saveClient()" class="px-4 py-2 bg-blue-600 text-white rounded font-bold hover:bg-blue-700">Save Client</button></div></div></div>
+    <div id="clientModal" class="clf-bg hidden" onclick="if(event.target===this)window.closeClientModal()">
+      <section class="clf-sheet" role="dialog" aria-modal="true" aria-labelledby="clientModalTitle">
+        <header class="clf-h"><span class="clf-ic" aria-hidden="true">🏢</span><div><h3 id="clientModalTitle">Add Client</h3><small id="clientModalSub">Who you bill, and the rules every bill follows</small></div><button type="button" class="clf-x" aria-label="Close" onclick="window.closeClientModal()">✕</button></header>
+        <div class="clf-body">
+          <input type="hidden" id="modalClientId">
+          <section class="clf-card"><header><b>Business</b><small>As it should appear on bills</small></header>
+            <label class="clf-f">Client / company name *<input type="text" id="modalClientName" placeholder="e.g. Larsen &amp; Toubro Ltd" autocomplete="organization"></label>
+            <div class="clf-row2">
+              <label class="clf-f">GSTIN<input type="text" id="modalClientGst" placeholder="24AAAAA0000A1Z5" maxlength="15" class="clf-mono" oninput="window._cmGstPan&amp;&amp;window._cmGstPan()"></label>
+              <label class="clf-f">PAN<input type="text" id="modalClientPan" placeholder="ABCDE1234F" maxlength="10" class="clf-mono"></label>
+            </div>
+            <label class="clf-f">Billing address<textarea id="modalClientAddr" rows="2" placeholder="Full billing address"></textarea></label>
+          </section>
+          <section class="clf-card"><header><b>Contact</b><small>Who you deal with</small></header>
+            <label class="clf-f">Contact person<input type="text" id="modalClientContact" placeholder="Name" autocomplete="name"></label>
+            <div class="clf-row2">
+              <label class="clf-f">Phone<input type="tel" id="modalClientPhone" placeholder="Mobile / phone" inputmode="tel" autocomplete="tel"></label>
+              <label class="clf-f">Email<input type="email" id="modalClientEmail" placeholder="accounts@client.com" autocomplete="email"></label>
+            </div>
+          </section>
+          <div id="clientRulesSlot"></div>
+        </div>
+        <footer class="clf-foot"><button type="button" class="clf-btn ghost" onclick="window.closeClientModal()">Cancel</button><button type="button" class="clf-btn" id="clientModalSave" onclick="saveClient()">Save client</button></footer>
+      </section>
+    </div>
     <div id="itemModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center" style="z-index:199999"><div class="bg-white rounded-xl w-full max-w-md p-6"><h3 class="text-xl font-bold mb-4">Add Execution Item</h3><input type="text" id="modalItemCode" placeholder="Item Code" class="w-full mb-3 p-3 border rounded font-mono uppercase font-bold"><input type="text" id="modalItemDesc" placeholder="Item Description" class="w-full mb-3 p-3 border rounded"><div class="flex gap-3 mb-4"><input type="text" id="modalItemUnit" placeholder="Unit (e.g. M3)" class="w-1/2 p-3 border rounded"><input type="number" id="modalItemRate" placeholder="Rate (₹)" class="w-1/2 p-3 border rounded font-bold"></div><div class="flex justify-end gap-2"><button onclick="document.getElementById('itemModal').classList.add('hidden')" class="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded">Cancel</button><button onclick="saveItem()" class="px-4 py-2 bg-orange-500 text-white rounded font-bold">Save</button></div></div></div>
     <div id="locationModal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center" style="z-index:199999">
         <div class="bg-white rounded-xl w-full max-w-sm p-6">
@@ -2607,7 +2589,12 @@
               <div class="sub">Fill in the purchase details, add line items, then save.</div>
             </div>
           </div>
-          <button onclick="closePurchaseFormPanel()" class="lxbtn-close" title="Close (Esc)">✕</button>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" onclick="window.purScanBill && window.purScanBill()" title="Scan a paper bill or PDF and auto-fill the form (OCR)" style="display:inline-flex;align-items:center;gap:7px;padding:9px 15px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,.35);">
+              <span style="font-size:15px;">📷</span> Scan Bill
+            </button>
+            <button onclick="closePurchaseFormPanel()" class="lxbtn-close" title="Close (Esc)">✕</button>
+          </div>
         </div>
 
         <!-- Scrollable form body -->
@@ -2652,7 +2639,7 @@
                   <button type="button" onclick="window._purAddSelectedGrns && window._purAddSelectedGrns()" class="bg-amber-600 text-white px-3 py-1.5 rounded font-bold text-xs hover:bg-amber-700">+ Add selected to bill</button>
                 </div>
               </div>
-              <div id="plFormGrnList" class="p-3 max-h-52 overflow-y-auto space-y-1.5"></div>
+              <div id="plFormGrnList" class="pg-list"></div>
             </div>
 
             <!-- Line items table -->
@@ -2660,15 +2647,16 @@
               <div class="px-5 py-3 bg-slate-50 border-b flex items-center gap-2 flex-wrap">
                 <span class="w-6 h-6 bg-orange-100 text-orange-600 rounded flex items-center justify-center text-xs font-extrabold">2</span>
                 <h3 class="font-bold text-sm text-slate-700 uppercase tracking-wider">Line Items</h3>
-                <div class="ml-auto flex items-center gap-3">
-                  <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">Default GST %
-                    <input type="number" id="plFormDefGst" value="18" min="0" max="28" class="w-14 p-1 border rounded text-right text-xs" onchange="window._purApplyDefaults && window._purApplyDefaults()"></label>
-                  <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">Type
-                    <select id="plFormDefType" class="p-1 border rounded text-xs" onchange="window._purApplyDefaults && window._purApplyDefaults()">
+                <div class="pf-taxbar ml-auto flex items-center gap-3">
+                  <!-- Tax scope: segmented control mounted over this select (billPickers.js) -->
+                  <div class="tx-host">
+                    <select id="plFormDefType" class="p-1 border rounded text-xs" aria-label="Tax type for all lines" onchange="window._purApplyDefaults && window._purApplyDefaults('type')">
                       <option value="CGST_SGST">CGST+SGST</option><option value="IGST">IGST</option><option value="NONE">No Tax</option>
-                    </select></label>
-                  <label class="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1.5 cursor-pointer">
-                    <input type="checkbox" id="plFormTaxIncl" onchange="calcPanelPurchaseTotal()"> Rates incl. GST</label>
+                    </select></div>
+                  <label class="pf-gst text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1">Default GST %
+                    <input type="number" id="plFormDefGst" value="18" min="0" max="28" class="w-14 p-1 border rounded text-right text-xs" onchange="window._purApplyDefaults && window._purApplyDefaults('rate')"></label>
+                  <label class="tgl text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" role="switch" id="plFormTaxIncl" onchange="calcPanelPurchaseTotal()"> Rates incl. GST</label>
                 </div>
               </div>
               <div class="overflow-x-auto">
@@ -2728,13 +2716,15 @@
               </div>
             </div>
 
-            <!-- Save button -->
-            <div class="text-right pb-4">
-              <button onclick="savePanelPurchaseBill()" class="text-white px-10 py-3.5 rounded-xl font-bold text-lg inline-flex items-center gap-2" style="background:linear-gradient(120deg,#b8480a,#ea6a17);box-shadow:0 12px 28px -10px rgba(234,106,23,.6);transition:transform .14s ease,box-shadow .14s ease" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
-                💾 Save Purchase &amp; Update Inventory
-              </button>
-            </div>
+            <div class="pb-2"></div>
           </div>
+        </div>
+        <!-- Action bar: always visible (thumb-reach on phones) -->
+        <div class="pf-foot">
+              <button type="button" onclick="closePurchaseFormPanel()" class="pf-cancel">Cancel</button>
+              <button onclick="savePanelPurchaseBill()" class="pf-save text-white px-10 py-3.5 rounded-xl font-bold text-lg inline-flex items-center gap-2" style="background:linear-gradient(120deg,#b8480a,#ea6a17);box-shadow:0 12px 28px -10px rgba(234,106,23,.6);transition:transform .14s ease,box-shadow .14s ease" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+                💾 <span class="pf-save-long">Save Purchase &amp; Update Inventory</span><span class="pf-save-short">Save bill</span>
+              </button>
         </div>
       </div>
     </div>
@@ -2941,7 +2931,7 @@
             <input type="hidden" id="siFormPayType" value="Credit">
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <button onclick="closeFullScreenForm('saleInvoiceFormPanel')" class="lxbtn-ghost">Cancel</button>
+            <button onclick="closeFullScreenForm('saleInvoiceFormPanel')" class="lxbtn-ghost si-head-cancel" aria-label="Cancel">Cancel</button>
             <button onclick="saveSaleInvoiceForm()" class="lxbtn-primary"><span style="font-size:14px">&#10003;</span> Save Invoice</button>
           </div>
         </div>
@@ -3045,17 +3035,17 @@
                   </h4>
                   <button onclick="document.getElementById('siPendingItemsPanel').classList.add('hidden')" style="font-size:10px;font-weight:700;color:#93c5fd;cursor:pointer;background:none;border:none;text-transform:uppercase;">Dismiss</button>
                 </div>
-                <div style="overflow-x:auto;max-height:140px;overflow-y:auto;border-radius:6px;border:1px solid #dbeafe;">
-                  <table style="width:100%;font-size:11px;border-collapse:collapse;">
-                    <thead style="background:#dbeafe;position:sticky;top:0;"><tr style="font-size:9px;font-weight:800;text-transform:uppercase;color:#1e40af;"><th style="padding:6px 10px;text-align:left;">Abstract</th><th style="padding:6px 10px;text-align:left;">Description</th><th style="padding:6px 10px;text-align:left;">HSN</th><th style="padding:6px 10px;text-align:right;">Qty</th><th style="padding:6px 10px;text-align:right;">Amount</th><th style="padding:6px 10px;text-align:center;width:70px;">Action</th></tr></thead>
-                    <tbody id="siPendingItemsBody" style="background:#fff;"></tbody>
-                  </table>
-                </div>
+                <!-- Pending abstracts, oldest first under collapsible month headers (billPickers.js) -->
+                <div id="siPendingItemsBody" class="pg-list"></div>
               </div>
             </div>
 
             <!-- ── Line Items Table ── -->
             <div class="lxcard" style="padding:0;overflow:hidden;margin-bottom:12px;">
+              <div class="li-head">
+                <h3>Line items</h3>
+                <div class="tx-host"><select id="siFormDefType" aria-label="Tax type for all lines" onchange="window._siApplyTaxScope && window._siApplyTaxScope()"></select></div>
+              </div>
               <div style="overflow-x:auto;max-height:400px;overflow-y:auto;">
                 <table style="width:100%;border-collapse:collapse;font-size:12px;">
                   <thead class="si-tbl-head">
@@ -3088,7 +3078,7 @@
 
             <!-- ── Summary Panel (right-aligned, no duplicate GST) ── -->
             <input type="hidden" id="siFormGstPct" value="0">
-            <div style="display:grid;grid-template-columns:1fr 360px;gap:14px;align-items:start;">
+            <div class="si-sum-grid" style="display:grid;grid-template-columns:1fr 360px;gap:14px;align-items:start;">
               <div class="lxcard">
                 <div class="lxeyebrow"><span class="n">4</span> Notes &amp; Amount in Words</div>
                 <label class="si-lbl">Notes / Terms</label>
@@ -3145,6 +3135,13 @@
                   <span class="lbl">Grand Total</span>
                   <span class="val" id="siFormTotal">&#8377;0.00</span>
                 </div>
+                <div class="si-ded" id="siDedBox">
+                  <div class="si-ded-h"><b>Client deductions</b><small id="siDedSrc">set on the client / project</small></div>
+                  <div class="si-ded-r"><label for="siFormTdsPct">Less: TDS <span class="si-ded-in"><input id="siFormTdsPct" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="0" oninput="this.dataset.touched=1;calcSIFormTotal()">%</span></label><b id="siFormTdsAmt">&minus;&#8377;0</b></div>
+                  <div class="si-ded-r"><label for="siFormRetPct">Less: Retention <span class="si-ded-in"><input id="siFormRetPct" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="0" oninput="this.dataset.touched=1;calcSIFormTotal()">%</span></label><b id="siFormRetAmt">&minus;&#8377;0</b></div>
+                  <div class="si-ded-net"><span>Net receivable</span><b id="siFormNet">&#8377;0</b></div>
+                  <p class="si-ded-note">The invoice is billed in full. TDS and retention are worked out on the taxable value; the client keeps them and you claim them later.</p>
+                </div>
               </div>
             </div>
 
@@ -3152,6 +3149,7 @@
         </div>
       </div>
       <div class="si-mobile-savebar">
+        <button class="sc" type="button" onclick="closeFullScreenForm('saleInvoiceFormPanel')">Cancel</button>
         <button class="sn" onclick="try{saveSaleInvoiceForm()}catch(e){};setTimeout(function(){var p=document.getElementById('saleInvoiceFormPanel');if(p&&p.classList.contains('hidden'))openSaleInvoiceForm();},60)">Save &amp; New</button>
         <button class="sv" onclick="saveSaleInvoiceForm()">Save</button>
       </div>
@@ -3336,7 +3334,7 @@
             <div class="bg-white rounded-xl border shadow-sm p-6 mb-5">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div><label class="block text-xs font-bold text-slate-500 uppercase mb-1">Income Source *</label><input type="text" id="oiFormSource" class="w-full p-2.5 border rounded-lg font-bold outline-none focus:border-green-500" placeholder=""></div>
-                <div><label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category *</label><select id="oiFormCategory" class="w-full p-2.5 border rounded-lg font-bold outline-none focus:border-green-500"><option value="Interest">Interest</option><option value="Rent">Rent</option><option value="Commission">Commission</option><option value="Scrap Sale">Scrap Sale</option><option value="Other">Other</option></select></div>
+                <div><label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category *</label><select id="oiFormCategory" class="w-full p-2.5 border rounded-lg font-bold outline-none focus:border-green-500"><option value="Equipment Rental">🚜 Equipment Rental</option><option value="Scrap Sale">♻️ Scrap Sale</option><option value="Consulting">📐 Consulting</option><option value="Miscellaneous">💼 Miscellaneous (interest, rent, other)</option></select></div>
                 <div><label class="block text-xs font-bold text-slate-500 uppercase mb-1">Date *</label><input type="date" id="oiFormDate" class="w-full p-2.5 border rounded-lg outline-none focus:border-green-500"></div>
                 <div><label class="block text-xs font-bold text-slate-500 uppercase mb-1">Payment Type</label><select id="oiFormPayType" class="w-full p-2.5 border rounded-lg font-bold outline-none focus:border-green-500"><option value="Cash">Cash</option><option value="Bank">Bank Transfer</option><option value="UPI">UPI</option><option value="Cheque">Cheque</option></select></div>
                 <div><label class="block text-xs font-bold text-slate-500 uppercase mb-1">Amount (&#8377;) *</label><input type="number" id="oiFormAmount" placeholder="0.00" class="w-full p-3 border rounded-lg font-extrabold text-2xl text-green-700 outline-none focus:border-green-500"></div>
