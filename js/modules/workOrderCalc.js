@@ -80,7 +80,7 @@ export function defaultPayment() {
     advancePct: 0, advanceRecoveryPct: 0,
     retentionPct: 5, retentionCapPct: 5,
     retentionRelease: 'Released after the defect liability period, on certification of no pending defects',
-    tdsNote: 'TDS deducted at the applicable rate under Section 194C',
+    tdsNote: 'TDS deducted at the applicable rate under Section 393 of the Income-tax Act, 2025 (formerly Section 194C)',
     custom: [],
   };
 }
