@@ -79,6 +79,8 @@ window.notify = notify;
  * @param {{type?:string, title:string, body?:string, data?:object}} payload
  */
 export function notifyOwners(payload, opts) {
+  // Route through the admin's notification settings (who gets what) when they're loaded.
+  if (typeof window !== 'undefined' && window.__notifyViaRules) { try { return window.__notifyViaRules(payload, opts); } catch (e) { console.warn('[notif] rules', e); } }
   const me = _me();
   const owners = (state.rbacUsers || []).filter(u => u && u.active !== false && isFullAccessRole(u.role));
   const seen = new Set();
@@ -193,6 +195,7 @@ export function renderNotifications() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #f1f5f9;position:sticky;top:0;background:#fff;">
         <span style="font-weight:800;color:#0f172a;font-size:14px;">Notifications</span>
         <span style="display:flex;gap:6px;align-items:center;">
+          ${(window.isCurrentUserAdmin && window.isCurrentUserAdmin()) ? `<button title="Who gets which notification" aria-label="Notification settings" onclick="event.stopPropagation();window.openNotifSettings&&window.openNotifSettings()" style="border:1px solid #e2e8f0;background:#f8fafc;color:#475569;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;">⚙️</button>` : ''}
           <button id="pushToggleBtn" onclick="event.stopPropagation();" style="border:1px solid #e2e8f0;background:#f8fafc;color:#475569;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">🔕 Enable push</button>
           ${unread > 0 ? `<button onclick="event.stopPropagation();_notifMarkAllRead()" style="border:none;background:#fff3ea;color:#c2321f;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">Mark all read</button>` : ''}
           ${mine.length ? `<button onclick="event.stopPropagation();_notifClearAsk(true)" style="border:none;background:#f1f5f9;color:#475569;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">Clear all</button>` : ''}

@@ -68,7 +68,8 @@ import { exportSimpleMeasurementPdf, exportDetailedMeasurementPdf, exportToExcel
 import { exportInvoicePDF, exportEstimatePDF } from './modules/invoiceExports.js?v=1.6.29';
 import { exportSaleInvoicePDF, printSaleInvoice, shareSaleInvoice, exportSalesLedgerPDF, exportSalesLedgerExcel, shareSalesLedger } from './modules/saleExports.js?v=1.3.28';
 import { renderPettyCash } from './modules/pettyCash.js?v=1.3.0';
-import { renderNotifications } from './modules/notifications.js?v=1.1.0';
+import { renderNotifications } from './modules/notifications.js?v=1.2.0';
+import { initNotifWatcher, startNotifChecks } from './modules/notifRules.js?v=1.0.0';
 import { initPush } from './modules/push.js?v=1.1.0';
 import { renderIssues } from './modules/issues.js?v=1.3.27';
 import { renderExecution } from './modules/execution.js?v=1.6.132';
@@ -83,7 +84,7 @@ import './modules/businessMode.js';
 import './modules/bizHome.js?v=1.0.0';
 import './modules/labourHome.js?v=1.0.7';
 import './modules/calcTools.js?v=1.0.1';
-import './modules/appShell.js?v=1.0.46';
+import './modules/appShell.js?v=1.0.47';
 import './modules/staffAttendance.js?v=1.0.1';
 import './modules/procurement.js?v=1.0.2';
 import './modules/receiving.js?v=1.0.0';
@@ -406,6 +407,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Restore any big datasets that overflowed localStorage into IndexedDB, before
   // the cloud pull overlays the newest data. Best-effort; never blocks boot.
   try { await hydrateLocalCache(); } catch (e) { console.warn('[boot] IndexedDB hydrate skipped:', e?.message || e); }
+  // Remember what's already here, so only records saved from now on raise notifications.
+  try { initNotifWatcher(); startNotifChecks(); } catch (e) { console.warn('[boot] notif rules skipped:', e?.message || e); }
 
   const sb = getSupabase();
   console.log('[boot] Supabase client:', sb ? 'OK' : 'FAILED');

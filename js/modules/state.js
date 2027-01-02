@@ -177,7 +177,9 @@ const STORAGE_KEYS = {
   meetings: 'mes_meetings',
   // Purchasing: Material Request → RFQ → quotes → approval → PO (procurement.js)
   materialRequests: 'mes_material_requests',
-  rfqs: 'mes_rfqs'
+  rfqs: 'mes_rfqs',
+  // Who gets which notification (notifRules.js)
+  notifSettings: 'mes_notif_settings'
 };
 
 // Register keys so sync engine can map state key → localStorage key
@@ -436,6 +438,7 @@ export const state = {
   meetings: load(STORAGE_KEYS.meetings, []),
   materialRequests: load(STORAGE_KEYS.materialRequests, []),
   rfqs: load(STORAGE_KEYS.rfqs, []),
+  notifSettings: load(STORAGE_KEYS.notifSettings, {}),
 
   currentProjectId: null,
   currentSheetId: null,
@@ -587,6 +590,7 @@ export function saveAllData() {
     syncPush(key, state[key]);
   }
   notifySaved();
+  try { window.__tssLocalSaved?.(); } catch {}
 }
 
 /** Tell live views (e.g. the cash forecast) that the books changed. One event per task. */
@@ -606,6 +610,7 @@ export function saveKey(key) {
   setLocalKeyTs(key, Date.now());
   syncPush(key, state[key]);
   notifySaved();
+  try { window.__tssLocalSaved?.(key); } catch {}
 }
 
 /** Record permanent deletions ({key,id}[]) as lasting server-side tombstones so
@@ -725,7 +730,7 @@ export async function hydrateLocalCache() {
       const json = await idbGet(storageKey);
       if (json == null) continue;
       const val = JSON.parse(json);
-      if (val !== undefined) { state[key] = val; }
+      if (val !== undefined) { state[key] = val; try { window.__tssNoteRemote?.(key, val); } catch {} }
     } catch (e) { /* ignore a single bad key */ }
   }
   dedupNameLists();   // collapse any bloated units/itemCategories restored from IndexedDB
@@ -804,7 +809,7 @@ export async function loadFromCloud() {
         kept++;
         continue;
       }
-      state[key] = c.data;
+      state[key] = c.data; try { window.__tssNoteRemote?.(key, c.data); } catch {}
       localStorage.setItem(storageKey, newJson);
       setLocalKeyTs(key, cloudTs);
       seedSyncBaseline(key, c.data); // adopted cloud → don't re-push unchanged
@@ -933,7 +938,7 @@ export function applyRemoteChange(key, data, opts = {}) {
     return;
   }
   console.log('[rt] applying remote change → state.' + key, Array.isArray(data) ? data.length + ' rows' : typeof data);
-  state[key] = data;
+  state[key] = data; try { window.__tssNoteRemote?.(key, data); } catch {}
   try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch {}
   reconcileRecycleBin();  // a remote push may have re-added a binned item — strip it again
   if (key === 'units' || key === 'itemCategories') dedupNameLists();
@@ -1050,6 +1055,7 @@ function _renderForKeys(keys) {
     meetings: ['renderIssues'],
     materialRequests: ['_prRefresh', 'renderProjectHome'],
     rfqs: ['_prRefresh'],
+    notifSettings: [],
     purchaseOrders: ['renderPurchaseOrders', '_prRefresh', '_rvRefresh'],
     purchaseReturns: ['renderPurchaseReturns', '_rvRefresh'],
     grnRecords: ['_rvRefresh', '_viRefresh'],
@@ -1109,7 +1115,7 @@ export async function pullRemoteUpdates() {
       // resurrect old data or drop newer data.
       const localTs = getLocalKeyTs(key) || 0;
       if (localTs && cloudTs && localTs > cloudTs) { syncPush(key, state[key]); continue; }
-      state[key] = c.data;
+      state[key] = c.data; try { window.__tssNoteRemote?.(key, c.data); } catch {}
       try { localStorage.setItem(storageKey, newJson); } catch {}
       setLocalKeyTs(key, cloudTs);
       seedSyncBaseline(key, c.data);                          // adopted → don't re-push

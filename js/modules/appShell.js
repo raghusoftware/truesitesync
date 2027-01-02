@@ -123,6 +123,7 @@ export function openDrawer() {
     ['🙂', 'My Profile', "switchView('profileView')"],
     ['👥', 'Roles & Access', "switchView('masterData')", 'masterData'],
     ['🏢', 'Company Settings', "switchView('settingsView')", 'settingsView'],
+    ['🔔', 'Notifications', 'window.openNotifSettings&&window.openNotifSettings()', '__notifAdmin'],
     ['⚙️', 'Setup', "switchView('masterView')"],
     ['💳', 'Subscription', "switchView('planBillingView')", 'planBillingView'],
     ['🧮', 'Engineer Tools', "switchView('calcView')"],
@@ -130,7 +131,7 @@ export function openDrawer() {
     ['💾', 'Backup (download)', 'window.exportJSONBackup&&window.exportJSONBackup()'],
     ['☁️', 'Cloud Sync', 'window._openSyncDoctor&&window._openSyncDoctor()'],
     ['🗑️', 'Recycle Bin', "switchView('recycleBinView')", 'recycleBinView'],
-  ].filter(i => !i[3] || allowed(i[3]));
+  ].filter(i => !i[3] || (i[3] === '__notifAdmin' ? !!(window.isCurrentUserAdmin && window.isCurrentUserAdmin()) : allowed(i[3])));
   document.body.insertAdjacentHTML('beforeend', `<div id="tsDrawer" class="ts-drawer-scrim" onclick="if(event.target===this)window._shellCloseDrawer()">
     <div class="ts-drawer" role="dialog" aria-label="Profile menu">
       <div class="ts-drawer-hd">
