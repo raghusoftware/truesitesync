@@ -12,6 +12,7 @@ const S = {
     { id: 'l4', name: 'Zed', trade: 'Helper', dayRate: 500 },
     { id: 'l5', name: 'Gone', deleted: true },
   ],
+  toolRegister: [{ id: 't1', name: 'Drill', status: 'in_use', holder: { labourId: 'l2' } }, { id: 't2', name: 'Grinder', status: 'available' }],
   labourPPE: [
     { id: 'a', labourId: 'l1', totalValue: 250, returned: false },
     { id: 'b', labourId: 'l1', totalValue: 100, returned: true },
@@ -54,12 +55,14 @@ test('filterMaster by site, trade, contractor, rate, PPE, status and text', () =
   assert.deepEqual(ids({ ppe: 'none' }), ['l2', 'l4']);
   assert.deepEqual(ids({ ppe: 'out' }), ['l1']);
   assert.deepEqual(ids({ q: 'lab-002' }), ['l2']);
+  assert.deepEqual(ids({ tools: 'with' }), ['l2']);
+  assert.deepEqual(ids({ tools: 'none' }), ['l4', 'l1']);
   assert.deepEqual(ids({ q: 'ramesh' }), ['l2']);
 });
 
 test('masterSummary and filterOptions', () => {
   const rows = masterRows(S);
-  assert.deepEqual(masterSummary(filterMaster(rows, {})), { total: 3, pending: 2, approved: 1, ppeOut: 1, noPpe: 2, ppeValue: 250, dayBill: 2200 });
+  assert.deepEqual(masterSummary(filterMaster(rows, {})), { total: 3, pending: 2, approved: 1, ppeOut: 1, noPpe: 2, ppeValue: 250, tools: 1, dayBill: 2200 });
   const o = filterOptions(rows);
   assert.deepEqual(o.sites, [['', 'No site'], ['P1', 'Nexcel Tower'], ['P2', 'Poicha Villa']].filter(([k]) => k));
   assert.deepEqual(o.trades.map(t => t[0]), ['Carpenter', 'Helper', 'Mason']);

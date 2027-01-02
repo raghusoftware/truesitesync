@@ -3646,3 +3646,14 @@ button.lm-main { display: flex; align-items: center; gap: 12px; width: 100%; bac
 @media (max-width: 640px) {
   .lm-kpis, .lm-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Worker profile → History timeline */
+.wp-hist { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; }
+.wp-hist li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+.wp-hist li:last-child { border-bottom: 0; }
+.wp-hi { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; background: #f8fafc; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.wp-hist div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wp-hist b { font-size: 14px; color: #0f172a; }
+.wp-hist small { font-size: 12.5px; color: #475569; overflow-wrap: anywhere; }
+.wp-hist i { font-style: normal; font-size: 11.5px; color: #94a3b8; }
+.wp-hist em { flex: 0 0 auto; font-style: normal; font-weight: 800; font-size: 14px; color: #166534; }
+.wp-hist em.neg { color: #b91c1c; }

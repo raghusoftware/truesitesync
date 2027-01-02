@@ -24,11 +24,16 @@ export function ppeOutValue(ppe, labourId) {
 }
 
 /** Still working: not settled out (final settlement sets status 'Settled'). */
+/** Tools the worker holds right now (Tools register, status in_use). */
+export function toolsHeld(tools, labourId) {
+  return (tools || []).filter(t => !t.deleted && t.status === 'in_use' && t.holder && t.holder.labourId === labourId).map(t => t.name || 'Tool');
+}
+
 const _active = (w) => (w.status || 'Active') === 'Active';
 
 /**
  * One row per worker: { w, id, name, code, trade, siteId, site, contractorId, contractor,
- * dayRate, rate ('pending'|'approved'), ppe, ppeValue, active }. Sorted pending first, then by name.
+ * dayRate, rate ('pending'|'approved'), ppe, ppeValue, tools (names held now), active }. Sorted pending first, then by name.
  */
 export function masterRows(S) {
   const sites = new Map((S.projects || []).map(p => [p.id, p.name || 'Site']));
@@ -38,14 +43,14 @@ export function masterRows(S) {
     siteId: w.projectId || '', site: sites.get(w.projectId) || (w.projectId ? 'Site' : 'No site'),
     contractorId: w.contractorId || '', contractor: gangs.get(w.contractorId) || '',
     dayRate: _n(w.dayRate), rate: rateState(w),
-    ppe: ppeState(S.labourPPE, w.id), ppeValue: ppeOutValue(S.labourPPE, w.id),
+    ppe: ppeState(S.labourPPE, w.id), ppeValue: ppeOutValue(S.labourPPE, w.id), tools: toolsHeld(S.toolRegister, w.id),
     active: _active(w),
   })).sort((a, b) => (a.rate === b.rate ? 0 : a.rate === 'pending' ? -1 : 1) || a.name.localeCompare(b.name));
 }
 
 /**
  * Filter rows. f = { q, site, trade, contractor, rate ('all'|'pending'|'approved'),
- * ppe ('all'|'out'|'returned'|'none'), status ('active'|'left'|'all') }.
+ * ppe ('all'|'out'|'returned'|'none'), tools ('all'|'with'|'none'), status ('active'|'left'|'all') }.
  * contractor: '' = any, '-' = direct workers (no contractor), else a contractor id.
  */
 export function filterMaster(rows, f = {}) {
@@ -57,19 +62,21 @@ export function filterMaster(rows, f = {}) {
     && (!f.contractor || (f.contractor === '-' ? !r.contractorId : r.contractorId === f.contractor))
     && (!f.rate || f.rate === 'all' || r.rate === f.rate)
     && (!f.ppe || f.ppe === 'all' || r.ppe === f.ppe)
+    && (!f.tools || f.tools === 'all' || (f.tools === 'with' ? r.tools.length > 0 : !r.tools.length))
     && (status === 'all' || (status === 'active' ? r.active : !r.active))
     && (!q || [r.name, r.code, r.trade, r.phone, r.site, r.contractor].some(v => String(v || '').toLowerCase().includes(q))));
 }
 
 /** Counts for the summary strip over the given rows. */
 export function masterSummary(rows) {
-  const s = { total: 0, pending: 0, approved: 0, ppeOut: 0, noPpe: 0, ppeValue: 0, dayBill: 0 };
+  const s = { total: 0, pending: 0, approved: 0, ppeOut: 0, noPpe: 0, ppeValue: 0, tools: 0, dayBill: 0 };
   (rows || []).forEach(r => {
     s.total++;
     s[r.rate]++;
     if (r.ppe === 'out') s.ppeOut++;
     if (r.ppe === 'none') s.noPpe++;
     s.ppeValue += r.ppeValue;
+    s.tools += r.tools.length;
     if (r.active) s.dayBill += r.dayRate;
   });
   return s;

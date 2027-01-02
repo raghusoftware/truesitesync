@@ -13,7 +13,7 @@ import { state, saveAllData } from './state.js';
 import { showToast, getCompanyHeaderForPDF, mobileSavePDF, mobileSaveXLSX, getPdfCurrency } from './utils.js';
 import { openFormModal, closeFormModal } from './formHelpers.js';
 import { formatNumber2 } from './format.js?v=1.0.1';
-import { TASK_STATUS, PPE_ITEMS, workerStart, workerTasks, workerPPE, workerTools, workerMoney, workerCards, workerStatement } from './workerProfileCalc.js?v=1.0.0';
+import { TASK_STATUS, PPE_ITEMS, workerStart, workerTasks, workerPPE, workerTools, workerMoney, workerCards, workerStatement, workerHistory, HISTORY_KINDS } from './workerProfileCalc.js?v=1.0.1';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const N = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
@@ -25,6 +25,7 @@ const cur = () => { try { return window.getCurrencySymbol?.() || '₹'; } catch 
 const proj = id => (state.projects || []).find(p => p.id === id)?.name || '';
 
 let _ctx = null; // { id, from, to }
+let _hist = 'all'; // History filter: all | ppe | tool | money | rate
 const W = () => (state.labourMaster || []).find(x => x.id === _ctx?.id);
 const range = () => ({ from: _ctx.from || '', to: _ctx.to || '' });
 
@@ -40,6 +41,7 @@ window._wpClose = function () {
   h.remove(); document.body.classList.remove('wp-open'); _ctx = null; return true;
 };
 window._wpRefresh = function () { if (_ctx && document.getElementById('wpSheet')) { if (!W()) return window._wpClose(); _render(); } };
+window._wpHist = function (k) { _hist = k; _render(); };
 window._wpRange = function (k) {
   const d = new Date(), y = d.getFullYear(), m = d.getMonth();
   const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
@@ -58,6 +60,7 @@ function _render() {
   const w = W(); if (!w) return;
   const r = range(), c = workerCards(state, w.id, r), m = workerMoney(state, w.id, r);
   const tasks = workerTasks(state, w.id, r), ppe = workerPPE(state, w.id), tl = workerTools(state, w.id);
+  const hist = workerHistory(state, w.id, { kind: _hist });
   const ctr = (state.labourContractors || []).find(x => x.id === w.contractorId);
   const active = !w.status || w.status === 'Active';
   const wage = (w.compType || 'DAILY_WAGE') === 'PIECE_RATE' ? 'Piece rate' : 'Daily wage';
@@ -122,6 +125,11 @@ function _render() {
         <div class="pst-tw"><table class="pst-t"><thead><tr><th>Tool</th><th>Site</th><th>Issued</th><th>Condition</th><th>Returned</th><th>Status</th></tr></thead>
           <tbody>${toolNow + toolPast || `<tr class="pst-none"><td colspan="6">No tools issued yet.</td></tr>`}</tbody></table></div>
         <p class="pst-hint">Issue and return update the Tools register, so stock status stays the same everywhere.</p></section>
+
+      <section class="wp-sec" id="wpHistory"><header><h3>History</h3><span class="wp-acts">${HISTORY_KINDS.map(([k, l]) => `<button type="button" class="dl-chip${_hist === k ? ' on' : ''}" onclick="window._wpHist('${k}')">${l}</button>`).join('')}</span></header>
+        ${hist.length ? `<ol class="wp-hist">${hist.map(e => `<li><span class="wp-hi">${e.icon}</span><div><b>${esc(e.title)}</b>${e.detail ? `<small>${esc(e.detail)}</small>` : ''}<i>${nice(e.date)}${e.by ? ' · by ' + esc(e.by) : ''}</i></div>${e.amount != null ? `<em class="${e.amount < 0 ? 'neg' : ''}">${e.amount < 0 ? '−' : ''}${cur()}${n2(Math.abs(e.amount))}</em>` : ''}</li>`).join('')}</ol>`
+          : '<p class="pst-hint">Nothing recorded here yet.</p>'}
+        <p class="pst-hint">Everything given to or recorded for this worker, across all dates: rate, PPE, tools, payments, advances and deductions.</p></section>
     </div>`;
   document.body.classList.add('wp-open');
   if (keep) host.querySelector('.pst-body').scrollTop = keep;

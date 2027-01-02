@@ -141,3 +141,38 @@ export function filterWorkers(list, { q = '', trade = '', status = '', wage = ''
     return !s || [w.name, w.phone, w.labourCode, w.trade].some(v => String(v || '').toLowerCase().includes(s));
   }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 }
+
+/**
+ * Full history of one worker, newest first — everything given to or recorded for them:
+ * joining, site, rate set / changed / approved, PPE issued / returned / replaced,
+ * tools issued / returned, payments, advances and deductions.
+ * [{ date, at, kind ('join'|'rate'|'ppe'|'tool'|'money'), icon, title, detail, amount, by }]
+ * `amount` is money given to the worker (+) or taken back (−); null when not money.
+ */
+export const HISTORY_KINDS = [['all', 'All'], ['ppe', 'PPE'], ['tool', 'Tools'], ['money', 'Money'], ['rate', 'Rate']];
+export function workerHistory(S, id, { kind = 'all', settle = settledAmount } = {}) {
+  const w = (S.labourMaster || []).find(x => x.id === id);
+  if (!w) return [];
+  const ev = [];
+  const add = (at, k, icon, title, detail = '', amount = null, by = '') => ev.push({ date: d10(at), at: String(at || ''), kind: k, icon, title, detail, amount, by });
+  const site = nameIn(S, 'projects', w.projectId);
+  if (w.joinedAt) add(w.joinedAt, 'join', '🟢', 'Joined', [w.labourCode, w.trade, site].filter(Boolean).join(' · '));
+  (w.rateHistory || []).forEach(h => add(h.at, 'rate', h.action === 'approved' ? '✅' : '💲',
+    h.action === 'approved' ? 'Rate approved' : h.action === 'changed' ? 'Rate changed' : 'Rate set',
+    `${r2(h.rate)} / day${h.note ? ' · ' + h.note : ''}`, null, h.byName || ''));
+  (S.labourPPE || []).filter(p => p.labourId === id).forEach(p => {
+    const items = (p.items || []).map(i => `${i.name}${N(i.qty) > 1 ? ' × ' + N(i.qty) : ''}${i.size ? ' (' + i.size + ')' : ''}`).join(', ');
+    add(p.date, 'ppe', '🦺', 'PPE issued', items, null, p.createdByName || '');
+    if (p.returned) add(p.returnedDate || p.date, 'ppe', '↩️', p.replaced ? 'PPE replaced' : (p.writtenOff ? 'PPE settled' : 'PPE returned'), items);
+  });
+  (S.toolRegister || []).forEach(t => (t.history || []).filter(h => h.labourId === id).forEach(h => {
+    const name = `${t.name || 'Tool'}${t.code ? ' · ' + t.code : ''}`;
+    if (h.type === 'checkout') add(h.at, 'tool', '🔧', 'Tool issued', name + (h.note ? ' · ' + h.note : ''), null, h.byName || '');
+    else if (h.type === 'return') add(h.at, 'tool', '↩️', h.condition === 'damaged' ? 'Tool returned damaged' : 'Tool returned', name + (h.note ? ' · ' + h.note : ''), null, h.byName || '');
+  }));
+  (S.labourPayments || []).filter(p => p.labourId === id).forEach(p => add(p.date, 'money', '💸', 'Payment', [p.mode, p.ref].filter(Boolean).join(' · '), r2(settle(p)), p.createdByName || ''));
+  (S.labourAdvances || []).filter(p => p.labourId === id).forEach(p => add(p.date, 'money', '🤝', 'Advance', p.reason || p.note || '', r2(p.amount), p.createdByName || ''));
+  (S.labourDeductions || []).filter(p => p.labourId === id).forEach(p => add(p.date, 'money', '➖', 'Deduction', [p.deductionType || p.type, p.note].filter(Boolean).join(' · '), -r2(p.amount), p.createdByName || ''));
+  return ev.filter(e => kind === 'all' || e.kind === kind || (kind === 'rate' && e.kind === 'join'))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+}

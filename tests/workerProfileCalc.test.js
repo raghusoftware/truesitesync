@@ -65,3 +65,24 @@ test('Labour Master filters', () => {
   assert.deepEqual(filterWorkers(S.labourMaster, { wage: 'PIECE_RATE' }).map(w => w.id), ['w2']);
   assert.deepEqual(filterWorkers(S.labourMaster, { trade: 'Mason', q: 'raj' }).map(w => w.id), ['w1']);
 });
+
+import { workerHistory } from '../js/modules/workerProfileCalc.js';
+
+test('workerHistory: everything given to one worker, newest first, filterable', () => {
+  const S = {
+    projects: [{ id: 'P1', name: 'Nexcel' }],
+    labourMaster: [{ id: 'w1', name: 'Arjun', trade: 'Mason', projectId: 'P1', joinedAt: '2026-01-01',
+      rateHistory: [{ rate: 800, action: 'set', at: '2026-01-01T09:00:00Z', byName: 'Site' }, { rate: 800, action: 'approved', at: '2026-01-02T09:00:00Z', byName: 'Owner' }] }],
+    labourPPE: [{ id: 'p1', labourId: 'w1', date: '2026-01-03', items: [{ name: 'Safety Helmet', qty: 1 }], returned: true, returnedDate: '2026-02-01' }],
+    toolRegister: [{ id: 't1', name: 'Drill', code: 'T-1', history: [{ at: '2026-01-05', type: 'checkout', labourId: 'w1' }, { at: '2026-01-09', type: 'return', labourId: 'w1', condition: 'damaged' }, { at: '2026-01-10', type: 'checkout', labourId: 'other' }] }],
+    labourPayments: [{ labourId: 'w1', date: '2026-01-31', amount: 5000, mode: 'Cash' }],
+    labourAdvances: [{ labourId: 'w1', date: '2026-01-15', amount: 1000 }],
+    labourDeductions: [{ labourId: 'w1', date: '2026-01-20', amount: 200, deductionType: 'Damage' }],
+  };
+  const h = workerHistory(S, 'w1', { settle: p => p.amount });
+  assert.deepEqual(h.map(e => e.title), ['PPE returned', 'Payment', 'Deduction', 'Advance', 'Tool returned damaged', 'Tool issued', 'PPE issued', 'Rate approved', 'Rate set', 'Joined']);
+  assert.equal(h.find(e => e.title === 'Deduction').amount, -200);
+  assert.equal(h.find(e => e.title === 'Rate approved').by, 'Owner');
+  assert.deepEqual(workerHistory(S, 'w1', { kind: 'tool' }).map(e => e.title), ['Tool returned damaged', 'Tool issued']);
+  assert.deepEqual(workerHistory(S, 'nobody'), []);
+});
