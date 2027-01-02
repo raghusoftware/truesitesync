@@ -52,3 +52,24 @@ test('supervisor sees wallets of people on the same site; others only their own'
   assert.equal(scopePetty(ws, txns, { id: 'a', role: 'Admin' }, { isFull, projects }), null);
   assert.equal(scopePetty(ws, txns, { id: 'x', role: 'Engineer', can_view_others_petty_cash: true }, { isFull, projects }), null);
 });
+
+import { canUseWallet, canConfirmTransfer, canDeleteTxn } from '../js/modules/pettyAccess.js';
+test('wallet actions: holder and admin use it; only the holder confirms; delete rules', () => {
+  const full = r => ['Admin', 'Owner', 'CEO'].includes(r);
+  const w = { id: 'c1', userId: 'e1', name: 'Ravi' };
+  const noLogin = { id: 'c2', name: 'Site cash box' };
+  const admin = { id: 'a1', role: 'Admin' }, holder = { id: 'e1', role: 'Engineer' }, sup = { id: 's1', role: 'Supervisor' }, other = { id: 'e2', role: 'Engineer' };
+  assert.equal(canUseWallet(w, holder, full), true);
+  assert.equal(canUseWallet(w, admin, full), true);
+  assert.equal(canUseWallet(w, sup, full), false);
+  assert.equal(canUseWallet(w, other, full), false);
+  assert.equal(canConfirmTransfer(w, holder, full), true);
+  assert.equal(canConfirmTransfer(w, admin, full), false, 'admin cannot confirm for someone who has a login');
+  assert.equal(canConfirmTransfer(noLogin, admin, full), true, 'admin confirms for a wallet with no login');
+  const tr = { type: 'TRANSFER', custodianId: 'c1', createdById: 'a1' }, ex = { type: 'EXPENSE', custodianId: 'c1', createdById: 'e1' }, exByAdmin = { type: 'EXPENSE', custodianId: 'c1', createdById: 'a1' };
+  assert.equal(canDeleteTxn(tr, w, admin, full), true);
+  assert.equal(canDeleteTxn(tr, w, holder, full), false, 'holder cannot delete money sent to them');
+  assert.equal(canDeleteTxn(ex, w, holder, full), true);
+  assert.equal(canDeleteTxn(exByAdmin, w, holder, full), false);
+  assert.equal(canDeleteTxn(ex, w, sup, full), false);
+});

@@ -63,7 +63,7 @@ export const EVENTS = [
   { key: 'purchase_bill', group: 'money', label: 'Purchase bill added', def: true },
   { key: 'payment_out', group: 'money', label: 'Payment made to a supplier', def: true },
   { key: 'big_expense', group: 'money', label: 'Expense above the set amount', def: true },
-  { key: 'petty_low', group: 'money', label: 'Petty cash wallet balance low', def: true },
+  { key: 'petty_low', group: 'money', label: 'Petty cash wallet balance low', def: true, requester: true },
   { key: 'budget_approval', group: 'money', label: 'Budget waiting for approval', def: true },
   { key: 'guarantee', group: 'money', label: 'Bank guarantee expiring', def: true },
   // Sub contractors
@@ -203,6 +203,9 @@ export const WATCH = {
   paymentsIn: [{ event: 'payment_in', kind: 'create', build: (l, c) => ({ title: 'Payment received ' + money(l.reduce((s, r) => s + amountOf(r), 0)), body: c.clientName(l[0].clientId || l[0].partyId) + (l[0].receiptNo ? ' · ' + l[0].receiptNo : ''), view: 'paymentsHubView', projectId: projOf(l[0]) }) }],
   invoices: [{ event: 'purchase_bill', kind: 'create', build: (l, c) => ({ title: 'Purchase bill added' + (refOf(l[0]) ? ' ' + refOf(l[0]) : ''), body: c.vendorName(l[0].vendorId) + ' · ' + money(l.reduce((s, r) => s + amountOf(r), 0)), view: 'purchaseView', projectId: projOf(l[0]) }) }],
   vendorPayments: [{ event: 'payment_out', kind: 'create', build: (l, c) => ({ title: 'Paid to supplier ' + money(l.reduce((s, r) => s + amountOf(r), 0)), body: c.vendorName(l[0].vendorId) + (l[0].mode ? ' · ' + l[0].mode : ''), view: 'paymentsHubView', projectId: projOf(l[0]) }) }],
+  // Petty cash: large expenses. Only people allowed to see that wallet are told (see notifRules: custodianId filter).
+  pettyCashTxns: [{ event: 'big_expense', kind: 'create', when: (r, _p, c) => r.type === 'EXPENSE' && amountOf(r) >= N(c.S.expenseLimit || 10000),
+    build: (l, c) => ({ title: 'Large petty cash expense ' + money(amountOf(l[0])), body: [c.custName?.(l[0].custodianId), l[0].category, l[0].payeeName || l[0].description, c.projName(projOf(l[0]))].filter(Boolean).join(' · '), view: 'pettyCashView', projectId: projOf(l[0]), custodianId: l[0].custodianId }) }],
   expenses: [{ event: 'big_expense', kind: 'create', when: (r, _p, c) => amountOf(r) >= N(c.S.expenseLimit || 10000), build: (l, c) => ({ title: 'Large expense ' + money(amountOf(l[0])), body: [l[0].category, nameOf(l[0]) || l[0].notes, c.projName(projOf(l[0]))].filter(Boolean).join(' · '), view: 'expensesView', projectId: projOf(l[0]) }) }],
   workOrders: [{ event: 'work_order', kind: 'create', build: (l, c) => ({ title: 'Work order issued ' + (refOf(l[0]) || ''), body: [c.contractorName(l[0].contractorId || l[0].subcontractorId), money(amountOf(l[0]))].filter(Boolean).join(' · '), view: 'labourView', projectId: projOf(l[0]) }) }],
   workMeasurements: [{ event: 'subcon_log', kind: 'create', build: (l, c) => ({ title: 'Sub contractor work logged', body: plural(l.length, 'entry', 'entries') + ' · ' + c.projName(projOf(l[0])), view: 'labourView', projectId: projOf(l[0]) }) }],
@@ -280,7 +283,7 @@ export function alertsFromDiff(key, diff, ctx, nowMs = Date.now()) {
     list.forEach(r => { const p = projOf(r) || ''; if (!byProj.has(p)) byProj.set(p, []); byProj.get(p).push(r); });
     byProj.forEach(l => {
       const a = w.build(l, ctx) || {};
-      out.push({ event: w.event, title: a.title, body: a.body || '', view: a.view || '', projectId: a.projectId || projOf(l[0]) || null, extra: (a.extra || []).filter(Boolean) });
+      out.push({ event: w.event, title: a.title, body: a.body || '', view: a.view || '', projectId: a.projectId || projOf(l[0]) || null, extra: (a.extra || []).filter(Boolean), ...(a.custodianId ? { custodianId: a.custodianId } : {}) });
     });
   });
   return out;

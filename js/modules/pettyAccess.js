@@ -57,6 +57,28 @@ export function canSeeWallet(c, user, ctx = {}) {
   return false;
 }
 
+const _full = (user, isFull) => !!(typeof isFull === 'function' ? isFull(user.role) : isFull);
+/** Log an expense / return cash from this wallet: its holder, or an owner / admin entering vouchers. */
+export function canUseWallet(c, user, isFull) {
+  if (!c) return false;
+  if (!user) return true;
+  return _full(user, isFull) || isOwnWallet(c, user);
+}
+/** Confirm or dispute money received: only the holder. An admin may do it only for a wallet with no login attached. */
+export function canConfirmTransfer(c, user, isFull) {
+  if (!c) return false;
+  if (!user) return true;
+  if (isOwnWallet(c, user)) return true;
+  return _full(user, isFull) && !c.userId && !c.email;
+}
+/** Delete a petty-cash entry: admins any; the holder only their own expense / return (never money sent to them). */
+export function canDeleteTxn(t, c, user, isFull) {
+  if (!t || !c) return false;
+  if (!user || _full(user, isFull)) return true;
+  if (t.type === 'TRANSFER') return false;
+  return isOwnWallet(c, user) && (!t.createdById || t.createdById === user.id);
+}
+
 /** `isFull` may be the ctx object { isFull, projects } or the legacy boolean / function. */
 export function visibleWallets(custs, user, isFull, projects) {
   const ctx = isFull && typeof isFull === 'object' ? isFull : { isFull, projects };

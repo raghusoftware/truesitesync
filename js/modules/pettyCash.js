@@ -19,13 +19,15 @@ import { state, saveAllData } from './state.js';
 import { keepOnly } from './state.js';
 import { showToast, getCurrencySymbol } from './utils.js';
 import { getCurrentUser, getMyRbacUser, isCurrentUserAdmin } from './rbac.js';
-import { canViewAllPetty, canFundPetty, isOwnWallet, mergeWallets, canSeeWallet, isSupervisorRole, siteMateIds } from './pettyAccess.js?v=1.1.0';
+import { canViewAllPetty, canFundPetty, isOwnWallet, mergeWallets, canSeeWallet, isSupervisorRole, siteMateIds, canUseWallet, canConfirmTransfer, canDeleteTxn } from './pettyAccess.js?v=1.2.0';
 import * as stateMod from './state.js';   // namespace: safe if an older cached state.js lacks the scope hooks
 import { uploadExecMedia, signedExecUrl, removeExecMedia } from './execMedia.js';
 import { isAccepted, walletStats, ownerSummary, runningBalances, afterSpend } from './pettyCashCalc.js';
 
 // ── helpers ────────────────────────────────────────────────
 function _pid() { return state.currentProjectId || null; }
+/** Today on the phone's own clock (toISOString is UTC — before 5:30 am in India it would be yesterday). */
+function _today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 /** Shop / Manufacturing have no projects — petty cash runs at business level (projectId null). */
 function _bizLevel() { return typeof window.activeBusinessMode === 'function' && window.activeBusinessMode() !== 'construction'; }
 function _fmt(n) { return (n < 0 ? '−' : '') + getCurrencySymbol() + Math.abs(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -44,6 +46,11 @@ function _seesAll() { return canViewAllPetty(_me(), _isFull()); }
 const _ctx = () => ({ isFull: _isFull(), projects: state.projects || [] });
 /** True if the current user is allowed to see this custodian's wallet (own / created / supervisor's site / admin / flag). */
 function _canSeeCustodian(c) { return canSeeWallet(c, _me(), _ctx()); }
+/** Log an expense / return cash: the holder or an admin (a supervisor can view a site-mate's wallet, not spend from it). */
+function _canUse(c) { return canUseWallet(c, _me(), _isFull()); }
+/** Confirm / dispute money received: the holder only. */
+function _canConfirm(c) { return canConfirmTransfer(c, _me(), _isFull()); }
+function _canDelete(t) { const c = (state.pettyCashCustodians || []).find(x => x.id === t.custodianId); return canDeleteTxn(t, c, _me(), _isFull()); }
 
 // ── Data-layer scope: a restricted device never holds other people's petty cash ──
 const PETTY_KEYS = new Set(['pettyCashCustodians', 'pettyCashTxns']);
@@ -127,20 +134,19 @@ function _userRecipient(rbacId) {
 }
 
 /** Compress an image File to a small JPEG base64 (max 800px wide, q0.6). */
-function _compressImage(file) {
+function _compressImage(file, maxW = 800, q = 0.6) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) { resolve(null); return; }
     const reader = new FileReader();
     reader.onload = e => {
       const img = new Image();
       img.onload = () => {
-        const maxW = 800;
         const scale = Math.min(1, maxW / img.width);
         const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        try { resolve(canvas.toDataURL('image/jpeg', 0.6)); }
+        try { resolve(canvas.toDataURL('image/jpeg', q)); }
         catch (err) { reject(err); }
       };
       img.onerror = reject;
@@ -315,9 +321,9 @@ function _renderCustodian(root, custId, self) {
       <div class="out"><span>Spent</span><b>${_fmt0(s.spent)}</b></div>
       <div class="ret"><span>Returned</span><b>${_fmt0(s.returned)}</b></div>
     </div>
-    <button type="button" class="pcw-log" onclick="_pcExpenseModal('${custId}')"><span data-keep-emoji>🧾</span> Log Expense</button>
+    ${_canUse(c) ? `<button type="button" class="pcw-log" onclick="_pcExpenseModal('${custId}')"><span data-keep-emoji>🧾</span> Log Expense</button>` : `<div class="pcw-empty">View only — ${_esc(c.name)} logs expenses from their own phone.</div>`}
     <div class="pcw-acts sm">
-      <button type="button" class="pcw-btn ghost" onclick="_pcReturnModal('${custId}')">↩ Return cash</button>
+      ${_canUse(c) ? `<button type="button" class="pcw-btn ghost" onclick="_pcReturnModal('${custId}')">↩ Return cash</button>` : ''}
       ${isAdm ? `<button type="button" class="pcw-btn green" onclick="_pcTransferModal('${custId}')">＋ Send funds</button>
       <button type="button" class="pcw-btn ghost" onclick="_pcCustodianModal('${custId}')">✎ Edit</button>` : ''}
     </div>
@@ -413,7 +419,8 @@ function _txnRow(t, showName, run) {
   const icon = isIn ? '💵' : isReturn ? '↩️' : (_CAT_ICON[t.category] || '🧾');
   const title = isIn ? 'Funds received' : isReturn ? 'Returned to ' + _esc(t.toAccountName || 'account') : (t.payeeName ? _esc(t.payeeName) : _esc(t.category || 'Expense'));
   const c = (state.pettyCashCustodians || []).find(x => x.id === t.custodianId);
-  const canAct = !!(c && _canSeeCustodian(c));
+  const canAct = !!(c && _canConfirm(c));
+  const canDel = _canDelete(t);
   const photo = (t.photo || t.photoPath) ? `<button type="button" class="pcw-mini" onclick="_pcLightbox('${t.id}')">🖼 Receipt</button>` : '';
 
   let chip = '', subLine = '', actions = '';
@@ -439,7 +446,7 @@ function _txnRow(t, showName, run) {
       <span class="pcw-tx-ic" data-keep-emoji>${icon}</span>
       <div class="pcw-tx-main"><b>${title}</b><small>${meta}</small>${subLine ? `<small>${subLine}</small>` : ''}${chip}
         ${photo ? `<div class="pcw-tx-foot">${photo}</div>` : ''}</div>
-      <div class="pcw-tx-amt"><b>${sign}${_fmt(t.amount)}</b>${bal}${canAct ? `<button type="button" class="pcw-mini del" onclick="_pcDeleteTxn('${t.id}')" aria-label="Delete" title="Delete">🗑</button>` : ''}</div>
+      <div class="pcw-tx-amt"><b>${sign}${_fmt(t.amount)}</b>${bal}${canDel ? `<button type="button" class="pcw-mini del" onclick="_pcDeleteTxn('${t.id}')" aria-label="Delete" title="Delete">🗑</button>` : ''}</div>
     </div>
     ${actions}
   </article>`;
@@ -552,7 +559,7 @@ window._pcTransferModal = function (presetCust) {
       <label style="font-size:12px;font-weight:700;color:#64748b;">To supervisor</label>
       <select id="pcTrCust" style="${_inp}margin-top:4px;">${opts}</select>
       <input id="pcTrAmount" type="number" inputmode="decimal" placeholder="Amount *" style="${_inp}font-size:20px;font-weight:700;">
-      <input id="pcTrDate" type="date" value="${new Date().toISOString().split('T')[0]}" style="${_inp}">
+      <input id="pcTrDate" type="date" value="${_today()}" style="${_inp}">
       <input id="pcTrNote" placeholder="Note (e.g. Weekly site expenses)" style="${_inp}">
       <button onclick="_pcDoTransfer()" style="width:100%;padding:11px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" ${accs.length ? '' : 'disabled'}>＋ Send funds</button>
     </div>`);
@@ -572,7 +579,7 @@ window._pcDoTransfer = function () {
   state.pettyCashTxns.push(window.stampCreate({
     id: 'pct_' + Date.now(), type: 'TRANSFER', custodianId, amount, fromAccountId, fromAccountName: accName,
     note: noteTxt,
-    date: document.getElementById('pcTrDate').value || new Date().toISOString().split('T')[0],
+    date: document.getElementById('pcTrDate').value || _today(),
     status: 'pending',   // custodian must confirm receipt before it counts in their wallet
     projectId: _pid()
   }));
@@ -597,7 +604,7 @@ window._pcAcceptTransfer = function (txnId) {
   const t = (state.pettyCashTxns || []).find(x => x.id === txnId);
   if (!t || t.type !== 'TRANSFER') return;
   const c = (state.pettyCashCustodians || []).find(x => x.id === t.custodianId);
-  if (!c || !_canSeeCustodian(c)) return showToast('Only the recipient can confirm this amount', 'error');
+  if (!c || !_canConfirm(c)) return showToast('Only the recipient can confirm this amount', 'error');
   const u = _me();
   t.status = 'accepted';
   t.acceptedAt = Date.now();
@@ -619,7 +626,7 @@ window._pcDisputeTransfer = function (txnId) {
   const t = (state.pettyCashTxns || []).find(x => x.id === txnId);
   if (!t || t.type !== 'TRANSFER') return;
   const c = (state.pettyCashCustodians || []).find(x => x.id === t.custodianId);
-  if (!c || !_canSeeCustodian(c)) return showToast('Only the recipient can dispute this amount', 'error');
+  if (!c || !_canConfirm(c)) return showToast('Only the recipient can dispute this amount', 'error');
   const note = prompt('What is wrong with this amount? (e.g. not received, wrong amount)');
   if (note === null) return;
   const u = _me();
@@ -642,7 +649,7 @@ window._pcDisputeTransfer = function (txnId) {
 
 // ── Return unspent funds (custodian → account) ──
 window._pcReturnModal = function (presetCust) {
-  const custs = _custodians();
+  const custs = _custodians().filter(_canUse);
   if (!custs.length) return showToast('Add a custodian first', 'error');
   const opts = custs.map(c => `<option value="${c.id}" ${presetCust === c.id ? 'selected' : ''}>${_esc(c.name)} — ${_fmt(_balance(c.id))}</option>`).join('');
   const accs = state.accounts || [];
@@ -657,7 +664,7 @@ window._pcReturnModal = function (presetCust) {
         ? `<select id="pcRtAcc" style="${_inp}margin-top:4px;">${accOpts}</select>`
         : `<div style="${_inp}margin-top:4px;color:#dc2626;background:#fef2f2;border-color:#fecaca;">No Bank/Cash accounts yet. Add one in Finance → Accounts first.</div>`}
       <input id="pcRtAmount" type="number" inputmode="decimal" placeholder="Amount *" style="${_inp}font-size:20px;font-weight:700;">
-      <input id="pcRtDate" type="date" value="${new Date().toISOString().split('T')[0]}" style="${_inp}">
+      <input id="pcRtDate" type="date" value="${_today()}" style="${_inp}">
       <input id="pcRtNote" placeholder="Note (e.g. Project closed — returning balance)" style="${_inp}">
       <button onclick="_pcDoReturn()" style="width:100%;padding:11px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" ${accs.length ? '' : 'disabled'}>↩ Return to account</button>
     </div>`);
@@ -669,13 +676,14 @@ window._pcDoReturn = function () {
   const amount = parseFloat(document.getElementById('pcRtAmount').value);
   if (!toAccountId) return showToast('Select the account to return the money to', 'error');
   if (!custodianId || !(amount > 0)) return showToast('Select custodian and enter a valid amount', 'error');
+  if (!_canUse((state.pettyCashCustodians || []).find(x => x.id === custodianId))) return showToast('Only the wallet holder or an admin can return this cash', 'error');
   const bal = _balance(custodianId);
   if (amount > bal && !confirm(`Wallet holds only ${_fmt(bal)}. Return ${_fmt(amount)} anyway (wallet will go negative)?`)) return;
   const accName = (state.accounts || []).find(a => a.id === toAccountId)?.name || 'Account';
   state.pettyCashTxns.push(window.stampCreate({
     id: 'pcr_' + Date.now(), type: 'RETURN', custodianId, amount, toAccountId, toAccountName: accName,
     note: document.getElementById('pcRtNote').value.trim(),
-    date: document.getElementById('pcRtDate').value || new Date().toISOString().split('T')[0],
+    date: document.getElementById('pcRtDate').value || _today(),
     projectId: _pid()
   }));
   saveAllData(); _pcCloseModal();
@@ -700,6 +708,7 @@ let _pcxCust = null;
 window._pcExpenseModal = function (custId) {
   const c = (state.pettyCashCustodians || []).find(x => x.id === custId);
   if (!c) return;
+  if (!_canUse(c)) return showToast('Only the wallet holder or an admin can log expenses here', 'error');
   _pcPendingPhoto = null; _pcPendingPhotoPath = null; _pcxCust = custId; _pcxChip = 'labour';
   const bal = _balance(custId);
   _modal(`${_modalHead('Log Expense')}
@@ -720,7 +729,7 @@ window._pcExpenseModal = function (custId) {
       <select id="pcExProject" class="pcx-in"><option value="">General / office (no project)</option>${(state.projects || []).filter(p => !p.archived).map(p => `<option value="${_esc(p.id)}" ${p.id === _pid() ? 'selected' : ''}>${_esc(p.name || p.code || 'Project')}</option>`).join('')}</select>
       <div class="pcx-row">
         <label class="pcx-photo"><span data-keep-emoji>📷</span> Receipt photo<input id="pcExPhoto" type="file" accept="image/*" capture="environment" onchange="_pcCapturePhoto(this)" hidden></label>
-        <input id="pcExDate" class="pcx-in" type="date" value="${new Date().toISOString().split('T')[0]}">
+        <input id="pcExDate" class="pcx-in" type="date" value="${_today()}">
       </div>
       <div id="pcExPhotoPreview"></div>
       <button type="button" class="pcw-log" id="pcxSave" onclick="_pcDoExpense('${custId}')">Save &amp; deduct</button>
@@ -778,8 +787,15 @@ window._pcCapturePhoto = async function (input) {
     _pcPendingPhotoPath = ref.path; _pcPendingPhoto = null;
     if (prev) prev.innerHTML = `<img src="${objUrl}" style="max-height:120px;border-radius:10px;border:1px solid #e2e8f0;">`;
   } else {
-    if (prev) prev.innerHTML = '<span style="font-size:12px;color:#dc2626;">Upload failed — connect and retry</span>';
-    try { input.value = ''; } catch {}
+    // No signal on site: keep a small compressed copy in the voucher itself so the receipt isn't lost.
+    let small = null; try { small = await _compressImage(file, 520, 0.5); } catch {}
+    if (small) {
+      _pcPendingPhoto = small; _pcPendingPhotoPath = null;
+      if (prev) prev.innerHTML = `<img src="${objUrl}" style="max-height:120px;border-radius:10px;border:1px solid #e2e8f0;"><div style="font-size:11px;color:#94a3b8;">Saved on this phone (offline)</div>`;
+    } else {
+      if (prev) prev.innerHTML = '<span style="font-size:12px;color:#dc2626;">Could not read the photo — try again</span>';
+      try { input.value = ''; } catch {}
+    }
   }
 };
 // Project-scoped party lists for the petty-cash "Paid to" picker.
@@ -803,9 +819,10 @@ window._pcPayeeTypeChange = function () {
 };
 
 window._pcDoExpense = function (custId) {
+  if (!_canUse((state.pettyCashCustodians || []).find(x => x.id === custId))) return showToast('Only the wallet holder or an admin can log expenses here', 'error');
   const amount = parseFloat(document.getElementById('pcExAmount').value);
   if (!(amount > 0)) return showToast('Enter a valid amount', 'error');
-  const date = document.getElementById('pcExDate').value || new Date().toISOString().split('T')[0];
+  const date = document.getElementById('pcExDate').value || _today();
   const pick = document.getElementById('pcExPayee')?.value || '';
   const [payeeType, payeeId] = pick ? pick.split(':') : ['', ''];
   const payee = (payeeType && payeeId) ? _pcPartyList(payeeType).find(x => x.id === payeeId) : null;
@@ -831,7 +848,7 @@ window._pcDoExpense = function (custId) {
     paymentId,
     date,
     photoPath: _pcPendingPhotoPath || null,   // Storage ref (bytes not in synced JSON)
-    photo: null,
+    photo: _pcPendingPhotoPath ? null : (_pcPendingPhoto || null),   // offline fallback: small compressed copy
     ...(fuel ? { vehicle: fuel.vehicle, litres: fuel.litres } : {}),
     projectId                                  // the project this cost belongs to (wallet itself is business-wide)
   }));
@@ -854,8 +871,15 @@ window._pcDoExpense = function (custId) {
 };
 
 window._pcDeleteTxn = function (id) {
-  if (!confirm('Delete this transaction?')) return;
   const _t = (state.pettyCashTxns || []).find(x => x.id === id);
+  if (!_t || !_canDelete(_t)) return showToast(_t?.type === 'TRANSFER' ? 'Only an admin can delete money sent to a wallet' : 'You can only delete entries you made in your own wallet', 'error');
+  if (!confirm(_t.paymentId && _t.payeeName ? `Delete this expense? The payment to ${_t.payeeName} is removed from their ledger too.` : 'Delete this transaction?')) return;
+  // The matching payment on the worker / supplier / gang ledger goes with it (same paymentId).
+  if (_t.paymentId) [['labourPayments', 'Labour Payment'], ['vendorPayments', 'Vendor Payment'], ['expenses', 'Expense']].forEach(([k, label]) => {
+    (state[k] || []).filter(x => x && x.paymentId === _t.paymentId && x.source === 'petty').map(x => x.id).forEach(lid => {
+      if (window.recycleDelete) window.recycleDelete(k, lid, label); else keepOnly(k, x => x.id !== lid);
+    });
+  });
   if (_t && _t.photoPath) removeExecMedia({ path: _t.photoPath });   // clean up the Storage file
   // Tombstone via recycle bin so a stale re-push can't resurrect it (ghost-deletion guard).
   if (window.recycleDelete) window.recycleDelete('pettyCashTxns', id, 'Petty Cash Txn');

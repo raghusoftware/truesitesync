@@ -12,9 +12,10 @@
 import { state, saveKey } from './state.js';
 import { notify } from './notifications.js?v=1.2.0';
 import { getCurrentUser, isFullAccessRole } from './rbac.js';
-import { EVENTS, EVENT, GROUPS, WATCH, normSettings, ruleOf, recipients, diffRecords, alertsFromDiff, sigOf, eventForLegacy, money, markerDue, attendanceSummary, ATT_BATCH_MS } from './notifRulesCalc.js?v=1.0.0';
+import { EVENTS, EVENT, GROUPS, WATCH, normSettings, ruleOf, recipients, diffRecords, alertsFromDiff, sigOf, eventForLegacy, money, markerDue, attendanceSummary, ATT_BATCH_MS } from './notifRulesCalc.js?v=1.0.1';
 import { dayFromPunches, cfgOf } from './staffAttendanceCalc.js?v=1.0.1';
 import { walletStats } from './pettyCashCalc.js';
+import { canSeeWallet } from './pettyAccess.js?v=1.2.0';
 import { deliveriesDue } from './poControlCalc.js?v=1.0.1';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,7 +51,12 @@ function _send(event, payload, opts) {
   const users = state.rbacUsers || [];
   const actor = me();
   const projectId = opts.projectId || payload?.data?.projectId || (event === 'activity' ? null : state.currentProjectId) || null;
-  const list = recipients({ S: S(), event, users, projects: state.projects || [], projectId, actor, extra: opts.extra || [], isAdmin });
+  let list = recipients({ S: S(), event, users, projects: state.projects || [], projectId, actor, extra: opts.extra || [], isAdmin });
+  // Petty cash is private: only people who may see that wallet hear about it.
+  if (opts.custodianId) {
+    const c = (state.pettyCashCustodians || []).find(x => x.id === opts.custodianId);
+    list = c ? list.filter(u => canSeeWallet(c, u, { isFull: isAdmin(u), projects: state.projects || [] })) : list.filter(isAdmin);
+  }
   const noExternal = !!opts.noExternal || event === 'activity';
   list.forEach(u => notify({ userId: u.id, supaId: u.supabaseId || u.supaId, email: u.email, name: u.name || u.email },
     { type: event, title: payload.title, body: payload.body || '', data: { ...(payload.data || {}), event, projectId } }, { noExternal }));
@@ -83,6 +89,7 @@ const _ctx = () => ({
   clientName: id => byId('clients', id)?.name || '',
   contractorName: id => byId('labourContractors', id)?.name || '',
   matName: id => byId('rawMaterials', id)?.name || 'Material',
+  custName: id => byId('pettyCashCustodians', id)?.name || '',
   isLate: p => { const s = byId('staffMaster', p.staffId); if (!s) return false; const day = String(p.date || p.at || '').slice(0, 10);
     return dayFromPunches((state.staffPunches || []).filter(x => x.staffId === p.staffId && String(x.date || x.at || '').slice(0, 10) === day), cfgOf(state, s)).late; },
 });
@@ -106,7 +113,7 @@ function _flush() {
     try { alerts = alertsFromDiff(k, diffRecords(k, _snap[k] || new Map(), state[k]), ctx); } catch (e) { console.warn('[notif] watcher', k, e); }
     _snap[k] = new Map(); _snapKey(k, state[k]);
     alerts.filter(a => a.batch).forEach(a => _queueAttendance(a.projectId, a.date));
-    alerts.filter(a => !a.batch).forEach(a => { try { notifyEvent(a.event, { title: a.title, body: a.body, data: { view: a.view } }, { projectId: a.projectId, extra: a.extra }); } catch {} });
+    alerts.filter(a => !a.batch).forEach(a => { try { notifyEvent(a.event, { title: a.title, body: a.body, data: { view: a.view } }, { projectId: a.projectId, extra: a.extra, custodianId: a.custodianId }); } catch {} });
   });
 }
 
@@ -204,7 +211,7 @@ export function runTimeChecks(now = new Date()) {
       if (w.balance >= lim) { if (s.sent[k]) { delete state.notifSettings.sent[k]; saveKey('notifSettings'); } return; }
       if (!markerDue(s, k, 'low')) return;
       _mark(k, 'low');
-      notifyEvent('petty_low', { title: 'Petty cash low: ' + (c.name || 'wallet'), body: money(w.balance) + ' left', data: { view: 'pettyCashView' } }, { projectId: c.projectId || null, extra: [c.userId || c.rbacUserId].filter(Boolean) });
+      notifyEvent('petty_low', { title: 'Petty cash low: ' + (c.name || 'wallet'), body: money(w.balance) + ' left', data: { view: 'pettyCashView' } }, { projectId: c.projectId || null, extra: [c.userId || c.rbacUserId].filter(Boolean), custodianId: c.id });
     });
   }
 
