@@ -5292,6 +5292,7 @@ export function saveLabour() {
       l.rateApprovedBy = ''; l.rateApprovedByName = ''; l.rateApprovedAt = '';
     }
     showToast(rateChanged ? 'Worker updated — rate pending approval' : 'Worker updated', 'success');
+    if (rateChanged) _notifyRatePending(l, 'Rate changed', oldRate);
   } else {
     // Unique Labour ID: LAB-<projcode>-<seq>
     const seq = String((state.labourMaster || []).length + 1).padStart(3, '0');
@@ -5306,10 +5307,11 @@ export function saveLabour() {
     profile.rateApprovedBy = ''; profile.rateApprovedByName = ''; profile.rateApprovedAt = '';
     state.labourMaster.push(profile);
     showToast(`Worker onboarded (${profile.labourCode}) — rate pending approval`, 'success');
+    _notifyRatePending(profile, 'New labour added');
   }
   saveLabourData();
   document.getElementById('labourModal').classList.add('hidden');
-  renderLabourMasterList(); renderMonthlyMuster(); window.renderLabourHome?.(); window._wpRefresh?.();
+  renderLabourMasterList(); renderMonthlyMuster(); window.renderLabourHome?.(); window._lmRefresh?.(); window._wpRefresh?.();
   if (typeof window.renderPartiesList === 'function' && document.getElementById('partyRoot')) window.renderPartiesList();
 }
 
@@ -5330,6 +5332,20 @@ function _lmToolbar(all) {
 }
 let _lmT = null;
 window._lmFilterQ = function (v) { _lmF.q = v; clearTimeout(_lmT); _lmT = setTimeout(() => _lmRows(), 150); };
+
+/** Tell the owners a worker's day rate is waiting for approval (Business → Labour Master opens on Pending). */
+function _notifyRatePending(l, what, oldRate) {
+  const site = (state.projects || []).find(p => p.id === l.projectId)?.name || '';
+  const cur = getCurrencySymbol();
+  const rate = cur + (parseFloat(l.dayRate) || 0).toLocaleString('en-IN') + '/day';
+  try {
+    window.notifyOwners?.({
+      type: 'approval', title: `${what} — approve rate`,
+      body: [`${l.name || 'Worker'}${l.trade ? ' (' + l.trade + ')' : ''}`, oldRate != null ? `${cur}${oldRate.toLocaleString('en-IN')} → ${rate}` : rate, site].filter(Boolean).join(' · '),
+      data: { view: 'labourMasterView', lm: { rate: 'pending', q: l.labourCode || l.name || '' } },
+    });
+  } catch {}
+}
 
 export function renderLabourMasterList() {
   const container = document.getElementById('labourMasterList');
@@ -5423,21 +5439,36 @@ function _labRateGovHTML(l, canApprove) {
     </div>`;
 }
 
-window.approveLabourRate = function (id) {
-  const l = (state.labourMaster || []).find(x => x.id === id);
-  if (!l) return;
-  const canApprove = (window.getCurrentUser?.()?.role === 'Admin') || !!window.rbacCan?.('edit', 'labourView');
-  if (!canApprove) return showToast('You do not have permission to approve rates', 'error');
-  const me = (window.getCurrentUser && window.getCurrentUser()) || {};
+function _approveRate(l, me, now) {
   const meName = me.name || me.username || me.email || 'Unknown';
-  const now = new Date().toISOString();
   l.rateStatus = 'Approved';
   l.rateApprovedBy = me.id || ''; l.rateApprovedByName = meName; l.rateApprovedAt = now;
   l.rateHistory = Array.isArray(l.rateHistory) ? l.rateHistory : [];
   l.rateHistory.push({ rate: parseFloat(l.dayRate) || 0, action: 'approved', by: me.id || '', byName: meName, at: now, note: '' });
+}
+const _canApproveRate = () => (window.getCurrentUser?.()?.role === 'Admin') || !!window.rbacCan?.('edit', 'labourView');
+
+window.approveLabourRate = function (id) {
+  const l = (state.labourMaster || []).find(x => x.id === id);
+  if (!l) return;
+  if (!_canApproveRate()) return showToast('You do not have permission to approve rates', 'error');
+  _approveRate(l, (window.getCurrentUser && window.getCurrentUser()) || {}, new Date().toISOString());
   saveLabourData();
-  renderLabourMasterList();
+  renderLabourMasterList(); window._lmRefresh?.();
   showToast(`Rate approved for ${l.name}`, 'success');
+};
+
+/** Approve several pending rates at once (Business → Labour Master). Returns how many were approved. */
+window.approveLabourRates = function (ids) {
+  if (!_canApproveRate()) { showToast('You do not have permission to approve rates', 'error'); return 0; }
+  const me = (window.getCurrentUser && window.getCurrentUser()) || {};
+  const now = new Date().toISOString();
+  const want = new Set(ids || []);
+  const list = (state.labourMaster || []).filter(l => want.has(l.id) && l.rateStatus !== 'Approved');
+  list.forEach(l => _approveRate(l, me, now));
+  if (list.length) { saveLabourData(); renderLabourMasterList(); window._lmRefresh?.(); }
+  showToast(`Approved ${list.length} rate${list.length === 1 ? '' : 's'}`, 'success');
+  return list.length;
 };
 
 window.showLabourRateHistory = function (id) {

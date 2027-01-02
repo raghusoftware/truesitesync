@@ -196,21 +196,21 @@ window._wpPpeSave = function () {
   const rec = { id: 'ppe_' + Date.now(), labourId: w.id, date: v('wppDate') || today(), items: [{ name, qty, rate: qty ? value / qty : 0, value, size: v('wppSize').trim(), condition: v('wppCond') }], totalValue: value, returned: false, projectId: w.projectId || state.currentProjectId };
   window.stampCreate?.(rec);
   (state.labourPPE = state.labourPPE || []).push(rec);
-  saveAllData(); closeFormModal(); _render(); window.renderLabourMasterList?.();
+  saveAllData(); closeFormModal(); _render(); window.renderLabourMasterList?.(); window._lmRefresh?.();
   showToast(`${name} issued to ${w.name}`, 'success');
 };
 window._wpPpeReturn = function (recId) {
   const rec = (state.labourPPE || []).find(p => p.id === recId); if (!rec) return;
   if (!confirm('Mark this PPE as returned?')) return;
   rec.returned = true; rec.returnedDate = today(); rec.updatedAt = Date.now();
-  saveAllData(); _render(); window.renderLabourMasterList?.();
+  saveAllData(); _render(); window.renderLabourMasterList?.(); window._lmRefresh?.();
   showToast('PPE marked returned', 'success');
 };
 /** Replace = close the old issue as replaced, then issue the same item again. */
 window._wpPpeReplace = function (recId) {
   const rec = (state.labourPPE || []).find(p => p.id === recId); if (!rec) return;
   rec.returned = true; rec.replaced = true; rec.returnedDate = today(); rec.updatedAt = Date.now();
-  saveAllData(); _render(); window.renderLabourMasterList?.();
+  saveAllData(); _render(); window.renderLabourMasterList?.(); window._lmRefresh?.();
   const i = (rec.items || [])[0] || {};
   window._wpPpeIssue(i.name || '', i.size || '');
 };

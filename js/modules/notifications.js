@@ -126,6 +126,7 @@ window._notifOpen = function (id) {
   _panelOpen = false;
   renderNotifications();
   // Optional deep-link (e.g. open the petty cash section that raised it)
+  if (n && n.data && n.data.lm && typeof window._lmOpen === 'function') { try { window._lmOpen(n.data.lm); } catch {} return; }
   if (n && n.data && n.data.view && typeof window.switchView === 'function') {
     try { window.switchView(n.data.view); } catch {}
     if (n.data.pcOpen && typeof window._pcOpen === 'function') { try { window._pcOpen(n.data.pcOpen); } catch {} }

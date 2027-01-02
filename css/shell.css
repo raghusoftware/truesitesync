@@ -3618,3 +3618,31 @@ body.pst-open .mobile-bottom-nav, body.wp-open .mobile-bottom-nav { display: non
 .pr-budget { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; font-size: 13px; color: #14532d; }
 .pr-budget.risk { background: #fffbeb; border-color: #fde68a; color: #78350f; }
 .pr-budget.over { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+
+/* ── Business → Labour Master (labourMasterBiz.js) ─────────────────────── */
+.sp-badge.warn { background: #ffedd5; color: #9a3412; }
+.lm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+button.lm-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 8px; min-height: 64px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; cursor: pointer; text-align: left; }
+.lm-kpi b { font-size: 20px; font-weight: 900; color: #0f172a; }
+.lm-kpi span { font-size: 12px; font-weight: 700; color: #64748b; }
+.lm-kpi.warn b { color: #c2410c; }
+button.lm-kpi.on { border-color: #c2401c; box-shadow: 0 0 0 2px #fdd9be; }
+.lm-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lm-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.lm-card { gap: 8px; }
+button.lm-main { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; }
+.lm-av { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; background: #ffeede; color: #c2401c; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.lm-av img { width: 100%; height: 100%; object-fit: cover; }
+.lm-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lm-txt b { font-size: 15px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lm-txt small { font-size: 12.5px; color: #64748b; }
+.lm-rate { flex: 0 0 auto; text-align: right; display: flex; flex-direction: column; }
+.lm-rate b { font-size: 16px; font-weight: 900; color: #0f172a; }
+.lm-rate small { font-size: 11px; color: #64748b; }
+.lm-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lm-badges small { font-size: 12px; color: #64748b; }
+.lm-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-acts .sp-btn { flex: 1 1 120px; }
+@media (max-width: 640px) {
+  .lm-kpis, .lm-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
