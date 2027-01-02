@@ -92,7 +92,7 @@ let _clientsMode = false;
 export function goProjectsHome() {
   state.currentProjectId = null;
   _homeClientId = null;
-  _clientsMode = false;
+  _clientsMode = false; _clientsFrom = null;
   document.getElementById('projectContextNav')?.classList.add('hidden');
   const badge = document.getElementById('headerProjBadge');
   if (badge) { badge.classList.add('hidden'); badge.textContent = ''; }
@@ -113,12 +113,21 @@ export function backToClients() {
 }
 
 /** Home in "By client" mode (Master → Clients, or "By client ›" on the project list) */
+let _clientsFrom = null;   // the menu "Clients" was opened from (Setup), so Back returns there
 export function showClientsList() {
+  _clientsFrom = window.__currentViewId && window.__currentViewId !== 'projectsHome' ? window.__currentViewId : _clientsFrom;
   _clientsMode = true;
   _homeClientId = null;
   if (window.__currentViewId === 'projectsHome') renderProjectsHome(); else switchView('projectsHome');
 }
 if (typeof window !== 'undefined') window.showClientsList = showClientsList;
+/** Back on Home while a client / the client list is open: one level up (client → list → where it was opened from). */
+if (typeof window !== 'undefined') window._homeBack = () => {
+  if (window.__currentViewId !== 'projectsHome') return false;
+  if (_homeClientId) { _homeClientId = null; renderProjectsHome(); return true; }
+  if (_clientsMode) { _clientsMode = false; const to = _clientsFrom; _clientsFrom = null; if (to && document.getElementById(to)) switchView(to); else renderProjectsHome(); return true; }
+  return false;
+};
 
 /** Header action button — context aware (New Client vs Add Project) */
 export function projHomeAction() {

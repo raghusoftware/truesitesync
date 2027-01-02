@@ -209,6 +209,9 @@ export function handleBack() {
   // 3a. Chat: thread panel → conversation → channel list
   try { if (window.chatHandleBack?.()) return true; } catch {}
 
+  // 3a-2. Home showing the client list / a client's projects → up one level
+  try { if (window._homeBack?.()) return true; } catch {}
+
   // 3b. Close an open module section (e.g. Material Received → Manage Materials)
   try { if (window.shellCloseSection?.()) return true; } catch {}
 
